@@ -1497,7 +1497,7 @@ def kanallari_listele(a, sinir):
 
 def klip_oyunu(y, url):
     info = y.extract_info(url, download=False)
-    return oyun_adi(info), info.get("timestamp")
+    return oyun_adi(info), info.get("timestamp"), info.get("thumbnail")
 
 
 def oyunlari_tara(saat=None):
@@ -1518,18 +1518,22 @@ def oyunlari_tara(saat=None):
         for sira, url in enumerate(linkler):
             ilerle(0, sira, len(linkler), f"oyunlara bakılıyor {sira + 1}/{len(linkler)}")
             try:
-                oyun, zaman = klip_oyunu(y, url)
+                oyun, zaman, *gorsel = klip_oyunu(y, url)
             except Exception as h:
                 log("klip bilgisi alinamadi:", url, str(h)[:150])
                 continue
             if klip_kimligi(url) not in haric and (not zaman or zaman >= sinir):
-                oyunlar.setdefault(oyun, {"linkler": [], "dosyalar": []})["linkler"].append(url)
+                g = oyunlar.setdefault(oyun, {"linkler": [], "dosyalar": []})
+                g["linkler"].append(url)
+                if gorsel and str(gorsel[0]).startswith("https://"):
+                    g.setdefault("gorseller", []).append(gorsel[0])
     for d in dosyalar:  # Discord'a yuklenen videoda oyun bilgisi yok
         if d[0] not in gorulen:
             oyunlar.setdefault("", {"linkler": [], "dosyalar": []})["dosyalar"].append(d)
     TARAMA.clear()
     TARAMA.update(saat=a["saat"], oyunlar=oyunlar)
-    DURUM["oyunlar"] = sorted(([o, len(g["linkler"]) + len(g["dosyalar"])] for o, g in oyunlar.items()), key=lambda x: -x[1])
+    DURUM["oyunlar"] = sorted(([o, len(g["linkler"]) + len(g["dosyalar"]), g.get("gorseller", [])[:4]]
+                               for o, g in oyunlar.items()), key=lambda x: -x[1])
     not_ = f" ({' ve '.join(hatali)} listesi alınamadı; linkini kutuya yapıştır.)" if hatali else ""
     DURUM["yuzde"] = 100
     bitir((f"Tarama bitti: {len(oyunlar)} oyun bulundu, birini seç." if oyunlar

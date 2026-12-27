@@ -165,7 +165,10 @@ border:2px solid #3D7BF7;border-radius:10px;padding:14px 16px;box-shadow:0 8px 3
 #ind-cubuk{height:100%;width:0;background:#3D7BF7}#indirme .ust{display:flex;justify-content:space-between;font-weight:600;font-size:15px}
 dialog{background:#1E1F23;color:inherit;border:1px solid #4A4E57;border-radius:10px;width:min(420px,92vw);padding:18px}
 dialog::backdrop{background:#000a}dialog form{display:flex;flex-direction:column;gap:10px}
-#oyunlar{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto}
+#oyunlar{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto}
+#oyunlar button{height:auto;flex:none;display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:8px}
+#oyunlar button div{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}#oyunlar img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px}
+#oyund{width:min(640px,94vw)}
 pre{white-space:pre-wrap;font-size:11px;color:#9DA2AC;margin:0}
 """
 
@@ -527,8 +530,12 @@ $('olustur').onclick = async () => {
   await gonder('/calis', {saat: $('saat').value, linkler: ''});
 };
 function oyunSor(oyunlar) {
-  $('oyunlar').replaceChildren(...oyunlar.map(([o, n]) => el('button', (o || 'Oyunu bilinmeyen (Discord)') + ' — ' + n + ' klip',
-    {type: 'button', onclick: () => { $('oyund').close(); baslat('', o); }})));
+  $('oyunlar').replaceChildren(...oyunlar.map(([o, n, gorseller]) => {
+    const b = el('button', '', {type: 'button', onclick: () => { $('oyund').close(); baslat('', o); }}), serit = el('div');
+    serit.append(...(gorseller || []).map(src => el('img', '', {src, alt: '', referrerPolicy: 'no-referrer'})));
+    b.append(el('span', (o || 'Oyunu bilinmeyen (Discord)') + ' — ' + n + ' klip'), serit);
+    return b;
+  }));
   $('oyund').showModal();
 }
 function sesSecenek() {
