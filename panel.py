@@ -167,7 +167,9 @@ dialog{background:#1E1F23;color:inherit;border:1px solid #4A4E57;border-radius:1
 dialog::backdrop{background:#000a}dialog form{display:flex;flex-direction:column;gap:10px}
 #oyunlar{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto}
 #oyunlar button{height:auto;flex:none;display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:8px}
-#oyunlar button.yayin{flex-direction:row;align-items:center;text-align:left}#oyunlar button.yayin img{width:128px;flex:none}
+#oyunlar button.yayin{flex-direction:row;align-items:center;text-align:left}#oyunlar button.yayin img{width:128px;flex:none}#oyunlar button.yayin:disabled{opacity:1;cursor:default}
+#oyunlar .kayit{flex:none;border-bottom:1px solid #33363D;padding-bottom:10px;display:flex;flex-direction:column;gap:6px}
+#oyunlar .kayit .kategoriler{display:flex;flex-wrap:wrap;gap:6px}#oyunlar .kategoriler button{flex-direction:row;width:auto;padding:6px 10px;border-color:#3D7BF7}
 #oyunlar button div{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}#oyunlar img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px}
 #oyund{width:min(640px,94vw)}
 pre{white-space:pre-wrap;font-size:11px;color:#9DA2AC;margin:0}
@@ -538,13 +540,19 @@ function kategoriSor(b) {
   $('oyund').showModal();
 }
 function yayinDugmesi(y, i) {
-  const b = el('button', '', {type: 'button', className: 'yayin', onclick: async () => {
+  const kutu = el('div', '', {className: 'kayit'});
+  const b = el('button', '', {type: 'button', className: 'yayin', disabled: y.kategoriler.length > 0, onclick: async () => {
     $('oyund').close(); $('olustur').disabled = true; bolumBekliyor = true; calisiyordu = true;
     await gonder('/calis', {yayin: i});
   }});
   if (y.gorsel.startsWith('https://')) b.append(el('img', '', {src: y.gorsel, alt: '', referrerPolicy: 'no-referrer'}));
-  b.append(el('span', y.kaynak + ' · ' + y.baslik + (y.sure ? ' · ' + sureYaz(y.sure) : '')));
-  return b;
+  const gun = y.tarih ? new Date(y.tarih * 1000).toLocaleString('tr-TR', {day: 'numeric', month: 'long', weekday: 'long', hour: '2-digit', minute: '2-digit'}) : '';
+  b.append(el('span', [gun, y.sure ? sureYaz(y.sure) : '', y.kaynak + ' · ' + y.baslik].filter(Boolean).join(' · ')));
+  const secenek = el('div', '', {className: 'kategoriler'});
+  secenek.append(...y.kategoriler.map(([k, s]) => el('button', k + ' — ' + sureYaz(s),
+    {type: 'button', onclick: () => { $('oyund').close(); baslat('', undefined, {yayin: i, kategori: k}); }})));
+  kutu.append(b, secenek);
+  return kutu;
 }
 function oyunSor(oyunlar, yayinlar) {
   $('oyunbaslik').textContent = 'Ne editlensin?';

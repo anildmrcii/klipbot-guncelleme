@@ -177,4 +177,6 @@ ses = [40.0] * 600
 ses[100] = ses[130] = 60.0; ses[100] = 62.0; ses[400] = 55.0
 assert kb.anlari_sec(ses) == [100, 400] and kb.anlari_sec([40.0] * 300) == []
 assert kb.kick_yayinlari([{"video": {"uuid": "kotu"}}], "x") == []
+assert kb.adres_sec([{"url": "resim", "vcodec": "none", "ext": "mhtml"}, {"url": "ses", "vcodec": "none", "ext": "mp4"},
+                     {"url": "v", "vcodec": "avc1", "height": 1080}]) == ("ses", "v")
 print("Tum testler gecti")

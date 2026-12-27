@@ -1,4 +1,5 @@
 """KlipBot: gunun kliplerini toplar, en iyi anlari secer, dikey edit yapar."""
+from concurrent.futures import ThreadPoolExecutor
 import array, datetime, json, math, os, random, re, shutil, subprocess, sys, time
 from pathlib import Path
 
@@ -1510,6 +1511,8 @@ def oyunlari_tara(saat=None):
     DURUM.update(aktif=True, sonuc="", bulunan=[], oyunlar=None, yayinlar=None, bolumler=None)
     ilerle(0, detay="yayın kayıtlarına bakılıyor")
     yayinlar = yayinlari_listele(a)
+    ilerle(0, detay="yayınların kategorileri okunuyor")
+    yayinlari_oku(yayinlar)
     ilerle(0, detay="kanallar taranıyor")
     log(f"Tarama: son {a['saat']} saat")
     linkler, dosyalar, hatali = kanallari_listele(a, sinir)
@@ -1534,7 +1537,8 @@ def oyunlari_tara(saat=None):
             oyunlar.setdefault("", {"linkler": [], "dosyalar": []})["dosyalar"].append(d)
     TARAMA.clear()
     TARAMA.update(saat=a["saat"], oyunlar=oyunlar, yayinlar=yayinlar)
-    DURUM["yayinlar"] = [{k: y[k] for k in ("kaynak", "baslik", "sure", "gorsel")} for y in yayinlar]
+    DURUM["yayinlar"] = [{**{k: y[k] for k in ("kaynak", "baslik", "sure", "gorsel")},
+                          "tarih": y.get("bilgi", {}).get("zaman"), "kategoriler": kategori_ozeti(y)} for y in yayinlar]
     DURUM["oyunlar"] = sorted(([o, len(g["linkler"]) + len(g["dosyalar"]), g.get("gorseller", [])[:4]]
                                for o, g in oyunlar.items()), key=lambda x: -x[1])
     not_ = f" ({' ve '.join(hatali)} listesi alınamadı; linkini kutuya yapıştır.)" if hatali else ""
@@ -1579,19 +1583,25 @@ def kick_yayinlari(veri, kanal):
     return sonuc
 
 
-def yayin_bilgisi(url):
-    """Kaydin kategori araliklari ile ses ve goruntu adresleri (indirmeden)."""
-    import yt_dlp
-    with yt_dlp.YoutubeDL({"quiet": True, "noplaylist": True}) as y:
-        i = y.extract_info(url, download=False)
-    bicimler = [f for f in i.get("formats") or [] if f.get("url")]
+def adres_sec(bicimler):
+    """(ses adresi, goruntu adresi). Twitch'in "sb" resim seritleri de goruntusuz gorunur; ses sanilmasin."""
+    bicimler = [f for f in bicimler if f.get("url") and f.get("ext") != "mhtml"]
     if not bicimler:
         raise RuntimeError("yayın kaydı açılamadı (yalnız abonelere açık olabilir)")
     boy = lambda f: (f.get("height") or 0, f.get("tbr") or 0)
     goruntu = [f for f in bicimler if f.get("vcodec") != "none"]
     uygun = [f for f in goruntu if (f.get("height") or 0) <= 1080]
     ses = next((f for f in bicimler if f.get("vcodec") == "none"), min(goruntu, key=boy))
-    return {"ses": ses["url"], "goruntu": max(uygun or goruntu, key=boy)["url"], "sure": i.get("duration") or 0,
+    return ses["url"], max(uygun or goruntu, key=boy)["url"]
+
+
+def yayin_bilgisi(url):
+    """Kaydin kategori araliklari ile ses ve goruntu adresleri (indirmeden)."""
+    import yt_dlp
+    with yt_dlp.YoutubeDL({"quiet": True, "noplaylist": True}) as y:
+        i = y.extract_info(url, download=False)
+    ses, goruntu = adres_sec(i.get("formats") or [])
+    return {"ses": ses, "goruntu": goruntu, "sure": i.get("duration") or 0,
             "bolumler": i.get("chapters") or [], "kategori": oyun_adi(i), "zaman": i.get("timestamp") or time.time()}
 
 
@@ -1672,14 +1682,32 @@ def yayindan_kes(yayin, klasor):
     return klipler
 
 
+def yayin_oku(y):
+    y["bilgi"] = yayin_bilgisi(y["url"])
+    y["kategoriler"] = kategorilere_ayir(y["bilgi"], y["kategori"])
+
+
+def kategori_ozeti(y):
+    return sorted(([k, int(sum(s - b for b, s in r))] for k, r in y.get("kategoriler", {}).items()), key=lambda x: -x[1])
+
+
+def yayinlari_oku(yayinlar):
+    """Butun yayinlarin kategorileri ayni anda okunur; okunamayan tiklaninca yeniden denenir."""
+    def dene(y):
+        try:
+            yayin_oku(y)
+        except Exception as h:
+            log("yayin okunamadi:", y["url"], str(h)[:150])
+    with ThreadPoolExecutor(4) as havuz:
+        list(havuz.map(dene, yayinlar))
+
+
 def yayin_bolumle(sira):
     """Panelde secilen yayini kategorilerine ayirir."""
     y = TARAMA["yayinlar"][sira]
     ilerle(0, detay="yayın kategorileri okunuyor")
-    y["bilgi"] = yayin_bilgisi(y["url"])
-    y["kategoriler"] = kategorilere_ayir(y["bilgi"], y["kategori"])
-    DURUM["bolumler"] = {"yayin": sira, "baslik": y["baslik"], "kategoriler": sorted(
-        ([k, int(sum(s - b for b, s in r))] for k, r in y["kategoriler"].items()), key=lambda x: -x[1])}
+    yayin_oku(y)
+    DURUM["bolumler"] = {"yayin": sira, "baslik": y["baslik"], "kategoriler": kategori_ozeti(y)}
     bitir("Kategori seç.")
 
 
