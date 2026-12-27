@@ -205,4 +205,10 @@ _yedek = Path(tempfile.mkdtemp()) / "yedek"
 panel.yedek_guncelle(baslat, _yedek)
 requests.get = _eski
 assert [p.name for p in _yedek.iterdir()] == ["yz.py"]
+def _sahte(arg, **kw):
+    if "h264_nvenc" in arg:
+        raise RuntimeError("nvidia yok")
+_eski, kb.calistir = kb.calistir, _sahte
+assert kb.kodlayici()[:2] == ["-c:v", "h264_amf"]
+kb.calistir = _eski
 print("Tum testler gecti")

@@ -427,7 +427,8 @@ def yaziya_dok(klipler):
                 k["cumleler"] = [(s.start, s.end, s.text.strip()) for s in seg]
             return
         except Exception as h:
-            log("Whisper calismadi", cihaz, str(h)[:200])
+            log("Konusma analizi NVIDIA kartta calismadi, islemciyle devam ediliyor (AMD'de normal):" if cihaz == "cuda"
+                else "Konusma analizi calismadi:", str(h)[:200])
 
 
 def araliklar(k, bas, son, bosluk=1.5, pay=0.3):
@@ -658,12 +659,15 @@ def sec(klipler, butce, parca):
 
 # ---------- kurgu ----------
 def kodlayici():
-    try:
-        calistir(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=256x256:d=0.2",
-                  "-c:v", "h264_nvenc", "-f", "null", "-"])
-        return ["-c:v", "h264_nvenc", "-preset", "p5"]
-    except RuntimeError:
-        return ["-c:v", "libx264", "-preset", "veryfast"]
+    """Ekran kartinin video kodlayicisi (NVIDIA, sonra AMD); ikisi de yoksa islemci."""
+    for ad, ayar_ in (("h264_nvenc", ["-preset", "p5"]), ("h264_amf", ["-quality", "quality"])):
+        try:
+            calistir(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=640x360:d=0.2",
+                      "-c:v", ad, *ayar_, "-f", "null", "-"])
+            return ["-c:v", ad, *ayar_]
+        except RuntimeError:
+            pass
+    return ["-c:v", "libx264", "-preset", "veryfast"]
 
 
 def rastgele(klasor, *uzanti):
