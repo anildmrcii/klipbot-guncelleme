@@ -211,4 +211,10 @@ def _sahte(arg, **kw):
 _eski, kb.calistir = kb.calistir, _sahte
 assert kb.kodlayici()[:2] == ["-c:v", "h264_amf"]
 kb.calistir = _eski
+_ev, Path.home = Path.home, classmethod(lambda c, _d=Path(tempfile.mkdtemp()): _d)
+_k = Path(tempfile.mkdtemp()) / "abc.mp4"
+_k.write_bytes(b"x")
+kb.klipleri_sakla([{"yol": _k, "oyun": "CS: 2", "baslik": "a/b?"}])
+assert [p.name for p in (Path.home() / "Videos/KlipBot/Alinan klipler/CS  2").iterdir()] == ["a b abc.mp4"]
+Path.home = _ev
 print("Tum testler gecti")

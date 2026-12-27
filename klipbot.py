@@ -1800,6 +1800,19 @@ def kayit_klasoru(yayin):
     return Path.home() / "Videos" / "KlipBot" / (ad or "yayin")
 
 
+def klipleri_sakla(klipler):
+    """Indirilen klipler calisma klasorunden 3 gun sonra silinir: kalici kopya Videolar\\KlipBot\\Alinan klipler\\<oyun>."""
+    for k in klipler:
+        oyun, ad = (re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", str(x))[:60].strip(" .") for x in (k["oyun"] or "Diger", k["baslik"] or "klip"))
+        hedef = Path.home() / "Videos" / "KlipBot" / "Alinan klipler" / (oyun or "Diger") / f"{ad} {k['yol'].stem[-12:]}{k['yol'].suffix}"
+        try:
+            if not hedef.exists():
+                hedef.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(k["yol"], hedef)
+        except OSError as h:
+            log("klip bilgisayara kaydedilemedi:", h)
+
+
 def yayindan_kes(yayin, klasor):
     """Secilen kategorinin heyecanli anlarini bulur ve klip olarak keser; indir() ile ayni yapida dondurur."""
     bilgi_, araliklar, ad = yayin["bilgi"], yayin["araliklar"], yayin["kategori"]
@@ -1919,6 +1932,8 @@ def calis(saat=None, ek_linkler="", gonder=None, oyun=None, yayin=None):
     not_ = f" ({' ve '.join(hatali)} listesi alınamadı; linkini kutuya yapıştır.)" if hatali else ""
     haric = set(haric_listesi())
     inen = yayindan_kes(yayin, is_klasoru) if yayin else indir(linkler, d_dosya, is_klasoru, sinir, set(elle))
+    if not yayin:  # yayindan kesilenler kendi klasorune zaten kaydedildi
+        klipleri_sakla(inen)
     klipler = [k for k in tekrarlari_birlestir(inen) if k["yol"].stem not in haric]
     if not klipler:
         if secim:
