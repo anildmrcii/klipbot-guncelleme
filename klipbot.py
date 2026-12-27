@@ -16,6 +16,7 @@ VARSAYILAN = {
     "bicim": "dikey", "muzik": True, "muzik_ses": 30, "gecis": True, "gecis_sesi": True, "vurus_sesi": True,
     "kamera_zoom": True, "yuz_tepkisi": True, "kanca_yazi": True,
     "fx_tekrar": True, "fx_kademe": True, "fx_parazit": True, "fx_sarsinti": True,
+    "fx_buyutec": True, "fx_donenyuz": True, "fx_emoji": True, "fx_renkbar": True, "fx_negatif": True, "fx_ayna": True,
 }
 API = "https://discord.com/api/v10"
 
@@ -465,8 +466,31 @@ def rastgele(klasor, *uzanti):
     return random.choice(d) if d else None
 
 
-VURUSLAR = {"aksiyon": ("tekrar", "sarsinti", "kademe"), "fail": ("tekrar", "parazit", "kademe"),
-            "komik": ("kademe", "parazit", "sarsinti"), "gergin": ("kademe", "tekrar", "parazit")}
+VURUSLAR = {"aksiyon": ("tekrar", "sarsinti", "kademe", "negatif", "renkbar", "buyutec"),
+            "fail": ("tekrar", "parazit", "kademe", "donenyuz", "emoji", "renkbar"),
+            "komik": ("kademe", "parazit", "sarsinti", "donenyuz", "emoji", "buyutec", "ayna"),
+            "gergin": ("kademe", "tekrar", "parazit", "buyutec", "negatif")}
+EMOJI = {"komik": "\U0001F602", "fail": "\U0001F480", "aksiyon": "\U0001F525", "gergin": "\U0001F631"}
+EMOJI_YAZI = ("C:/Windows/Fonts/seguiemj.ttf", "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf")
+
+
+def efekt_gorselleri(klasor, tur):
+    """Yuvarlak maske, buyutec halkasi ve ture gore emoji; emoji yazi tipi yoksa False."""
+    from PIL import Image, ImageDraw, ImageFont
+    maske = Image.new("L", (600, 600))
+    ImageDraw.Draw(maske).ellipse((0, 0, 599, 599), fill=255)
+    maske.save(klasor / "daire.png")
+    halka = Image.new("RGBA", (640, 640))
+    ImageDraw.Draw(halka).ellipse((2, 2, 637, 637), outline="white", width=22)
+    halka.save(klasor / "halka.png")
+    yol = next((y for y in EMOJI_YAZI if Path(y).exists()), None)
+    if not yol:
+        return False
+    e = Image.new("RGBA", (160, 160))
+    ImageDraw.Draw(e).text((80, 80), EMOJI.get(tur, "\U0001F62E"), font=ImageFont.truetype(yol, 109),
+                           anchor="mm", embedded_color=True)
+    e.resize((320, 320)).save(klasor / "emoji.png")
+    return True
 
 
 def boyut(a):
@@ -475,7 +499,7 @@ def boyut(a):
 
 def vurus_sec(tur, onceki, kapali=()):
     """Ture uygun vurus efekti; bir oncekinin aynisi asla gelmez."""
-    adaylar = VURUSLAR.get(tur, ("kademe", "tekrar", "parazit", "sarsinti"))
+    adaylar = VURUSLAR.get(tur, VURUS_ADLARI[1:])
     acik = [v for v in adaylar if v not in kapali]
     return random.choice([v for v in acik if v != onceki] or acik or ["sade"])
 
@@ -505,7 +529,7 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False):
         f = ["[0:v]setpts=PTS-STARTPTS[v]", f"{ses}asetpts=PTS-STARTPTS,{ortak}[s]"]
     yatay = abs(en / boy - 16 / 9) < 0.05
     kamerali = yatay and bool(a["kamera"].strip())
-    tepki = tepki and a["yuz_tepkisi"] and kamerali and vurus != "sade"
+    tepki = tepki and a["yuz_tepkisi"] and kamerali and vurus not in ("sade", "donenyuz")
     W, H = boyut(a)
     genis = W > H  # yatay (16:9) cikti: goruntu oldugu gibi, kamera kosede kalir
     yaklas = kamerali and sesli and a["efekt"] and a["kamera_zoom"] and tur != "kanca"
@@ -513,7 +537,7 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False):
     if kamerali:
         x, y, w, h = (float(n) for n in a["kamera"].split(","))
         kes = f"crop=iw*{w}:ih*{h}:iw*{x}:ih*{y}"
-        ayri = not genis and vurus in ("tekrar", "kademe", "sarsinti")  # oyun yakinlasirken yuz kadraj disina itilmesin
+        ayri = not genis and vurus in ("tekrar", "kademe", "sarsinti", "negatif", "ayna")  # oyun yakinlasirken yuz kadraj disina itilmesin
         buyut = ""
         if yaklas:  # yayinci bagirinca/sasirinca kamera yaklasip geri cekilir
             konusma = [(c[0] - bas, c[1] - bas) for c in k.get("cumleler", ())]
@@ -562,6 +586,39 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False):
         orta = z1 + 0.35
         f += yakin(1.25, f"between(t,{z1:.3f},{orta:.3f})", "d", "g0")
         f += yakin(1.65, f"between(t,{orta:.3f},{z2:.3f})", "g0", "g")
+    elif vurus in ("buyutec", "donenyuz", "emoji"):
+        var = efekt_gorselleri(cikti.parent, tur)
+        e = f"enable='between(t,{z1:.3f},{z1 + 1.2:.3f})'"
+        if vurus == "buyutec":  # oyunun ortasini buyuten yuvarlak mercek
+            x = "(W-w)/2+60*sin(t*6)"
+            f += ["movie=daire.png,format=gray[mk]", "movie=halka.png,format=rgba[hl]", "[d]split[n][l]",
+                  f"[l]crop=300:300:(iw-300)/2:{oyun_y - 150},scale=600:600,format=yuva420p[l2]",
+                  "[l2][mk]alphamerge[lm]", f"[n][lm]overlay=x='{x}':y={oyun_y - 300}:{e}[n2]",
+                  f"[n2][hl]overlay=x='{x}':y={oyun_y - 320}:{e}[g]"]
+        elif vurus == "donenyuz":  # yayincinin yuzu yuvarlak kesilip donerek ortaya gelir
+            yuz = kes if kamerali and genis else "crop=620:620:230:10" if kamerali else "crop='min(iw,ih)/2':'min(iw,ih)/2'"
+            f += ["movie=daire.png,format=gray[mk]", "[d]split[n][l]",
+                  f"[l]{yuz},scale=600:600:force_original_aspect_ratio=increase,crop=600:600,format=yuva420p[l2]",
+                  f"[l2][mk]alphamerge,rotate=a='2*PI*(t-{z1:.3f})/0.8':c=none:ow='hypot(iw,ih)':oh=ow[r]",
+                  f"[n][r]overlay=x=(W-w)/2:y='(H-h)/2+300*(1-min(1,max(0,(t-{z1:.3f})*4)))':{e},{flas}[g]"]
+        elif var:  # emoji: uc adet, titreyerek
+            f += ["movie=emoji.png,format=rgba,split=3[m1][m2][m3]",
+                  f"[d][m1]overlay=x='W*0.06+25*sin(t*31)':y='H*0.40+25*cos(t*27)':{e}[n1]",
+                  f"[n1][m2]overlay=x='W*0.94-w+25*sin(t*29)':y='H*0.52+25*cos(t*33)':{e}[n2]",
+                  f"[n2][m3]overlay=x='(W-w)/2+30*sin(t*25)':y='H*0.64+30*cos(t*37)':{e},{flas}[g]"]
+        else:
+            f += [f"[d]{flas}[g]"]
+    elif vurus == "renkbar":  # kisa TV renk barlari
+        son_an = z1 + 0.22
+        f += [f"smptebars=s={W}x{H}:r=60:d=0.22,setpts=PTS-STARTPTS+{z1:.3f}/TB[bar]",
+              f"[d][bar]overlay=eof_action=pass:enable='between(t,{z1:.3f},{son_an:.3f})',"
+              f"noise=alls=40:allf=t:enable='between(t,{z1:.3f},{son_an + 0.15:.3f})'[g]"]
+    elif vurus == "negatif":
+        f += [f"[d]negate=enable='between(t,{z1:.3f},{z1 + 0.1:.3f})+between(t,{z1 + 0.2:.3f},{z1 + 0.3:.3f})'[g0]"]
+        f += yakin(1.35, ara, "g0", "g")
+    elif vurus == "ayna":  # goruntu iki kez ters doner
+        f += [f"[d]hflip=enable='between(t,{z1:.3f},{z1 + 0.3:.3f})+between(t,{z1 + 0.55:.3f},{z1 + 0.75:.3f})'[g0]"]
+        f += yakin(1.3, ara, "g0", "g")
     elif vurus == "parazit":
         e = f"enable='between(t,{z1:.3f},{z1 + 0.55:.3f})'"
         f += [f"[d]rgbashift=rh=28:bh=-28:{e},noise=alls=45:allf=t:{e},{flas}[g]"]
@@ -727,7 +784,7 @@ def birlestir(parcalar, cikti, a, kodek, gecis=0.3, turler_=()):
 
 
 KLIP_ALANLARI = ("baslik", "kaynak", "tur", "neden", "puan", "sure", "tepe", "patlama", "kurulum", "cumleler", "kanca")
-VURUS_ADLARI = ("sade", "tekrar", "kademe", "parazit", "sarsinti")
+VURUS_ADLARI = ("sade", "tekrar", "kademe", "parazit", "sarsinti", "buyutec", "donenyuz", "emoji", "renkbar", "negatif", "ayna")
 
 
 def plan_kur(klipler, a):

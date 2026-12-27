@@ -173,7 +173,7 @@ GOVDE = """
 <label>Başlangıç (sn)<input id="p-bas" type="number" min="0" step="0.5"></label>
 <label>Bitiş (sn)<input id="p-son" type="number" min="1" step="0.5"></label>
 <label>Vuruş efekti<select id="p-vurus"><option value="sade">Efektsiz</option><option value="tekrar">Yavaş çekim tekrar</option>
-<option value="kademe">Sert yakınlaşma</option><option value="parazit">Parazit</option><option value="sarsinti">Sarsıntı</option></select></label>
+<option value="kademe">Sert yakınlaşma</option><option value="parazit">Parazit</option><option value="sarsinti">Sarsıntı</option><option value="buyutec">Büyüteç</option><option value="donenyuz">Dönen yüz</option><option value="emoji">Emoji</option><option value="renkbar">Renk barları</option><option value="negatif">Negatif flaş</option><option value="ayna">Ayna</option></select></label>
 <label class="yan">Yüz tepkisi<input id="p-tepki" type="checkbox"></label>
 <label>Ses düzeyi<input id="p-ses" type="range" min="0" max="150"></label>
 <button id="haric">Bu klibi bir daha kullanma</button></div>
@@ -185,7 +185,7 @@ GOVDE = """
 <p class="soluk">Her edit klipleri, sırası ve kesim noktalarıyla saklanır. Düzenleme yeni sürüm olur; eskisi silinmez.</p><ul id="liste"></ul></div>
 
 <div class="sayfa" id="s-ayarlar" hidden><form id="ayar" class="izgara">
-<input type="hidden" name="kutular" value="fragman efekt otomatik oto_gonder muzik gecis gecis_sesi vurus_sesi kamera_zoom yuz_tepkisi kanca_yazi fx_tekrar fx_kademe fx_parazit fx_sarsinti">
+<input type="hidden" name="kutular" value="fragman efekt otomatik oto_gonder muzik gecis gecis_sesi vurus_sesi kamera_zoom yuz_tepkisi kanca_yazi fx_tekrar fx_kademe fx_parazit fx_sarsinti fx_buyutec fx_donenyuz fx_emoji fx_renkbar fx_negatif fx_ayna">
 <section><h2>Klip kaynakları</h2><label>Twitch kanalı<input name="twitch"></label><label>Kick kanalı<input name="kick"></label>
 <label>Discord klip kanalı ID<input name="kaynak_kanal"></label></section>
 <section><h2>Discord</h2><label>Bot anahtarı<input name="discord_token" type="password" autocomplete="new-password"></label>
@@ -212,6 +212,12 @@ placeholder="Örnek: Arabayla uçmak komiktir. Menüde beklemek alınmaz. Küfü
 <label class="yan">Sert yakınlaşma<input type="checkbox" name="fx_kademe"></label>
 <label class="yan">Parazit<input type="checkbox" name="fx_parazit"></label>
 <label class="yan">Sarsıntı<input type="checkbox" name="fx_sarsinti"></label>
+<label class="yan">Büyüteç<input type="checkbox" name="fx_buyutec"></label>
+<label class="yan">Dönen yüz<input type="checkbox" name="fx_donenyuz"></label>
+<label class="yan">Emoji<input type="checkbox" name="fx_emoji"></label>
+<label class="yan">Renk barları<input type="checkbox" name="fx_renkbar"></label>
+<label class="yan">Negatif flaş<input type="checkbox" name="fx_negatif"></label>
+<label class="yan">Ayna<input type="checkbox" name="fx_ayna"></label>
 <label class="yan">Tepkide yayıncıya yakınlaş<input type="checkbox" name="kamera_zoom"></label>
 <label class="yan">Yüz tepkisi tam ekran<input type="checkbox" name="yuz_tepkisi"></label>
 <label class="yan">Ekran yazısı (kanca)<input type="checkbox" name="kanca_yazi"></label>

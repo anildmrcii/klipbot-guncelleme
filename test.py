@@ -73,8 +73,9 @@ assert kb.muzik_sec(["komik", "komik", "fail", "kanca"]).name == "neseli.mp3"
 assert kb.muzik_sec(["bilinmiyor"]).name == "genel.mp3"
 kb.KOK = asil
 assert kb.boyut({"bicim": "yatay"}) == (1920, 1080)
-assert kb.vurus_sec("komik", None, ("kademe", "parazit", "sarsinti")) == "sade"
-assert kb.vurus_sec("komik", "kademe", ("parazit", "sarsinti")) == "kademe"
+assert kb.vurus_sec("komik", None, kb.VURUS_ADLARI[1:]) == "sade"
+assert kb.vurus_sec("komik", "kademe", [v for v in kb.VURUS_ADLARI[1:] if v != "kademe"]) == "kademe"
+assert all(set(v) <= set(kb.VURUS_ADLARI) and all("fx_" + x in kb.VARSAYILAN for x in v) for v in kb.VURUSLAR.values())
 assert panel.ayar_uygula(dict(a), {"bicim": "kare"})["bicim"] == a.get("bicim", "dikey")
 assert panel.ayar_uygula(dict(a, muzik=True), {"kutular": "muzik"})["muzik"] is False
 import baslat, io, zipfile
