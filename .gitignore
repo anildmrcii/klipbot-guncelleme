@@ -1,0 +1,11 @@
+__pycache__/
+ayarlar.json
+*.log
+son_klipler.json
+calisma/
+editler/
+marka/
+muzik/
+efektler/
+yapay_zeka/
+*.exe

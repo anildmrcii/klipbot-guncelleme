@@ -1,0 +1,18 @@
+KlipBot
+
+1) KUR.bat dosyasina cift tikla (bir kere). Internetten Python, FFmpeg ve gerekenleri indirir.
+2) DERLE.bat KlipBot-Kurulum.exe olusturur; cift tikla, kur, masaustundeki KlipBot'tan ac.
+   (BASLAT.bat derlemeden calistirir.)
+   Yapay zeka (Qwen3.5-9B, yaklasik 6.6 GB) ilk edit sirasinda bir kere indirilir. Ollama gerekmez.
+Guncelleme: KlipBot her acilista github.com/anildmrcii/klipbot-guncelleme deposundan yeni kodu alir.
+3) Ilk deneme icin "Kac saatlik klipler" kutusuna 720 yaz, "Edit yap"a bas. Twitch klipleri icin hesap gerekmez.
+
+Discord (kanali okumak ve editi gondermek icin):
+- discord.com/developers/applications > New Application > Bot > "Message Content Intent" acik > Reset Token
+- OAuth2 > URL Generator: scope "bot"; izinler: View Channel, Read Message History, Send Messages, Attach Files
+- Cikan linkle botu sunucuya ekle.
+- Discord > Ayarlar > Gelismis > Gelistirici Modu; kanala sag tik > Kanal ID'sini Kopyala.
+- Anahtari ve ID'leri paneldeki Ayarlar'a yaz. Anahtari kimseye gonderme.
+
+Muzik: muzik klasoru. Patlama/vurus sesleri: efektler/ses. Yesil fonlu patlama videolari: efektler/video.
+Bos birakilirsa edit muziksiz ve efekt sesi olmadan yapilir.

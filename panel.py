@@ -1,0 +1,636 @@
+"""KlipBot penceresi: arayuz yerel sunucudan gelir (yalniz bu bilgisayar)."""
+import io, json, os, secrets, sys, threading, time, traceback, webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, unquote, urlsplit
+
+import klipbot as kb
+import marka
+
+PORT = 8765
+JETON = secrets.token_urlsafe(16)  # baska sitelerin panele istek atmasini engeller
+KILIT = threading.Lock()
+
+
+def arka_planda(*a, is_=None):
+    if not KILIT.acquire(blocking=False):
+        return kb.log("Zaten calisiyor")
+    kb.DURUM.update(aktif=True, adim=0, yuzde=0, detay="başlıyor", sonuc="")
+
+    def calistir():
+        try:
+            (is_ or kb.calis)(*a)
+        except Exception as h:
+            kb.log(traceback.format_exc()[-1500:])
+            kb.bitir(f"HATA ({type(h).__name__}): {str(h)[-500:]}")
+        finally:
+            kb.DURUM["aktif"] = False
+            KILIT.release()
+    threading.Thread(target=calistir, daemon=True).start()
+
+
+def gunluk_oku(adet=15):
+    try:
+        return (kb.KOK / "klipbot.log").read_text(encoding="utf-8", errors="replace").splitlines()[-adet:]
+    except OSError:
+        return []
+
+
+def yayinda_mi(a):
+    import yt_dlp
+    try:
+        with yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True}) as y:
+            y.extract_info(f"https://www.twitch.tv/{a['twitch']}", download=False)
+        return True
+    except Exception as h:
+        m = str(h).lower()
+        return False if ("offline" in m or "not currently live" in m) else None  # None = bilinmiyor
+
+
+def otomatik_dongu():
+    basladi = None
+    while True:
+        a = kb.ayarlar()
+        if a["otomatik"]:
+            durum = yayinda_mi(a)
+            if durum and not basladi:
+                basladi = time.time()
+                kb.log("Yayin basladi")
+            elif durum is False and basladi:
+                saat = int((time.time() - basladi) / 3600) + 2
+                basladi = None
+                kb.log("Yayin bitti, 10 dakika sonra edit")
+                time.sleep(600)
+                arka_planda(saat)
+        time.sleep(300)
+
+
+def marka_resmi(ad):
+    if ad == "rozet":
+        g = marka.rozet(kb.marka_klasoru())
+    elif ad == "kapanis":
+        g = marka.kapanis(kb.ayarlar(), kb.marka_klasoru()).resize((360, 640))
+    elif ad in marka.PARCALAR:
+        g = marka.yukle(kb.marka_klasoru(), ad, 600, 240)
+    else:
+        return None
+    if not g:
+        return None
+    b = io.BytesIO()
+    g.save(b, "PNG")
+    return b.getvalue()
+
+
+def ayar_kaydet(f):
+    """Ayarlari yazar; yapistirilan anahtar kabul edilmediyse nedenini dondurur."""
+    kb.kaydet(ayar_uygula(kb.ayarlar(), f))
+    yeni = f.get("discord_token", "").strip()
+    if yeni and yeni.count(".") != 2:
+        return (f"KAYDEDİLMEDİ: yapıştırdığın {len(yeni)} karakterlik değer bot anahtarı değil. Anahtarda iki nokta "
+                "olur; Discord'da Bot sekmesi > Tokeni Sıfırla > Kopyala.")
+    return ""
+
+
+def baglanti_sina(a):
+    if not a["discord_token"]:
+        return "Bot anahtarı kayıtlı değil. Ayarlar'dan yapıştırıp Kaydet'e bas."
+    try:
+        r = kb.discord(a, "/users/@me")
+        if r.status_code != 200:
+            return "Bot anahtarı geçersiz (Discord kabul etmedi)."
+        sonuc = ["Bot anahtarı doğru"]
+        for ad, etiket in (("kaynak_kanal", "klip kanalı"), ("hedef_kanal", "hedef kanal")):
+            if not a[ad].isdigit():
+                sonuc.append(f"{etiket} boş")
+                continue
+            ok = kb.discord(a, f"/channels/{a[ad]}/messages?limit=1").status_code == 200
+            sonuc.append(f"{etiket} {'okunuyor' if ok else 'OKUNAMIYOR (bot izni ya da ID)'}")
+        return " · ".join(sonuc)
+    except Exception as h:
+        return "Discord'a ulaşılamadı: " + str(h)[:150]
+
+
+STIL = """
+*{box-sizing:border-box}body{margin:0;background:#141517;color:#E4E6EA;font:13px/1.4 Inter,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}[hidden]{display:none!important}
+button{height:32px;padding:0 12px;border-radius:6px;border:1px solid #3A3D43;background:#26282D;cursor:pointer;white-space:nowrap}
+button:disabled{opacity:.4;cursor:default}button.ana{background:#3D7BF7;border-color:#3D7BF7;color:#fff;font-weight:600}
+input,select,textarea{width:100%;height:32px;border-radius:6px;border:1px solid #3A3D43;background:#131416;padding:0 10px}
+textarea{height:auto;padding:8px 10px;resize:vertical}input[type=checkbox]{width:16px;height:16px;accent-color:#3D7BF7}
+input[type=range]{padding:0;accent-color:#3D7BF7}input[type=file]{padding:4px}
+label{display:flex;flex-direction:column;gap:4px;color:#B4B8C0}label.yan{flex-direction:row;justify-content:space-between;align-items:center}
+h1{font-size:18px;margin:0}h2{font-size:14px;margin:0}p{margin:4px 0}
+body>header{height:52px;display:flex;align-items:center;gap:10px;padding:0 12px;background:#1E1F23;border-bottom:1px solid #2C2E33}
+nav{display:flex;gap:4px}nav a{padding:7px 12px;border-radius:6px;color:#B4B8C0;text-decoration:none}
+nav a.secili{background:#33363D;color:#fff;font-weight:600}.bos-yer{flex:1}
+.ekran{height:calc(100vh - 86px);display:flex;min-height:0}
+aside{flex:0 0 290px;display:flex;flex-direction:column;background:#1B1C1F;border-right:1px solid #2C2E33;min-height:0;overflow:auto}
+aside.sag{border:0;border-left:1px solid #2C2E33}
+.bas{flex:0 0 36px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;border-bottom:1px solid #2C2E33;
+font-weight:600;font-size:12px;color:#C9CCD3}.ic{padding:12px;display:flex;flex-direction:column;gap:10px}
+.orta{flex:1;min-width:0;display:flex;flex-direction:column}
+.sahne{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px;background:#0E0F10}
+.sahne video,.sahne img{height:100%;max-width:100%;object-fit:contain;background:#000;border-radius:4px}
+.sahne img.yatay{aspect-ratio:16/9;height:auto;width:100%}
+.zaman{flex:0 0 160px;background:#17181A;border-top:1px solid #2C2E33;padding:8px 12px;display:flex;flex-direction:column;gap:8px}
+.arac{display:flex;gap:8px;align-items:center}#serit{flex:1;display:flex;gap:3px;min-height:0}
+#serit button{height:auto;min-width:0;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;
+align-items:flex-start;padding:6px;color:#101114;font-weight:600;border:2px solid transparent}
+#serit button.secili{border-color:#fff}
+ul{list-style:none;margin:0;padding:6px}#havuz li{display:flex;gap:8px;align-items:center;padding:6px;border-radius:6px}
+#havuz li:hover{background:#26282D}#havuz img{width:64px;height:36px;object-fit:cover;border-radius:4px}
+#havuz span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#havuz small,.soluk{color:#9DA2AC;display:block;font-size:12px}
+footer{height:34px;display:flex;align-items:center;gap:12px;padding:0 12px;background:#1E1F23;border-top:1px solid #2C2E33;
+font-size:12px;white-space:nowrap;overflow:hidden}
+.cubuk{flex:0 0 220px;height:6px;border-radius:3px;background:#33363D}#cubuk{height:6px;width:0;background:#3D7BF7;border-radius:3px}
+.sayfa{height:calc(100vh - 86px);overflow:auto;padding:20px}
+#liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;padding:0;margin-top:14px}
+#liste li{border:1px solid #2C2E33;border-radius:8px;background:#1B1C1F;padding:12px;display:flex;flex-direction:column;gap:8px}
+.izgara{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px;max-width:1100px;margin:auto;align-items:start}
+section{background:#1B1C1F;border:1px solid #2C2E33;border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.ornek{height:110px;border:1px dashed #4A4E57;border-radius:6px;display:flex;align-items:center;justify-content:center;padding:8px}
+.ornek img{max-width:100%;max-height:100%}
+pre{white-space:pre-wrap;font-size:11px;color:#9DA2AC;margin:0}
+"""
+
+GOVDE = """
+<header><strong>KlipBot</strong><nav aria-label="Çalışma alanı"><a href="#kurgu">Kurgu</a><a href="#editler">Editler</a>
+<a href="#ayarlar">Ayarlar</a></nav><strong id="editad" class="soluk"></strong><span class="bos-yer"></span>
+<label class="yan" style="gap:8px">Aralık<select id="saat" style="width:130px"><option value="24">Son 24 saat</option>
+<option value="168">Son 7 gün</option><option value="720">Son 30 gün</option></select></label>
+<button class="ana" id="olustur">Edit oluştur</button></header>
+
+<div class="ekran" id="s-kurgu">
+<aside aria-label="Klip havuzu"><div class="bas">KLİP HAVUZU</div>
+<div class="ic"><textarea id="linkler" rows="3" aria-label="Klip linkleri" placeholder="Klip linkleri (her satıra bir tane)"></textarea>
+<span class="soluk">Linkleri yazıp "Edit oluştur"a bas.</span></div><ul id="havuz"></ul></aside>
+<main class="orta"><div class="sahne"><video id="oynatici" controls preload="metadata"></video><img id="kare" alt="Seçili klipten kare" hidden></div>
+<div class="zaman"><div class="arac"><strong id="toplam">ZAMAN ÇİZGİSİ</strong><span class="bos-yer"></span>
+<button id="izle">Videoyu izle</button><button id="sola">Öne al</button><button id="saga">Sona al</button>
+<button id="cikar">Editten çıkar</button></div><div id="serit"></div></div></main>
+<aside class="sag" aria-label="Seçili klip"><div class="bas">SEÇİLİ KLİP</div>
+<div class="ic" id="ozellik"><strong id="p-ad"></strong><span class="soluk" id="p-neden"></span>
+<label>Başlangıç (sn)<input id="p-bas" type="number" min="0" step="0.5"></label>
+<label>Bitiş (sn)<input id="p-son" type="number" min="1" step="0.5"></label>
+<label>Vuruş efekti<select id="p-vurus"><option value="sade">Efektsiz</option><option value="tekrar">Yavaş çekim tekrar</option>
+<option value="kademe">Sert yakınlaşma</option><option value="parazit">Parazit</option><option value="sarsinti">Sarsıntı</option></select></label>
+<label class="yan">Yüz tepkisi<input id="p-tepki" type="checkbox"></label>
+<label>Ses düzeyi<input id="p-ses" type="range" min="0" max="150"></label>
+<button id="haric">Bu klibi bir daha kullanma</button></div>
+<div class="bas">SÜRÜM</div><div class="ic"><button id="gerial">Geri al</button><button id="kaydet">Yeni sürüm olarak kaydet</button>
+<button class="ana" id="videoyap">Videoyu oluştur</button><button id="gonder">Discord'a gönder</button>
+<pre id="gunluk"></pre></div></aside></div>
+
+<div class="sayfa" id="s-editler" hidden><h1>Edit kayıtları</h1>
+<p class="soluk">Her edit klipleri, sırası ve kesim noktalarıyla saklanır. Düzenleme yeni sürüm olur; eskisi silinmez.</p><ul id="liste"></ul></div>
+
+<div class="sayfa" id="s-ayarlar" hidden><form id="ayar" class="izgara">
+<input type="hidden" name="kutular" value="fragman efekt otomatik oto_gonder muzik gecis gecis_sesi vurus_sesi kamera_zoom yuz_tepkisi kanca_yazi fx_tekrar fx_kademe fx_parazit fx_sarsinti">
+<section><h2>Klip kaynakları</h2><label>Twitch kanalı<input name="twitch"></label><label>Kick kanalı<input name="kick"></label>
+<label>Discord klip kanalı ID<input name="kaynak_kanal"></label></section>
+<section><h2>Discord</h2><label>Bot anahtarı<input name="discord_token" type="password" autocomplete="new-password"></label>
+<label>Editlerin gideceği kanal ID<input name="hedef_kanal"></label>
+<label class="yan">Edit bitince kendiliğinden gönder<input type="checkbox" name="oto_gonder"></label>
+<button type="button" id="sina">Kaydet ve sına</button></section>
+<section><h2>Marka</h2><div id="marka"></div><label>Videoda köşe yeri<select name="rozet_yeri"><option value="sag-alt">Sağ alt</option>
+<option value="sol-alt">Sol alt</option><option value="sag-ust">Sağ üst</option><option value="sol-ust">Sol üst</option></select></label></section>
+<section style="grid-column:1/-1"><h2>Yapay zekâ kuralları</h2>
+<label>Neyi komik ya da klipe değer buluyorsun, neyi istemiyorsun? Kendi cümlelerinle yaz.<textarea name="kurallar" rows="8" maxlength="4000"
+placeholder="Örnek: Arabayla uçmak komiktir. Menüde beklemek alınmaz. Küfürlü tepki patlama anıdır."></textarea></label>
+<span class="soluk">Yapay zekâ bunu konuşma dökümünü değerlendirirken okur. "Kaydet"e basmayı unutma.</span>
+<button class="ana">Kaydet</button></section>
+<section><h2>Video ve ses</h2><label>Video biçimi<select name="bicim"><option value="dikey">Dikey (Shorts, TikTok)</option><option value="yatay">Yatay (YouTube 16:9)</option></select></label>
+<label class="yan">Arka plan müziği<input type="checkbox" name="muzik"></label>
+<label>Müzik sesi (1-100)<input name="muzik_ses" type="number" min="1" max="100"></label>
+<label class="yan">Geçiş efekti<input type="checkbox" name="gecis"></label>
+<label class="yan">Geçiş sesi<input type="checkbox" name="gecis_sesi"></label>
+<label class="yan">Vuruş sesi (patlama, vuuş)<input type="checkbox" name="vurus_sesi"></label>
+<span class="soluk">Kendi dosyaların: müzik <b>muzik/komik, fail, gergin, aksiyon</b>; ses <b>efektler/gecis</b> ve <b>efektler/ses</b>; video <b>marka/intro.mp4</b> ve <b>marka/outro.mp4</b> (abone ol).</span>
+<button class="ana">Kaydet</button></section>
+<section><h2>Efektler</h2>
+<label class="yan">Yavaş çekim tekrar<input type="checkbox" name="fx_tekrar"></label>
+<label class="yan">Sert yakınlaşma<input type="checkbox" name="fx_kademe"></label>
+<label class="yan">Parazit<input type="checkbox" name="fx_parazit"></label>
+<label class="yan">Sarsıntı<input type="checkbox" name="fx_sarsinti"></label>
+<label class="yan">Tepkide yayıncıya yakınlaş<input type="checkbox" name="kamera_zoom"></label>
+<label class="yan">Yüz tepkisi tam ekran<input type="checkbox" name="yuz_tepkisi"></label>
+<label class="yan">Ekran yazısı (kanca)<input type="checkbox" name="kanca_yazi"></label>
+<button class="ana">Kaydet</button></section>
+<section><h2>Kurgu</h2><label>En uzun edit (saniye)<input name="en_uzun" type="number"></label>
+<label>Bir klipten en fazla saniye<input name="klip_parca" type="number"></label>
+<label class="yan">Başa kısa fragman<input type="checkbox" name="fragman"></label>
+<label class="yan">Vuruş efektleri<input type="checkbox" name="efekt"></label>
+<label class="yan">Yayın bitince otomatik edit<input type="checkbox" name="otomatik"></label>
+<label>Kamera yeri (x,y,en,boy)<input name="kamera"></label><label>Dosya sınırı (MB)<input name="boyut_mb" type="number"></label>
+<button class="ana">Kaydet</button></section></form></div>
+
+<footer><span role="status" id="durum">Hazır</span><div class="cubuk"><div id="cubuk"></div></div><span id="yuzde">0%</span>
+<span class="bos-yer"></span><span id="discord"></span></footer>
+"""
+
+BETIK = r"""
+const $ = id => document.getElementById(id);
+const RENK = {komik:'#F5D565', fail:'#FFAE7F', gergin:'#C3A8FF', aksiyon:'#7CC7FF', kanca:'#B9BEC8'};
+let veri, ad = '', proje = null, sec = 0, gecmis = [], kirli = false, calisiyordu = false;
+const el = (tip, metin, ek = {}) => Object.assign(document.createElement(tip), {textContent: metin ?? '', ...ek});
+const kare = (klip, t) => '/kare/' + encodeURIComponent(klip) + '?t=' + t;
+
+async function gonder(yol, alanlar = {}) {
+  const g = alanlar instanceof URLSearchParams ? alanlar : new URLSearchParams(alanlar);
+  g.set('jeton', JETON);
+  const r = await fetch(yol, {method: 'POST', body: g});
+  if (!r.ok) { alert('İşlem yapılamadı. KlipBot\'u kapatıp yeniden aç.'); return {}; }
+  return r.json();
+}
+function sayfaSec() {
+  const s = ['editler', 'ayarlar'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'kurgu';
+  for (const x of ['kurgu', 'editler', 'ayarlar']) $('s-' + x).hidden = x !== s;
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('secili', a.hash === '#' + s));
+}
+addEventListener('hashchange', sayfaSec);
+
+async function yukle(acilacak) {
+  veri = await (await fetch('/veri', {cache: 'no-store'})).json();
+  $('discord').textContent = veri.token_var ? 'Discord: anahtar kayıtlı' : 'Discord: anahtar bekliyor';
+  const f = $('ayar');
+  for (const [k, v] of Object.entries(veri.ayar)) {
+    const x = f.elements[k]; if (!x) continue;
+    if (x.type === 'checkbox') x.checked = v; else x.value = v;
+  }
+  f.elements.discord_token.value = '';
+  f.elements.discord_token.placeholder = veri.token_var ? 'kayıtlı (değiştirmek için yaz)' : 'Bot sekmesindeki Token';
+  $('saat').value = [24, 168, 720].includes(veri.ayar.saat) ? veri.ayar.saat : 24;
+  markaCiz(); listeCiz();
+  const hedef = veri.editler.find(x => x.ad === acilacak) || veri.editler[0];
+  if (hedef) await ac(hedef.ad); else { proje = null; ciz(); }
+}
+function markaCiz() {
+  $('marka').replaceChildren(...[['logo', 'Logo 1000 × 1000'], ['yazi', 'Yazı tasarımı 1200 × 300']].map(([p, etiket]) => {
+    const kutu = el('div'), ornek = el('div', veri.marka[p] ? '' : etiket, {className: 'ornek'});
+    if (veri.marka[p]) ornek.append(el('img', '', {src: '/marka/' + p + '.png?v=' + Date.now(), alt: etiket}));
+    const dosya = el('input', '', {type: 'file', accept: 'image/png,image/jpeg,image/webp', ariaLabel: etiket + ' yükle'});
+    dosya.onchange = async () => {
+      if (!dosya.files[0]) return;
+      const r = await fetch('/yukle/' + p, {method: 'POST', headers: {'X-Jeton': JETON}, body: dosya.files[0]});
+      if (r.ok) yukle(ad); else alert('Yüklenemedi: PNG, JPG ya da WEBP olmalı, en fazla 5 MB.');
+    };
+    kutu.append(ornek, dosya);
+    if (veri.marka[p]) kutu.append(el('button', 'Kaldır', {type: 'button', onclick: async () => { await gonder('/kaldir', {ad: p}); yukle(ad); }}));
+    return kutu;
+  }));
+}
+function listeCiz() {
+  $('liste').replaceChildren(...veri.editler.map(x => {
+    const li = el('li');
+    li.append(el('strong', x.ad), el('span', [x.oyun, x.sure ? x.sure + ' sn' : '', x.video ? '' : 'video henüz oluşturulmadı']
+      .filter(Boolean).join(' · '), {className: 'soluk'}), el('button', x.proje ? 'Aç ve düzenle' : 'İzle',
+      {onclick: async () => { if (kirli && !confirm('Kaydedilmemiş değişiklik silinsin mi?')) return;
+        await ac(x.ad); location.hash = 'kurgu'; }}));
+    return li;
+  }));
+  if (!veri.editler.length) $('liste').append(el('li', 'Henüz edit yok.'));
+}
+async function ac(yeni) {
+  ad = yeni; sec = 0; gecmis = []; kirli = false;
+  const x = veri.editler.find(e => e.ad === ad);
+  proje = x.proje ? await (await fetch('/proje?ad=' + encodeURIComponent(ad))).json() : null;
+  const v = $('oynatici');
+  if (x.video) v.src = '/edit/' + encodeURIComponent(ad + '.mp4') + '?v=' + x.zaman; else v.removeAttribute('src');
+  videoGoster(); ciz();
+}
+function videoGoster() { $('oynatici').hidden = false; $('kare').hidden = true; }
+function ciz() {
+  const x = veri.editler.find(e => e.ad === ad);
+  $('editad').textContent = ad ? ad + (kirli ? ' · kaydedilmedi' : '') : '';
+  const p = proje ? proje.parcalar : [], s = p[sec];
+  const toplam = p.reduce((t, k) => t + k.son - k.bas, 0);
+  $('toplam').textContent = 'ZAMAN ÇİZGİSİ' + (proje ? ' · yaklaşık ' + Math.round(toplam) + ' sn' : '');
+  $('serit').replaceChildren(...p.map((k, i) => {
+    const b = el('button', '', {className: i === sec ? 'secili' : '', onclick: () => { sec = i; kareGoster(); ciz(); }});
+    b.style.flex = (k.son - k.bas) + ' 1 0'; b.style.background = RENK[k.tur] || '#A9B4C6';
+    b.append(el('span', k.tur === 'kanca' ? 'Fragman' : proje.havuz[k.klip].baslik), el('span', (k.son - k.bas).toFixed(1) + ' sn'));
+    return b;
+  }));
+  $('havuz').replaceChildren(...Object.entries(proje ? proje.havuz : {}).map(([klip, m]) => {
+    const li = el('li'), yazi = el('span', m.baslik);
+    yazi.append(el('small', [m.kaynak, m.tur].filter(Boolean).join(' · ')));
+    li.append(el('img', '', {src: kare(klip, Math.round(m.tepe || 0)), alt: ''}), yazi, el('button', 'Ekle', {onclick: () => degistir(() => {
+      const bas = Math.max(0, (m.patlama ?? m.tepe) - 6);
+      proje.parcalar.push({klip, bas, son: Math.min(m.sure, bas + 9), tur: m.tur || 'bilinmiyor', vurus: 'kademe', tepki: false, ses: 100});
+      sec = proje.parcalar.length - 1; })}));
+    return li;
+  }));
+  $('ozellik').hidden = !s;
+  if (s) {
+    const m = proje.havuz[s.klip];
+    $('p-ad').textContent = m.baslik; $('p-neden').textContent = m.neden || '';
+    for (const [id, deger] of [['p-bas', s.bas], ['p-son', s.son], ['p-vurus', s.vurus], ['p-ses', s.ses]]) $(id).value = deger;
+    $('p-tepki').checked = s.tepki;
+  }
+  $('sola').disabled = !s || sec === 0; $('saga').disabled = !s || sec === p.length - 1;
+  $('cikar').disabled = p.length < 2; $('gerial').disabled = !gecmis.length;
+  $('kaydet').disabled = !kirli; $('videoyap').disabled = !proje;
+  $('gonder').disabled = !x || !x.video || kirli; $('izle').disabled = !x || !x.video;
+}
+function kareGoster() {
+  const s = proje.parcalar[sec];
+  $('oynatici').pause(); $('oynatici').hidden = true; $('kare').hidden = false;
+  $('kare').className = 'yatay'; $('kare').src = kare(s.klip, s.bas);
+}
+function degistir(is_) {
+  gecmis.push(JSON.stringify(proje.parcalar)); is_(); kirli = true; ciz();
+}
+for (const [id, alan] of [['p-bas', 'bas'], ['p-son', 'son'], ['p-vurus', 'vurus'], ['p-ses', 'ses'], ['p-tepki', 'tepki']]) {
+  $(id).onchange = () => {
+    degistir(() => {
+      const s = proje.parcalar[sec], sure = proje.havuz[s.klip].sure;
+      if (alan === 'tepki') s.tepki = $(id).checked;
+      else if (alan === 'vurus') s.vurus = $(id).value;
+      else s[alan] = Number($(id).value);
+      s.bas = Math.max(0, Math.min(s.bas, sure - 1)); s.son = Math.max(s.bas + 1, Math.min(s.son, sure));
+    });
+    if (alan === 'bas' || alan === 'son') { kareGoster(); if (alan === 'son') $('kare').src = kare(proje.parcalar[sec].klip, proje.parcalar[sec].son - .1); }
+  };
+}
+const tasi = yon => degistir(() => { const p = proje.parcalar; [p[sec], p[sec + yon]] = [p[sec + yon], p[sec]]; sec += yon; });
+$('sola').onclick = () => tasi(-1); $('saga').onclick = () => tasi(1);
+$('cikar').onclick = () => degistir(() => { proje.parcalar.splice(sec, 1); sec = 0; });
+$('gerial').onclick = () => { proje.parcalar = JSON.parse(gecmis.pop()); sec = Math.min(sec, proje.parcalar.length - 1); kirli = gecmis.length > 0; ciz(); };
+$('izle').onclick = () => { videoGoster(); $('oynatici').play(); };
+async function kaydet() {
+  if (!kirli) return ad;
+  const r = await gonder('/kaydet', {ad, parcalar: JSON.stringify(proje.parcalar)});
+  if (!r.ad) { alert(r.mesaj || 'Kaydedilemedi.'); return ''; }
+  kirli = false; await yukle(r.ad); return r.ad;
+}
+$('kaydet').onclick = kaydet;
+$('videoyap').onclick = async () => { const yeni = await kaydet(); if (yeni) { await gonder('/olustur', {ad: yeni}); calisiyordu = true; } };
+$('olustur').onclick = async () => {
+  if (kirli && !confirm('Kaydedilmemiş değişiklik silinsin mi?')) return;
+  await gonder('/calis', {saat: $('saat').value, linkler: $('linkler').value});
+  kirli = false; ad = ''; calisiyordu = true; location.hash = 'kurgu';
+};
+$('gonder').onclick = async () => { if (confirm(ad + ' Discord kanalına gönderilsin mi?')) await gonder('/gonder', {ad: ad + '.mp4'}); };
+$('haric').onclick = async () => { await gonder('/haric', {id: proje.parcalar[sec].klip.replace(/\.[^.]+$/, '')}); alert('Bu klip sonraki editlerde kullanılmayacak.'); };
+async function ayarYolla(yol) { await gonder(yol, new URLSearchParams(new FormData($('ayar')))); await yukle(ad); }
+$('ayar').onsubmit = e => { e.preventDefault(); ayarYolla('/ayar'); };
+$('sina').onclick = () => ayarYolla('/sina');
+
+async function yokla() {
+  try {
+    const d = await (await fetch('/durum', {cache: 'no-store'})).json();
+    $('durum').textContent = d.aktif ? d.adimlar[d.adim] + ' (' + (d.adim + 1) + '/8): ' + d.detay : (d.sonuc || 'Hazır');
+    $('durum').title = d.sonuc;
+    const yuzde = d.aktif || d.yuzde === 100 ? d.yuzde : 0;
+    $('yuzde').textContent = yuzde + '%'; $('cubuk').style.width = yuzde + '%';
+    $('gunluk').textContent = d.gunluk.join('\n');
+    $('olustur').disabled = d.aktif;
+    if (calisiyordu && !d.aktif && !kirli) await yukle(ad);
+    calisiyordu = d.aktif;
+  } catch (e) { $('durum').textContent = 'KlipBot yanıt vermiyor; kapatıp yeniden aç.'; }
+  setTimeout(yokla, 1500);
+}
+sayfaSec(); yukle().then(yokla);
+"""
+
+
+def editler():
+    """Video ya da kurgu kaydi olan butun editler, yeniden eskiye."""
+    k = kb.KOK / "editler"
+    adlar = {p.stem for u in ("*.mp4", "*.json") for p in k.glob(u)}
+    sonuc = []
+    for ad in adlar:
+        dosyalar = [p for p in (k / f"{ad}.mp4", k / f"{ad}.json") if p.exists()]
+        try:
+            proje = kb.proje_oku(ad)
+        except (OSError, ValueError):
+            proje = None
+        sonuc.append({"ad": ad, "video": (k / f"{ad}.mp4").exists(), "proje": proje is not None,
+                      "sure": round(proje.get("sure", 0)) if proje else 0, "oyun": proje.get("oyun", "") if proje else "",
+                      "zaman": int(max(p.stat().st_mtime for p in dosyalar))})
+    return sorted(sonuc, key=lambda x: (x["zaman"], x["ad"]), reverse=True)
+
+
+def veri():
+    a = kb.ayarlar()
+    return {"ayar": {x: a[x] for x in kb.VARSAYILAN if x != "discord_token"}, "token_var": bool(a["discord_token"]),
+            "editler": editler(), "marka": {p: (kb.marka_klasoru() / f"{p}.png").exists() for p in marka.PARCALAR}}
+
+
+def kare_al(ad, t):
+    p = next((p for p in (kb.KOK / "editler" / "klipler").glob("*") if p.name == ad), None)
+    if not p:
+        return None
+    try:
+        return kb.calistir(["ffmpeg", "-v", "error", "-ss", f"{max(0.0, float(t)):.2f}", "-i", p, "-frames:v", "1",
+                            "-vf", "scale=640:-2", "-f", "image2pipe", "-c:v", "mjpeg", "-"])
+    except (RuntimeError, ValueError):
+        return None
+
+
+def sayfa():
+    return (f'<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>KlipBot</title><style>{STIL}</style></head>'
+            f"<body>{GOVDE}<script>const JETON = {json.dumps(JETON)};{BETIK}</script></body></html>")
+
+
+def ayar_uygula(a, f):
+    for ad, eski in kb.VARSAYILAN.items():
+        if isinstance(eski, bool):  # isaretsiz kutu gonderilmez; yalniz o formda varsa degisir
+            if ad in f.get("kutular", "").split():
+                a[ad] = ad in f
+            continue
+        if ad not in f:
+            continue
+        yeni = f[ad].strip()
+        if ad == "rozet_yeri" and yeni not in kb.ROZET_YERLERI:
+            continue
+        if ad == "bicim" and yeni not in ("dikey", "yatay"):
+            continue
+        if ad == "kanal_adi" and not yeni:
+            continue
+        if ad == "discord_token" and yeni.count(".") != 2:  # bos ya da bot anahtari degil
+            continue
+        if isinstance(eski, int):
+            if not yeni.isdigit() or int(yeni) < 1:
+                continue
+            yeni = int(yeni)
+        if ad in ("twitch", "kick") and not yeni.replace("_", "").replace("-", "").isalnum():
+            continue
+        if ad == "kamera" and yeni:
+            try:
+                if len([float(n) for n in yeni.split(",")]) != 4:
+                    continue
+            except ValueError:
+                continue
+        a[ad] = yeni
+    return a
+
+
+class Istek(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def yerel(self):
+        return self.headers.get("Host") in (f"127.0.0.1:{PORT}", f"localhost:{PORT}")
+
+    def yanit(self, kod, govde=b"", tip="text/html; charset=utf-8", **ek):
+        self.send_response(kod)
+        self.send_header("Content-Type", tip)
+        self.send_header("Content-Length", str(len(govde)))
+        for k, v in ek.items():
+            self.send_header(k.replace("_", "-"), v)
+        self.end_headers()
+        try:
+            self.wfile.write(govde)
+        except ConnectionError:  # oynatici videoyu yarida birakti
+            pass
+
+    def json(self, veri):
+        self.yanit(200, json.dumps(veri).encode(), "application/json", Cache_Control="no-store")
+
+    def dosya(self, veri, tip):
+        aralik = self.headers.get("Range", "")
+        if aralik.startswith("bytes="):
+            bas, _, son = aralik[6:].partition("-")
+            bas = int(bas or 0)
+            son = min(int(son or len(veri) - 1), len(veri) - 1)
+            return self.yanit(206, veri[bas:son + 1], tip,
+                              Content_Range=f"bytes {bas}-{son}/{len(veri)}", Accept_Ranges="bytes")
+        return self.yanit(200, veri, tip, Accept_Ranges="bytes")
+
+    def do_GET(self):
+        if not self.yerel():
+            return self.yanit(403)
+        u = urlsplit(self.path)
+        yol, q = unquote(u.path), {k: v[0] for k, v in parse_qs(u.query).items()}
+        if yol == "/":
+            return self.yanit(200, sayfa().encode())
+        if yol == "/durum":
+            return self.json(dict(kb.DURUM, adimlar=[ad for ad, _ in kb.ADIMLAR], gunluk=gunluk_oku(8)))
+        if yol == "/veri":
+            return self.json(veri())
+        if yol == "/proje" and any(x["ad"] == q.get("ad") and x["proje"] for x in editler()):
+            return self.json(kb.proje_oku(q["ad"]))
+        if yol.startswith("/kare/"):
+            jpg = kare_al(yol[6:], q.get("t", 0))
+            return self.yanit(200, jpg, "image/jpeg") if jpg else self.yanit(404)
+        if yol.startswith("/marka/"):
+            png = marka_resmi(yol[7:-4])
+            return self.yanit(200, png, "image/png", Cache_Control="no-store") if png else self.yanit(404)
+        if yol.startswith("/edit/"):
+            p = next((p for p in (kb.KOK / "editler").glob("*.mp4") if p.name == yol[6:]), None)
+            if p:
+                return self.dosya(p.read_bytes(), "video/mp4")
+        self.yanit(404)
+
+    def do_POST(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if self.path.startswith("/yukle/"):
+            return self.tasarim_al(n)
+        if not self.yerel() or n > 100_000:
+            return self.yanit(403)
+        f = {k: v[0] for k, v in parse_qs(self.rfile.read(n).decode()).items()}
+        if not secrets.compare_digest(f.get("jeton", ""), JETON):
+            return self.yanit(403)
+        sonuc = {}
+        mevcut = {x["ad"]: x for x in editler()}
+        if self.path == "/calis":
+            saat = int(f["saat"]) if f.get("saat", "").isdigit() else None
+            arka_planda(saat, f.get("linkler", ""))
+        elif self.path == "/kaydet":
+            try:
+                if not mevcut.get(f.get("ad"), {}).get("proje"):
+                    raise ValueError("Edit kaydı bulunamadı")
+                sonuc["ad"] = kb.yeni_surum(f["ad"], json.loads(f.get("parcalar", "[]")))
+            except (ValueError, TypeError, AttributeError) as h:
+                sonuc["mesaj"] = str(h)[:200]
+        elif self.path == "/olustur":
+            if mevcut.get(f.get("ad"), {}).get("proje"):
+                arka_planda(f["ad"], is_=kb.olustur)
+        elif self.path == "/sina":  # once kaydet: yazip dogrudan "sina"ya basilabilir
+            hata = ayar_kaydet(f)
+            if not kb.DURUM["aktif"]:
+                kb.bitir(hata or baglanti_sina(kb.ayarlar()))
+        elif self.path == "/kaldir":
+            if f.get("ad") in marka.PARCALAR:
+                (kb.marka_klasoru() / f"{f['ad']}.png").unlink(missing_ok=True)
+        elif self.path == "/haric":
+            if f.get("id"):
+                kb.haric_tut(f["id"][:200])
+        elif self.path == "/ayar":
+            hata = ayar_kaydet(f)
+            if not kb.DURUM["aktif"]:
+                kb.bitir(hata or "Ayarlar kaydedildi.")
+        elif self.path == "/gonder":
+            p = next((p for p in (kb.KOK / "editler").glob("*.mp4") if p.name == f.get("ad")), None)
+            if p and not kb.DURUM["aktif"]:
+                tamam = kb.discorda_gonder(kb.ayarlar(), p, "Edit hazır")
+                kb.bitir("Discord'a gönderildi." if tamam else
+                         "Gönderilemedi: Ayarlar'da bot anahtarı ve hedef kanal ID'sini kontrol et.")
+        self.json(sonuc)
+
+    def tasarim_al(self, n):
+        ad = self.path[7:]
+        if not (self.yerel() and secrets.compare_digest(self.headers.get("X-Jeton", ""), JETON)
+                and ad in marka.PARCALAR and 0 < n <= 5_000_000):
+            return self.yanit(403)
+        try:
+            from PIL import Image
+            g = Image.open(io.BytesIO(self.rfile.read(n)))
+            if g.format not in ("PNG", "JPEG", "WEBP") or max(g.size) > 6000:
+                raise ValueError
+            kb.marka_klasoru().mkdir(exist_ok=True)
+            g.convert("RGBA").save(kb.marka_klasoru() / f"{ad}.png")
+        except Exception:
+            return self.yanit(400)
+        self.yanit(204)
+
+
+def sunucu_ac(portlar=(PORT, 8787, 5057, 0)):
+    """Windows bazi portlari vermeyebilir; sirayla dener (0 = bos olan herhangi biri)."""
+    global PORT
+    for port in portlar:
+        try:
+            sunucu = ThreadingHTTPServer(("127.0.0.1", port), Istek)
+        except OSError as h:
+            kb.log(f"port {port} kullanilamiyor: {h}")
+            continue
+        PORT = sunucu.server_address[1]
+        return sunucu
+    raise SystemExit("Panel icin bos port bulunamadi. Bilgisayari yeniden baslatip tekrar dene.")
+
+
+def mesaj_kutusu(metin):
+    if os.name == "nt":
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(0, metin, "KlipBot", 0x40)
+
+
+def main():
+    if sys.stdout is None:  # exe konsolsuz: kutuphanelerin yazdiklari patlamasin
+        sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")
+    if os.name == "nt":  # ikinci kopya iki kez edit yapmasin
+        import ctypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreateMutexW(None, False, "KlipBotTekKopya")
+        if ctypes.get_last_error() == 183:
+            return mesaj_kutusu("KlipBot zaten açık.")
+    sunucu = sunucu_ac()
+    adres = f"http://127.0.0.1:{PORT}"
+    threading.Thread(target=otomatik_dongu, daemon=True).start()
+    threading.Thread(target=sunucu.serve_forever, daemon=True).start()
+    try:
+        import webview
+        webview.create_window("KlipBot", adres, width=1440, height=920, min_size=(1100, 700),
+                              background_color="#141517")
+        webview.start()
+    except Exception as h:
+        kb.log("Pencere acilamadi, tarayiciya geciliyor:", str(h)[:200])
+        webbrowser.open(adres)
+        mesaj_kutusu("Pencere açılamadı, panel tarayıcıda açıldı. KlipBot'u kapatmak için Tamam'a bas.")
+        if os.name != "nt":
+            threading.Event().wait()
+
+
+if __name__ == "__main__":
+    main()
