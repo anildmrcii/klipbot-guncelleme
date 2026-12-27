@@ -154,6 +154,7 @@ font-size:12px;white-space:nowrap;overflow:hidden}
 .sayfa{height:calc(100vh - 86px);overflow:auto;padding:20px}
 #liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;padding:0;margin-top:14px}
 #liste li{border:1px solid #2C2E33;border-radius:8px;background:#1B1C1F;padding:12px;display:flex;flex-direction:column;gap:8px}
+#liste .kapak{width:100%;aspect-ratio:9/16;object-fit:contain;background:#000;border-radius:6px}
 .izgara{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px;max-width:1100px;margin:auto;align-items:start}
 section{background:#1B1C1F;border:1px solid #2C2E33;border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:10px}
 .ornek{height:110px;border:1px dashed #4A4E57;border-radius:6px;display:flex;align-items:center;justify-content:center;padding:8px}
@@ -357,7 +358,8 @@ for (const l of $('p-vurus').querySelectorAll('label')) { l.draggable = true; l.
 function listeCiz() {
   $('liste').replaceChildren(...veri.editler.map(x => {
     const li = el('li');
-    li.append(el('strong', x.ad), el('span', [x.oyun, x.sure ? x.sure + ' sn' : '', x.video ? '' : 'video henüz oluşturulmadı']
+    li.append(el('img', '', {src: '/kapak/' + encodeURIComponent(x.ad) + '?v=' + x.zaman, alt: '', loading: 'lazy', className: 'kapak'}),
+      el('strong', x.ad), el('span', [x.oyun, x.sure ? x.sure + ' sn' : '', x.video ? '' : 'video henüz oluşturulmadı']
       .filter(Boolean).join(' · '), {className: 'soluk'}), el('button', x.proje ? 'Aç ve düzenle' : 'İzle',
       {onclick: async () => { if (kirli && !confirm('Kaydedilmemiş değişiklik silinsin mi?')) return;
         await ac(x.ad); location.hash = 'kurgu'; }}));
@@ -712,6 +714,22 @@ def onizle(sira):
         return None
 
 
+def kapak(ad):
+    """Edit kartindaki gorsel: videodan bir kare, video henuz yoksa ilk klipten."""
+    p = next((p for p in (kb.KOK / "editler").glob("*.mp4") if p.name == f"{ad}.mp4"), None)
+    try:
+        if not p:
+            s = kb.proje_oku(ad)["parcalar"][0]
+            return kare_al(s["klip"], s["bas"] + 1)
+        anahtar = (str(p), p.stat().st_mtime)
+        if anahtar not in ONIZLEME:
+            ONIZLEME[anahtar] = kb.calistir(["ffmpeg", "-v", "error", "-ss", "3", "-i", p, "-frames:v", "1",
+                                             "-vf", "scale=360:-2", "-f", "image2pipe", "-c:v", "mjpeg", "-"])
+        return ONIZLEME[anahtar] or None
+    except (LookupError, ValueError, RuntimeError, OSError):
+        return None
+
+
 def sayfa():
     return (f'<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>KlipBot</title><style>{STIL}</style></head>'
             f"<body>{GOVDE}<script>const JETON = {json.dumps(JETON)};{BETIK}</script></body></html>")
@@ -806,6 +824,10 @@ class Istek(BaseHTTPRequestHandler):
             canli = [{"ad": x["ad"], "kaynak": x["kaynak"], "durum": x["durum"], "id": kb.Path(x["yol"]).stem}
                      for x in list(kb.DURUM.get("bulunan", []))]  # dosya yolu disari verilmez
             return self.json(dict(kb.DURUM, bulunan=canli, adimlar=[ad for ad, _ in kb.ADIMLAR], gunluk=gunluk_oku(8)))
+        if yol.startswith("/kapak/"):
+            ad = yol[7:]
+            jpg = kapak(ad) if ad in {x["ad"] for x in editler()} else None  # yalniz bilinen editler
+            return self.yanit(200, jpg, "image/jpeg", Cache_Control="max-age=3600") if jpg else self.yanit(404)
         if yol.startswith("/onizle/"):
             jpg = onizle(yol[8:])
             return self.yanit(200, jpg, "image/jpeg", Cache_Control="max-age=3600") if jpg else self.yanit(404)
