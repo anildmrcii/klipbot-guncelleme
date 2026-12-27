@@ -14,7 +14,7 @@ KILIT = threading.Lock()
 def arka_planda(*a, is_=None):
     if not KILIT.acquire(blocking=False):
         return kb.log("Zaten calisiyor")
-    kb.DURUM.update(aktif=True, adim=0, yuzde=0, detay="başlıyor", sonuc="", bulunan=[], oyunlar=None)
+    kb.DURUM.update(aktif=True, adim=0, yuzde=0, detay="başlıyor", sonuc="", bulunan=[], oyunlar=None, yayinlar=None, bolumler=None)
 
     def calistir():
         try:
@@ -167,6 +167,7 @@ dialog{background:#1E1F23;color:inherit;border:1px solid #4A4E57;border-radius:1
 dialog::backdrop{background:#000a}dialog form{display:flex;flex-direction:column;gap:10px}
 #oyunlar{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto}
 #oyunlar button{height:auto;flex:none;display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:8px}
+#oyunlar button.yayin{flex-direction:row;align-items:center;text-align:left}#oyunlar button.yayin img{width:128px;flex:none}
 #oyunlar button div{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}#oyunlar img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px}
 #oyund{width:min(640px,94vw)}
 pre{white-space:pre-wrap;font-size:11px;color:#9DA2AC;margin:0}
@@ -187,7 +188,7 @@ GOVDE = """
 <div class="arac"><button type="button" id="ses-dinle">Seçili kısmı dinle</button><button type="button" id="ses-aktar" class="ana">İçe aktar</button><button>Vazgeç</button></div>
 </form></dialog>
 
-<dialog id="oyund" aria-labelledby="oyunbaslik"><form method="dialog"><strong id="oyunbaslik">Hangi oyunun editi yapılsın?</strong>
+<dialog id="oyund" aria-labelledby="oyunbaslik"><form method="dialog"><strong id="oyunbaslik">Ne editlensin?</strong>
 <div id="oyunlar"></div><button>Vazgeç</button></form></dialog>
 
 <div id="indirme" role="status" hidden><div class="ust"><span>Yapay zeka indiriliyor (bir kere)</span><span id="ind-yuzde"></span></div>
@@ -517,25 +518,45 @@ $('aktar').onclick = async () => {
   if (r.mesaj) alert(r.mesaj);
 };
 $('videoyap').onclick = async () => { const yeni = await kaydet(); if (yeni) { await gonder('/olustur', {ad: yeni}); calisiyordu = true; } };
-async function baslat(linkler, oyun) {
+async function baslat(linkler, oyun, yayin) {
   if (kirli && !confirm('Kaydedilmemiş değişiklik silinsin mi?')) return;
   $('olustur').disabled = true; if (linkler) $('linkler').value = '';
   oncekiler = new Set(veri.editler.map(x => x.ad));
-  await gonder('/calis', oyun === undefined ? {saat: $('saat').value, linkler} : {saat: $('saat').value, oyun});
+  await gonder('/calis', yayin ? {yayin: yayin.yayin, kategori: yayin.kategori} : oyun === undefined ? {saat: $('saat').value, linkler} : {saat: $('saat').value, oyun});
   kirli = false; ad = ''; proje = null; gecmis = []; ciz(); calisiyordu = true; location.hash = 'kurgu';
 }
-let secimBekliyor = false;  // Tara basildi, oyun listesi gelince sorulacak
+let bolumBekliyor = false, secimBekliyor = false;  // Tara basildi, oyun listesi gelince sorulacak
 $('olustur').onclick = async () => {
   $('olustur').disabled = true; secimBekliyor = true;
   await gonder('/calis', {saat: $('saat').value, linkler: ''});
 };
-function oyunSor(oyunlar) {
-  $('oyunlar').replaceChildren(...oyunlar.map(([o, n, gorseller]) => {
+const sureYaz = s => s >= 3600 ? Math.floor(s / 3600) + ' sa ' + Math.floor(s % 3600 / 60) + ' dk' : Math.round(s / 60) + ' dk';
+function kategoriSor(b) {
+  $('oyunbaslik').textContent = b.baslik + ': hangi kategori?';
+  $('oyunlar').replaceChildren(...b.kategoriler.map(([k, s]) => el('button', k + ' — ' + sureYaz(s),
+    {type: 'button', onclick: () => { $('oyund').close(); baslat('', undefined, {yayin: b.yayin, kategori: k}); }})));
+  $('oyund').showModal();
+}
+function yayinDugmesi(y, i) {
+  const b = el('button', '', {type: 'button', className: 'yayin', onclick: async () => {
+    $('oyund').close(); $('olustur').disabled = true; bolumBekliyor = true; calisiyordu = true;
+    await gonder('/calis', {yayin: i});
+  }});
+  if (y.gorsel.startsWith('https://')) b.append(el('img', '', {src: y.gorsel, alt: '', referrerPolicy: 'no-referrer'}));
+  b.append(el('span', y.kaynak + ' · ' + y.baslik + (y.sure ? ' · ' + sureYaz(y.sure) : '')));
+  return b;
+}
+function oyunSor(oyunlar, yayinlar) {
+  $('oyunbaslik').textContent = 'Ne editlensin?';
+  const klipler = oyunlar.map(([o, n, gorseller]) => {
     const b = el('button', '', {type: 'button', onclick: () => { $('oyund').close(); baslat('', o); }}), serit = el('div');
     serit.append(...(gorseller || []).map(src => el('img', '', {src, alt: '', referrerPolicy: 'no-referrer'})));
     b.append(el('span', (o || 'Oyunu bilinmeyen (Discord)') + ' — ' + n + ' klip'), serit);
     return b;
-  }));
+  });
+  $('oyunlar').replaceChildren(
+    ...(yayinlar.length ? [el('strong', 'Yayın kayıtları (heyecanlı anları KlipBot keser)'), ...yayinlar.map(yayinDugmesi)] : []),
+    ...(klipler.length ? [el('strong', 'Alınan klipler'), ...klipler] : []));
   $('oyund').showModal();
 }
 function sesSecenek() {
@@ -647,7 +668,8 @@ async function yokla() {
     $('olustur').disabled = d.aktif;
     if (calisiyordu && !d.aktif && !kirli) await yukle(ad);
     calisiyordu = d.aktif;
-    if (secimBekliyor && !d.aktif && d.oyunlar) { secimBekliyor = false; if (d.oyunlar.length) oyunSor(d.oyunlar); }
+    if (secimBekliyor && !d.aktif && d.oyunlar) { secimBekliyor = false; if (d.oyunlar.length || (d.yayinlar || []).length) oyunSor(d.oyunlar, d.yayinlar || []); }
+    if (bolumBekliyor && !d.aktif) { bolumBekliyor = false; if (d.bolumler) kategoriSor(d.bolumler); }
     if (d.aktif && oncekiler && !proje && d.adim >= 5) await yukle('');  // kurgu hazir: video islenirken zaman cizgisi gorunsun
     canliCiz(d);
     if (bekleyen && !d.aktif) elleBaslat();
@@ -873,7 +895,15 @@ class Istek(BaseHTTPRequestHandler):
         mevcut = {x["ad"]: x for x in editler()}
         if self.path == "/calis":
             saat = int(f["saat"]) if f.get("saat", "").isdigit() else None
-            if "oyun" in f:
+            if f.get("yayin", "").isdigit():
+                i = int(f["yayin"])
+                if i >= len(kb.TARAMA.get("yayinlar") or []):
+                    sonuc["mesaj"] = "Tarama listesi artık yok; yeniden Tara'ya bas."
+                elif "kategori" in f:
+                    arka_planda(saat, "", False, None, (i, f["kategori"]))
+                else:  # kategorileri cikar; tarama listesi korunur
+                    arka_planda(i, is_=kb.yayin_bolumle)
+            elif "oyun" in f:
                 arka_planda(saat, "", False, f["oyun"])  # panelden Discord'a yalniz "gonder" dugmesi atar
             elif f.get("linkler", "").strip():
                 arka_planda(saat, f["linkler"], False)

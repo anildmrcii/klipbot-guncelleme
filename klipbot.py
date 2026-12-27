@@ -1507,7 +1507,9 @@ def oyunlari_tara(saat=None):
     if saat:
         a["saat"] = saat
     sinir = time.time() - a["saat"] * 3600
-    DURUM.update(aktif=True, sonuc="", bulunan=[], oyunlar=None)
+    DURUM.update(aktif=True, sonuc="", bulunan=[], oyunlar=None, yayinlar=None, bolumler=None)
+    ilerle(0, detay="yayın kayıtlarına bakılıyor")
+    yayinlar = yayinlari_listele(a)
     ilerle(0, detay="kanallar taranıyor")
     log(f"Tarama: son {a['saat']} saat")
     linkler, dosyalar, hatali = kanallari_listele(a, sinir)
@@ -1531,16 +1533,157 @@ def oyunlari_tara(saat=None):
         if d[0] not in gorulen:
             oyunlar.setdefault("", {"linkler": [], "dosyalar": []})["dosyalar"].append(d)
     TARAMA.clear()
-    TARAMA.update(saat=a["saat"], oyunlar=oyunlar)
+    TARAMA.update(saat=a["saat"], oyunlar=oyunlar, yayinlar=yayinlar)
+    DURUM["yayinlar"] = [{k: y[k] for k in ("kaynak", "baslik", "sure", "gorsel")} for y in yayinlar]
     DURUM["oyunlar"] = sorted(([o, len(g["linkler"]) + len(g["dosyalar"]), g.get("gorseller", [])[:4]]
                                for o, g in oyunlar.items()), key=lambda x: -x[1])
     not_ = f" ({' ve '.join(hatali)} listesi alınamadı; linkini kutuya yapıştır.)" if hatali else ""
     DURUM["yuzde"] = 100
-    bitir((f"Tarama bitti: {len(oyunlar)} oyun bulundu, birini seç." if oyunlar
+    bitir((f"Tarama bitti: {len(yayinlar)} yayın kaydı, klip bulunan {len(oyunlar)} oyun. Birini seç." if oyunlar or yayinlar
            else f"Yeni klip yok: son {a['saat']} saatte işlenmemiş klip bulunamadı.") + not_)
 
 
-def calis(saat=None, ek_linkler="", gonder=None, oyun=None):
+# ---------- yayin kayitlari ----------
+def yayinlari_listele(a, en_cok=8):
+    """Iki kanalin son yayin kayitlari (yeniden eskiye)."""
+    import requests, yt_dlp
+    sonuc = []
+    try:
+        with yt_dlp.YoutubeDL({"extract_flat": True, "quiet": True, "playlistend": en_cok}) as y:
+            liste = y.extract_info(f"https://www.twitch.tv/{a['twitch']}/videos?filter=archives&sort=time",
+                                   download=False).get("entries") or []
+        sonuc += [{"kaynak": "Twitch", "url": e["url"], "baslik": e.get("title") or "Yayın", "sure": int(e.get("duration") or 0),
+                   "gorsel": e.get("thumbnail") or "", "kategori": ""} for e in list(liste)[:en_cok]]
+    except Exception as h:
+        log("Twitch yayin listesi alinamadi:", str(h)[:200])
+    try:
+        r = requests.get(f"https://kick.com/api/v2/channels/{a['kick']}/videos",
+                         headers={"Accept": "application/json", "User-Agent": "klipbot/1.0"}, timeout=20)
+        r.raise_for_status()
+        sonuc += kick_yayinlari(r.json(), a["kick"])[:en_cok]
+    except Exception as h:
+        log("Kick yayin listesi alinamadi:", str(h)[:200])
+    return sonuc
+
+
+def kick_yayinlari(veri, kanal):
+    sonuc = []
+    for v in veri or []:
+        kimlik = (v.get("video") or {}).get("uuid")
+        if not re.fullmatch(r"[0-9a-f-]{36}", str(kimlik)):
+            continue
+        sonuc.append({"kaynak": "Kick", "url": f"https://kick.com/{kanal}/videos/{kimlik}",
+                      "baslik": v.get("session_title") or "Yayın", "sure": int((v.get("duration") or 0) / 1000),
+                      "gorsel": (v.get("thumbnail") or {}).get("src") or "",
+                      "kategori": ((v.get("categories") or [{}])[0] or {}).get("name") or ""})
+    return sonuc
+
+
+def yayin_bilgisi(url):
+    """Kaydin kategori araliklari ile ses ve goruntu adresleri (indirmeden)."""
+    import yt_dlp
+    with yt_dlp.YoutubeDL({"quiet": True, "noplaylist": True}) as y:
+        i = y.extract_info(url, download=False)
+    bicimler = [f for f in i.get("formats") or [] if f.get("url")]
+    if not bicimler:
+        raise RuntimeError("yayın kaydı açılamadı (yalnız abonelere açık olabilir)")
+    boy = lambda f: (f.get("height") or 0, f.get("tbr") or 0)
+    goruntu = [f for f in bicimler if f.get("vcodec") != "none"]
+    uygun = [f for f in goruntu if (f.get("height") or 0) <= 1080]
+    ses = next((f for f in bicimler if f.get("vcodec") == "none"), min(goruntu, key=boy))
+    return {"ses": ses["url"], "goruntu": max(uygun or goruntu, key=boy)["url"], "sure": i.get("duration") or 0,
+            "bolumler": i.get("chapters") or [], "kategori": oyun_adi(i), "zaman": i.get("timestamp") or time.time()}
+
+
+def kategorilere_ayir(bilgi_, yedek=""):
+    """{kategori: [(bas, son), ...]}; bolum bilgisi yoksa butun yayin tek kategori."""
+    sonuc = {}
+    for b in bilgi_["bolumler"]:
+        bas, son = b.get("start_time") or 0, b.get("end_time") or bilgi_["sure"]
+        if son - bas >= 60:
+            sonuc.setdefault(b.get("title") or "Yayın", []).append((bas, son))
+    if not sonuc:
+        ad = bilgi_["kategori"] or yedek or next((b.get("title") for b in bilgi_["bolumler"] if b.get("title")), "Yayın")
+        sonuc[ad] = [(0, bilgi_["sure"])]
+    return sonuc
+
+
+def anlari_sec(db, adet=12, ara=90, cevre=120):
+    """Saniyelik ses duzeyinden, cevresine gore en cok yukselen anlar (saniye, sirali)."""
+    import numpy as np
+    d = np.asarray(db, dtype=float)
+    fark = [d[t] - np.median(d[max(0, t - cevre):t + cevre + 1]) for t in range(len(d))]
+    secilen = []
+    for t in sorted(range(len(d)), key=fark.__getitem__, reverse=True):
+        if len(secilen) == adet or fark[t] < 4:  # 4 dB altinda kayda deger bir an yok
+            break
+        if all(abs(t - x) >= ara for x in secilen):
+            secilen.append(t)
+    return sorted(secilen)
+
+
+def ag_girdisi(url):
+    return ["-rw_timeout", "30000000"] if url.startswith("http") else []
+
+
+def yayin_sesi(url, bas, son, bildir):
+    """Araligin saniyelik ses duzeyi (dB). Saatlerce surebilen sesi bellege almadan okur."""
+    import numpy as np
+    p = subprocess.Popen(["ffmpeg", "-v", "error", *ag_girdisi(url), "-ss", str(bas), "-t", str(son - bas), "-i", url,
+                          "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", "-"],
+                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, creationflags=BAYRAK)
+    db = []
+    with p:
+        while len(ham := p.stdout.read(16000)) == 16000:  # 1 sn
+            x = np.frombuffer(ham, np.int16).astype(np.float32)
+            db.append(10 * math.log10(float(np.mean(x * x)) + 1))
+            if len(db) % 60 == 0:
+                bildir(len(db))
+    return db
+
+
+def yayindan_kes(yayin, klasor):
+    """Secilen kategorinin heyecanli anlarini bulur ve klip olarak keser; indir() ile ayni yapida dondurur."""
+    bilgi_, araliklar, ad = yayin["bilgi"], yayin["araliklar"], yayin["kategori"]
+    toplam, okunan, anlar = sum(s - b for b, s in araliklar), 0, []
+    for bas, son in araliklar:
+        def bildir(n, once=okunan):
+            ilerle(0, once + n, toplam, f"yayın sesi dinleniyor: {(once + n) // 60:.0f}/{toplam // 60:.0f} dk")
+        db = yayin_sesi(bilgi_["ses"], bas, son, bildir)
+        # her araliga suresiyle orantili aday
+        anlar += [(bas + t, bas, son) for t in anlari_sec(db, max(2, round(12 * (son - bas) / toplam)))]
+        okunan += son - bas
+    klipler = []
+    for sira, (t, bas, son) in enumerate(sorted(anlar)[:16]):
+        ilerle(1, sira, min(len(anlar), 16), f"an {sira + 1}/{min(len(anlar), 16)} kesiliyor")
+        b, s = max(bas, t - 25), min(son, t + 15)
+        saat = f"{int(t // 3600)}:{int(t % 3600 // 60):02d}:{int(t % 60):02d}"
+        yol = klasor / f"yayin_{yayin['kimlik']}_{int(t)}.mp4"
+        try:
+            calistir(["ffmpeg", "-y", "-v", "error", *ag_girdisi(bilgi_["goruntu"]), "-ss", str(b), "-i", bilgi_["goruntu"],
+                      "-t", str(s - b), "-c", "copy", "-movflags", "+faststart", yol], timeout=600)
+        except (RuntimeError, subprocess.TimeoutExpired) as h:
+            log("an kesilemedi:", saat, str(h)[-200:])
+            continue
+        klipler.append({"yol": yol, "baslik": f"{ad} {saat}", "oyun": ad, "izlenme": 0, "zaman": bilgi_["zaman"] + t,
+                        "dosya": False, "kimlik": yol.stem, "kaynak": yayin["kaynak"]})
+        klip_bulundu(klipler[-1])
+        log("kesildi:", klipler[-1]["baslik"])
+    return klipler
+
+
+def yayin_bolumle(sira):
+    """Panelde secilen yayini kategorilerine ayirir."""
+    y = TARAMA["yayinlar"][sira]
+    ilerle(0, detay="yayın kategorileri okunuyor")
+    y["bilgi"] = yayin_bilgisi(y["url"])
+    y["kategoriler"] = kategorilere_ayir(y["bilgi"], y["kategori"])
+    DURUM["bolumler"] = {"yayin": sira, "baslik": y["baslik"], "kategoriler": sorted(
+        ([k, int(sum(s - b for b, s in r))] for k, r in y["kategoriler"].items()), key=lambda x: -x[1])}
+    bitir("Kategori seç.")
+
+
+def calis(saat=None, ek_linkler="", gonder=None, oyun=None, yayin=None):
     a = ayarlar()
     if saat:
         a["saat"] = saat
@@ -1551,7 +1694,15 @@ def calis(saat=None, ek_linkler="", gonder=None, oyun=None):
     (KOK / "editler").mkdir(exist_ok=True)
     DURUM.update(aktif=True, sonuc="", bulunan=[], su_an=None, parca=None)
     secim = None  # panelde taramadan sonra secilen oyun
-    if oyun is not None:
+    if yayin is not None:  # (yayin sirasi, kategori)
+        y = (TARAMA.get("yayinlar") or [])[yayin[0]:yayin[0] + 1]
+        if not y or yayin[1] not in y[0].get("kategoriler", {}):
+            return bitir("Tarama listesi artık yok; yeniden Tara'ya bas.")
+        y, oyun = y[0], yayin[1]
+        yayin = {"bilgi": y["bilgi"], "araliklar": y["kategoriler"][oyun], "kategori": oyun, "kaynak": y["kaynak"],
+                 "kimlik": re.sub(r"\W", "", y["url"].rstrip("/").split("/")[-1])[:36]}
+        secim, sinir = {"linkler": [], "dosyalar": []}, 0
+    elif oyun is not None:
         secim = TARAMA.get("oyunlar", {}).get(oyun)
         if not secim:
             return bitir("Tarama listesi artık yok; yeniden Tara'ya bas.")
@@ -1574,11 +1725,12 @@ def calis(saat=None, ek_linkler="", gonder=None, oyun=None):
     d_dosya = [d for d in d_dosya if d[0] not in gorulen]
     not_ = f" ({' ve '.join(hatali)} listesi alınamadı; linkini kutuya yapıştır.)" if hatali else ""
     haric = set(haric_listesi())
-    inen = indir(linkler, d_dosya, is_klasoru, sinir, set(elle))
+    inen = yayindan_kes(yayin, is_klasoru) if yayin else indir(linkler, d_dosya, is_klasoru, sinir, set(elle))
     klipler = [k for k in tekrarlari_birlestir(inen) if k["yol"].stem not in haric]
     if not klipler:
         if secim:
-            return bitir("Seçilen oyunun klipleri indirilemedi; kayıtlara bak.")
+            return bitir("Yayında belirgin bir heyecanlı an bulunamadı ya da kesilemedi; kayıtlara bak." if yayin
+                         else "Seçilen oyunun klipleri indirilemedi; kayıtlara bak.")
         if not tara:
             return bitir(f"Klip alınamadı: yalnız {a['twitch']} (Twitch) ve {a['kick']} (Kick) klip linkleri olur.")
         return bitir(f"Yeni klip yok: son {a['saat']} saatte işlenmemiş klip bulunamadı.{not_}")

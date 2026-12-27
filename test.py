@@ -168,4 +168,13 @@ kb.discord = kopuk
 ay = dict(kb.VARSAYILAN, discord_token="a.b.c", kaynak_kanal="1", hedef_kanal="2")
 assert kb.discord_klipleri(ay, 0) == ([], []) and kb.discorda_gonder(ay, __file__, "x") is False
 kb.discord = eski
+# yayin kaydi: kategoriler ve heyecanli anlar
+b = {"bolumler": [{"start_time": 0, "end_time": 600, "title": "A"}, {"start_time": 600, "end_time": 900, "title": "B"},
+                  {"start_time": 900, "end_time": 1200, "title": "A"}], "sure": 1200, "kategori": ""}
+assert kb.kategorilere_ayir(b) == {"A": [(0, 600), (900, 1200)], "B": [(600, 900)]}
+assert kb.kategorilere_ayir({"bolumler": [], "sure": 500, "kategori": ""}, "Kick oyunu") == {"Kick oyunu": [(0, 500)]}
+ses = [40.0] * 600
+ses[100] = ses[130] = 60.0; ses[100] = 62.0; ses[400] = 55.0
+assert kb.anlari_sec(ses) == [100, 400] and kb.anlari_sec([40.0] * 300) == []
+assert kb.kick_yayinlari([{"video": {"uuid": "kotu"}}], "x") == []
 print("Tum testler gecti")
