@@ -227,7 +227,7 @@ GOVDE = """
 <section><h2>Discord</h2><label>Bot anahtarı<input name="discord_token" type="password" autocomplete="new-password"></label>
 <label>Editlerin gideceği kanal ID<input name="hedef_kanal"></label>
 <label class="yan">Edit bitince kendiliğinden gönder<input type="checkbox" name="oto_gonder"></label>
-<button type="button" id="sina">Kaydet ve sına</button></section>
+<button type="button" id="sina">Kaydet ve sına</button><p id="sinasonuc" role="status"></p></section>
 <section><h2>Marka</h2><div id="marka"></div><label>Videoda köşe yeri<select name="rozet_yeri"><option value="sag-alt">Sağ alt</option>
 <option value="sol-alt">Sol alt</option><option value="sag-ust">Sağ üst</option><option value="sol-ust">Sol üst</option></select></label></section>
 <section style="grid-column:1/-1"><h2>Yapay zekâ kuralları</h2>
@@ -557,13 +557,16 @@ $('linkler').onpaste = () => setTimeout(elleBaslat, 200);
 $('linkler').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); elleBaslat(); } };
 $('gonder').onclick = async () => { if (confirm(ad + ' Discord kanalına gönderilsin mi?')) await gonder('/gonder', {ad: ad + '.mp4'}); };
 $('haric').onclick = async () => { await gonder('/haric', {id: proje.parcalar[sec].klip.replace(/\.[^.]+$/, '')}); alert('Bu klip sonraki editlerde kullanılmayacak.'); };
-async function ayarYolla(yol) { await gonder(yol, new URLSearchParams(new FormData($('ayar')))); await yukle(ad); }
+async function ayarYolla(yol) { const r = await gonder(yol, new URLSearchParams(new FormData($('ayar')))); await yukle(ad); return r; }
 $('ayar').onsubmit = e => { e.preventDefault(); ayarYolla('/ayar'); };
-$('sina').onclick = () => ayarYolla('/sina');
+$('sina').onclick = async () => {
+  $('sina').disabled = true; $('sinasonuc').textContent = 'Sınanıyor…';
+  try { $('sinasonuc').textContent = (await ayarYolla('/sina')).mesaj || ''; } finally { $('sina').disabled = false; }
+};
 
 async function yokla() {
   try {
-    const d = await (await fetch('/durum', {cache: 'no-store'})).json();
+    const d = await (await fetch('/durum', {cache: 'no-store', signal: AbortSignal.timeout(5000)})).json();
     $('durum').textContent = d.aktif ? d.adimlar[d.adim] + ' (' + (d.adim + 1) + '/8): ' + d.detay : (d.sonuc || 'Hazır');
     $('durum').title = d.sonuc;
     const yuzde = d.aktif || d.yuzde === 100 ? d.yuzde : 0;
@@ -782,8 +785,9 @@ class Istek(BaseHTTPRequestHandler):
                 os.startfile(hedef if f.get("ne") == "oynat" else hedef.parent)
         elif self.path == "/sina":  # once kaydet: yazip dogrudan "sina"ya basilabilir
             hata = ayar_kaydet(f)
+            sonuc["mesaj"] = hata or baglanti_sina(kb.ayarlar())  # butonun altinda gorunur, is surerken de
             if not kb.DURUM["aktif"]:
-                kb.bitir(hata or baglanti_sina(kb.ayarlar()))
+                kb.bitir(sonuc["mesaj"])
         elif self.path == "/kaldir":
             if f.get("ad") in marka.PARCALAR:
                 (kb.marka_klasoru() / f"{f['ad']}.png").unlink(missing_ok=True)
