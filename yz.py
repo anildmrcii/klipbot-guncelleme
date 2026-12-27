@@ -91,8 +91,9 @@ class Sunucu:
         self.url = f"http://127.0.0.1:{port}"
         self.gunluk = open(self.klasor / "llama.log", "wb")
         self.islem = subprocess.Popen(
-            [str(exe), "-m", str(self.klasor / MODEL), "--mmproj", str(self.klasor / GOZ), "-c", "12288",
-             "--jinja", "--host", "127.0.0.1", "--port", str(port)],
+            [str(exe), "-m", str(self.klasor / MODEL), "--mmproj", str(self.klasor / GOZ), "-c", "8192",
+             # 8 GB kartta model tasarsa uretim 2 parca/sn'ye duser ve Windows donar: ekran kartinda 2 GB bos birak (goruntu parcasinin payini sunucu kendi ekler)
+             "--fit-target", "2048", "-np", "1", "-t", "8", "--jinja", "--host", "127.0.0.1", "--port", str(port)],
             stdout=self.gunluk, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=self.bayrak)
         for _ in range(240):
             if self.islem.poll() is not None:
@@ -110,7 +111,9 @@ class Sunucu:
         import requests
         r = requests.post(self.url + "/v1/chat/completions", json=istek(metin, resimler), timeout=300)
         r.raise_for_status()
-        return json.loads(r.json()["choices"][0]["message"]["content"])
+        veri = r.json()
+        self.hiz = veri.get("timings", {}).get("predicted_per_second", 0)
+        return json.loads(veri["choices"][0]["message"]["content"])
 
     def __exit__(self, *_):
         self.islem.terminate()

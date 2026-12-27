@@ -616,6 +616,7 @@ def yapay_zeka(klipler, a):
                     k.update(yanit_isle(cevap, sure, k["tepe"]))
                     k["yorum"] = yorum_numaralari(cevap.get("sohbet"), len(k.get("sohbet", [])))
                     isle(k, f"{k['tur']} · {k['yz']:.0f}/10")
+                    log(f"yapay zeka hizi: {getattr(model, 'hiz', 0):.0f} parca/sn")
                     log(f"{k['tur']} {k['yz']:.0f}/10: {k['baslik']} - {k.get('neden', '')}")
                 except Exception as h:
                     log("yapay zeka degerlendiremedi:", str(h)[:200])
