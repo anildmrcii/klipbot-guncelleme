@@ -1191,11 +1191,6 @@ def kapanis_kur(a, cikti, kodek):
               *kodek, "-b:v", "8M", "-c:a", "aac", "-shortest", cikti], cwd=cikti.parent)
 
 
-# muzik klasoru bosken calan basit ritim (128 bpm, sentezlenir, telif yok): davul, alkis, zil, bas
-RITIM = ("aevalsrc='0.8*sin(2*PI*(48+90*exp(-30*mod(t,0.46875)))*mod(t,0.46875))*exp(-9*mod(t,0.46875))"
-         "+0.3*(random(0)*2-1)*exp(-28*mod(t+0.46875,0.9375))"
-         "+0.12*(random(1)*2-1)*exp(-70*mod(t+0.234375,0.46875))"
-         "+0.22*sin(2*PI*if(lt(mod(t,3.75),1.875),55,43.65)*t)*(1-exp(-12*mod(t,0.46875)))':s=48000")
 GECIS_SESI = "anoisesrc=d=0.45:c=pink:r=48000:a=0.9,highpass=f=500,afade=t=in:d=0.28:curve=exp,afade=t=out:st=0.28:d=0.17"
 # gecis sesleri (hepsi sentez, telifsiz): anahtar -> (ad, tepe noktasina kadar saniye, lavfi kaynagi)
 GECIS_SESLERI = {
@@ -1278,10 +1273,10 @@ def birlestir(parcalar, cikti, a, kodek, gecis=0.3, turler_=(), secimler=(), ses
     for p in parcalar:
         girdi += ["-i", p]
     gecisler = [0.04 if x == "kes" else gecis if x == "oto" else 0.3 for x in secimler]
-    muzik = muzik_sec(turler_) if a["muzik"] else None
+    muzik = muzik_sec(turler_) if a["muzik"] else None  # yalniz kendi dosyan: kliplerde cogu zaman muzik zaten var
     uzunluk, adlar = sureler, [(f"{i}:v", f"{i}:a") for i in range(len(parcalar))]
-    if a["muzik"]:
-        ritim = vurus_araligi(muzik) if muzik else (0.46875, 0.0)
+    if muzik:
+        ritim = vurus_araligi(muzik)
         if ritim:
             log(f"kesimler muzige oturtuluyor ({60 / ritim[0]:.0f} bpm)")
             uzunluk = vurusa_oturt(sureler, gecisler, *ritim)
@@ -1304,9 +1299,9 @@ def birlestir(parcalar, cikti, a, kodek, gecis=0.3, turler_=(), secimler=(), ses
             if ses != "yok":
                 anlar.append((toplam - d, ses, tip))
         v, s, toplam = f"v{i}", f"s{i}", toplam + sureler[i] - d
-    if a["muzik"]:
-        log("muzik:", muzik.name if muzik else "dahili ritim")
-        girdi += ["-stream_loop", "-1", "-i", muzik] if muzik else ["-f", "lavfi", "-t", f"{toplam:.3f}", "-i", RITIM]
+    if muzik:
+        log("muzik:", muzik.name)
+        girdi += ["-stream_loop", "-1", "-i", muzik]
         f += [f"[{s}]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,asplit=2[ana][anahtar]",
               f"[{len(parcalar)}:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,volume={a['muzik_ses'] / 100:.2f},atrim=0:{toplam:.3f},"
               f"afade=t=out:st={max(0, toplam - 1.5):.3f}:d=1.5[m]",
@@ -1319,7 +1314,7 @@ def birlestir(parcalar, cikti, a, kodek, gecis=0.3, turler_=(), secimler=(), ses
         for an, ses, tip in anlar:
             ses = ses if ses in GECIS_SESLERI or ses in ses_listesi("gecis") else "ozel" if ozel else GECIS_SESI_ONERI.get(tip, "vuus")
             gruplar.setdefault(ses, []).append(an)
-        no, adlar_ = len(parcalar) + bool(a["muzik"]), []
+        no, adlar_ = len(parcalar) + bool(muzik), []
         for ses, liste in gruplar.items():
             if ses in GECIS_SESLERI:
                 _, on, kaynak = GECIS_SESLERI[ses]
@@ -1792,6 +1787,14 @@ def yayin_sesi(url, bas, son, bildir):
     return db
 
 
+def kayit_klasoru(yayin):
+    """Videolar\\KlipBot\\<yayin basligi (tarih)>: kesilen klipler burada kalici durur."""
+    gun = time.strftime("%Y-%m-%d", time.localtime(yayin["bilgi"]["zaman"]))
+    ad = f"{yayin.get('baslik') or yayin['kimlik']} ({gun})"
+    ad = re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", ad)[:90].strip(" .")
+    return Path.home() / "Videos" / "KlipBot" / (ad or "yayin")
+
+
 def yayindan_kes(yayin, klasor):
     """Secilen kategorinin heyecanli anlarini bulur ve klip olarak keser; indir() ile ayni yapida dondurur."""
     bilgi_, araliklar, ad = yayin["bilgi"], yayin["araliklar"], yayin["kategori"]
@@ -1830,6 +1833,12 @@ def yayindan_kes(yayin, klasor):
             m[0] = round(m[0] + t - 3 - b, 1)  # klip dosyasinin basina gore
         klip_bulundu(klipler[-1])
         log("kesildi:", klipler[-1]["baslik"])
+        try:  # calisma klasoru 3 gun sonra silinir; bu kopya kalir
+            hedef = kayit_klasoru(yayin)
+            hedef.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(yol, hedef / f"{re.sub(r'[^-\w ]', ' ', ad)} {saat.replace(':', '-')}.mp4")
+        except OSError as h:
+            log("klip bilgisayara kaydedilemedi:", h)
     return klipler
 
 

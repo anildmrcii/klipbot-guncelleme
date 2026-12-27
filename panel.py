@@ -131,7 +131,8 @@ font-weight:600;font-size:12px;color:#C9CCD3}.ic{padding:12px;display:flex;flex-
 .sahne{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px;background:#0E0F10}
 .sahne video,.sahne img{height:100%;max-width:100%;object-fit:contain;background:#000;border-radius:4px}
 .sahne img.yatay{aspect-ratio:16/9;height:auto;width:100%}
-.zaman{flex:0 0 210px;background:#17181A;border-top:1px solid #2C2E33;padding:8px 12px;display:flex;flex-direction:column;gap:8px}
+.zaman{flex:0 0 250px;background:#17181A;border-top:1px solid #2C2E33;padding:8px 12px;display:flex;flex-direction:column;gap:8px}
+#sarma{flex:1;min-width:80px;width:auto}
 .arac{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#serit{flex:1;display:flex;gap:3px;min-height:0}
 #serit button{height:auto;min-width:0;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;
 align-items:flex-start;padding:6px;color:#fff;font-weight:600;border:2px solid #44474F;border-top:6px solid;text-align:left;
@@ -204,8 +205,9 @@ GOVDE = """
 <span class="soluk">Linki yapıştırınca hemen başlar. Elle yazdıysan Enter'a bas.</span></div><ul id="havuz"></ul></aside>
 <main class="orta"><div class="sahne"><video id="oynatici" controls preload="metadata"></video><img id="kare" alt="Seçili klipten kare" hidden></div>
 <div class="zaman"><div class="arac"><strong id="toplam">ZAMAN ÇİZGİSİ</strong><span class="bos-yer"></span>
-<button class="ana" id="videoyap">Videoyu oluştur</button><button id="aktar">Bilgisayara kaydet</button><button id="oynatac">Oynatıcıda aç</button><button id="klasorac">Klasörde göster</button><button id="dagit">Efektleri otomatik dağıt</button><button id="izle">Videoyu izle</button><button id="sola">Öne al</button><button id="saga">Sona al</button>
-<button id="cikar">Editten çıkar</button></div><div id="serit"></div></div></main>
+<button class="ana" id="videoyap">Videoyu oluştur</button><button id="aktar">Bilgisayara kaydet</button><button id="oynatac">Oynatıcıda aç</button><button id="klasorac">Klasörde göster</button><button id="dagit">Efektleri otomatik dağıt</button><button id="sola">Öne al</button><button id="saga">Sona al</button>
+<button id="cikar">Editten çıkar</button></div>
+<div class="arac"><button id="geri5">« 5 sn</button><button class="ana" id="izle">▶ Oynat</button><button id="ileri5">5 sn »</button><button id="durdur">■ Durdur</button><input id="sarma" type="range" min="0" value="0" step="0.1" aria-label="Videoda ilerle"><span id="sure">0:00 / 0:00</span></div><div id="serit"></div></div></main>
 <aside class="sag" aria-label="Seçili klip"><div class="bas">SEÇİLİ KLİP</div>
 <div class="ic" id="ozellik"><strong id="p-ad"></strong><span class="soluk" id="p-neden"></span>
 <div id="p-yorum"></div>
@@ -251,7 +253,7 @@ placeholder="Örnek: Arabayla uçmak komiktir. Menüde beklemek alınmaz. Küfü
 <span class="soluk">Yapay zekâ bunu konuşma dökümünü değerlendirirken okur. "Kaydet"e basmayı unutma.</span>
 <button class="ana">Kaydet</button></section>
 <section><h2>Video ve ses</h2><label>Video biçimi<select name="bicim"><option value="dikey">Dikey (Shorts, TikTok)</option><option value="yatay">Yatay (YouTube 16:9)</option></select></label>
-<label class="yan">Arka plan müziği<input type="checkbox" name="muzik"></label>
+<label class="yan">Arka plan müziği (yalnız muzik klasörüne koyduğun dosyalar)<input type="checkbox" name="muzik"></label>
 <label>Müzik sesi (1-100)<input name="muzik_ses" type="number" min="1" max="100"></label>
 <label class="yan">Geçiş efekti<input type="checkbox" name="gecis"></label>
 <label class="yan">Geçiş sesi<input type="checkbox" name="gecis_sesi"></label>
@@ -514,7 +516,20 @@ const tasi = yon => degistir(() => { const p = proje.parcalar; [p[sec], p[sec + 
 $('sola').onclick = () => tasi(-1); $('saga').onclick = () => tasi(1);
 $('cikar').onclick = () => degistir(() => { proje.parcalar.splice(sec, 1); sec = 0; });
 $('gerial').onclick = () => { proje.parcalar = JSON.parse(gecmis.pop()); sec = Math.min(sec, proje.parcalar.length - 1); kirli = gecmis.length > 0; ciz(); };
+const oynatici = $('oynatici'), dk = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+for (const olay of ['timeupdate', 'durationchange', 'play', 'pause', 'emptied']) oynatici.addEventListener(olay, () => {
+  const sure = oynatici.duration || 0;
+  $('sarma').max = sure; $('sarma').value = oynatici.currentTime;
+  $('sure').textContent = dk(oynatici.currentTime) + ' / ' + dk(sure);
+  $('izle').textContent = oynatici.paused ? '▶ Oynat' : '❚❚ Duraklat';
+});
+$('sarma').oninput = () => { videoGoster(); oynatici.currentTime = +$('sarma').value; };
+$('geri5').onclick = () => { videoGoster(); oynatici.currentTime -= 5; };
+$('ileri5').onclick = () => { videoGoster(); oynatici.currentTime += 5; };
+$('durdur').onclick = () => { oynatici.pause(); oynatici.currentTime = 0; };
 $('izle').onclick = () => {
+  if (!oynatici.hidden && !oynatici.paused) return oynatici.pause();
+  if (!oynatici.hidden && (oynatici.getAttribute('src') || '').startsWith('/klip/')) oynatici.removeAttribute('src');  // klip onizlemesinden edite don
   const x = veri.editler.find(e => e.ad === ad), v = $('oynatici'), src = '/edit/' + encodeURIComponent(ad + '.mp4') + '?v=' + x.zaman;
   if (v.getAttribute('src') !== src) v.src = src;
   videoGoster(); v.play();
@@ -692,7 +707,12 @@ async function yokla() {
     }
     $('gunluk').textContent = d.gunluk.join('\n');
     $('olustur').disabled = d.aktif;
-    if (calisiyordu && !d.aktif && !kirli) await yukle(ad);
+    if (calisiyordu && !d.aktif && !kirli) {
+      const once = $('oynatici').getAttribute('src');
+      await yukle(ad);
+      const simdi = $('oynatici').getAttribute('src');
+      if (simdi && simdi !== once && simdi.startsWith('/edit/')) { location.hash = 'kurgu'; $('oynatici').play().catch(() => {}); }  // yeni video hemen oynar
+    }
     calisiyordu = d.aktif;
     if (secimBekliyor && !d.aktif && d.oyunlar) { secimBekliyor = false; if (d.oyunlar.length || (d.yayinlar || []).length) oyunSor(d.oyunlar, d.yayinlar || []); }
     if (bolumBekliyor && !d.aktif) { bolumBekliyor = false; if (d.bolumler) kategoriSor(d.bolumler); }
@@ -861,12 +881,14 @@ class Istek(BaseHTTPRequestHandler):
         bas, _, son = aralik[6:].partition("-") if aralik.startswith("bytes=") else ("", "", "")
         bas, son = int(bas or 0), min(int(son or boy - 1), boy - 1)
         if aralik:
-            son = min(son, bas + 4_000_000 - 1)  # oynatici kalanini kendisi ister
+            # Bazi Windows bilgisayarlarda (teshis: 2026-12-28) baglanti basina yalniz ilk 64 KB ulasip takiliyor
+            son = min(son, bas + 60_000 - 1)  # oynatici kalanini kendisi ister
         with open(p, "rb") as f:
             f.seek(bas)
             veri = f.read(son - bas + 1)
         ek = {"Content_Range": f"bytes {bas}-{son}/{boy}"} if aralik else {}
-        kb.log(f"video istegi: {p.name} {aralik or 'tam'} -> {len(veri)} bayt")  # oynatici sorunu teshisi
+        if not bas:
+            kb.log(f"video istegi: {p.name}")
         return self.yanit(206 if aralik else 200, veri, "video/mp4", Accept_Ranges="bytes", **ek)
 
     def do_GET(self):

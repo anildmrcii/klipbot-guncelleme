@@ -192,4 +192,6 @@ for _ in range(30):
     assert not {"emoji", "donenyuz", "sade"} & set(s), s
     s = kb.efekt_sec({"efektler": ["emoji", "donenyuz"]}, "komik", None, av, {"emoji"}).split("+")
     assert s[0] == "donenyuz" and "emoji" not in s and len(s) == 2, s
+d = kb.kayit_klasoru({"baslik": 'CS2: 5v5 / "rank" |?', "kimlik": "v1", "bilgi": {"zaman": 1798400000}})
+assert d.parent.name == "KlipBot" and not set('<>:"/\\|?*') & set(d.name) and d.name.endswith("(2026-12-27)"), d.name
 print("Tum testler gecti")
