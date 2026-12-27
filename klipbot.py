@@ -840,22 +840,54 @@ def vurus_sec(tur, onceki, kapali=()):
     return random.choice([v for v in acik if v != onceki] or acik or ["sade"])
 
 
-def efekt_sec(k, tur, onceki, a):
+def efekt_havuzu(tur):
+    """Ture yakisan butun efektler: temel liste + katalogdakiler."""
+    if tur not in VURUSLAR:
+        return VURUS_ADLARI[1:]
+    harf = {"komik": "k", "fail": "f", "gergin": "g", "aksiyon": "a"}[tur]
+    return (*VURUSLAR[tur], *(n for n, e in EFEKTLER.items() if harf in e[3]))
+
+
+def son_efektler(adet=3):
+    """Son editlerde kullanilan efektler: yenisinde tekrar etmesin."""
+    sonuc = set()
+    for p in sorted((KOK / "editler").glob("*.json"), key=lambda p: p.stat().st_mtime)[-adet:]:
+        try:
+            for x in json.loads(p.read_text(encoding="utf-8"))["parcalar"]:
+                sonuc.update(x["vurus"].split("+"))
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    return sonuc - {"sade"}
+
+
+def efekt_sec(k, tur, onceki, a, kullanilan=()):
     """Olaya gore efekt: once modelin sectigi, model yoksa ses sicramasi; sakin anda efekt yok."""
     kapali = [x for x in VURUS_ADLARI[1:] if not a["fx_" + x]]
     if "efektler" in k:
-        return "+".join(v for v in k["efektler"] if v not in kapali) or "sade"
-    if tur == "siradan" or k.get("db", 99) < 6:
+        secim = [v for v in k["efektler"] if v not in kapali]
+        if not secim:
+            return "sade"
+        taze = [v for v in secim if v not in kullanilan]
+        if len(taze) == len(secim):
+            return "+".join(secim)
+    elif tur == "siradan" or k.get("db", 99) < 6:
         return "sade"
-    return vurus_sec(tur, onceki, kapali)
+    else:
+        taze = []
+    # model hep ayni efektleri onerir: kullanilmis olanin yerine havuzdan yenisi
+    yeni = [v for v in efekt_havuzu(tur) if v not in kapali and v not in kullanilan and v != onceki and v not in taze]
+    if yeni:
+        return "+".join([*taze[:1], random.choice(yeni)])
+    return "+".join(taze) or vurus_sec(tur, onceki, kapali)
 
 
 def efekt_dagit(parcalar, a, havuz=None):
     """Kurgudaki kliplere turune gore otomatik efekt verir; kesimlere dokunmaz."""
-    onceki = None
+    onceki, kullanilan = None, {v for p in parcalar for v in p.get("vurus", "").split("+")}  # dugme: hepsi yenilensin
     for p in parcalar:
         if p["tur"] != "kanca":
-            p["vurus"] = onceki = efekt_sec((havuz or {}).get(p.get("klip"), {}), p["tur"], onceki, a)
+            p["vurus"] = onceki = efekt_sec((havuz or {}).get(p.get("klip"), {}), p["tur"], onceki, a, kullanilan)
+            kullanilan.update(onceki.split("+"))
     return parcalar
 
 
@@ -1258,8 +1290,8 @@ def birlestir(parcalar, cikti, a, kodek, gecis=0.3, turler_=(), secimler=(), ses
                       f"[{i}:a]atrim=0:{yeni:.3f},asetpts=PTS-STARTPTS[ka{i}]"]
                 adlar[i] = (f"kv{i}", f"ka{i}")
     sureler, v, s, toplam = uzunluk, adlar[0][0], adlar[0][1], uzunluk[0]
-    turler = random.sample(["pixelize", "fadewhite", "hblur", "zoomin", "hlslice", "slideleft", "circleopen", "radial",
-                            "smoothup", "coverleft", "squeezeh", "wipetl", "hlwind", "vertopen"], 14)
+    hepsi = [x for _, g in GECIS_GRUPLARI.values() for x in g]
+    turler = random.sample(hepsi, len(hepsi))
     anlar = []
     for i in range(1, len(parcalar)):
         sec = secimler[i]
@@ -1323,20 +1355,23 @@ VURUS_ADLARI = ("sade", "tekrar", "kademe", "parazit", "sarsinti", "buyutec", "d
 
 def plan_kur(klipler, a):
     """Otomatik kurgu karari: hangi klipten hangi aralik, hangi vurus, yuz tepkisi var mi."""
-    parcalar, onceki = [], None
+    parcalar, onceki, kullanilan = [], None, son_efektler()
+    tepkili = random.choice([i for i, k in enumerate(klipler) if k.get("tur") == "komik"] or range(len(klipler)) or [0])
     if a["fragman"]:
         k = klipler[-1]
         p = k.get("patlama", k["tepe"])
         parcalar.append({"klip": k["yol"].name, "bas": max(0.0, p - 1.0), "son": min(k["sure"], p + 1.5),
-                         "tur": "kanca", "vurus": "parazit" if a["efekt"] and a["fx_parazit"] else "sade", "tepki": False, "ses": 100})
+                         "tur": "kanca",
+                         "vurus": random.choice([v for v in ("parazit", "sarsinti", "kademe", "negatif", "flas") if a["efekt"] and a["fx_" + v]] or ["sade"]), "tepki": False, "ses": 100})
     for i, k in enumerate(klipler):
         bas, son = kesim(k, k["sure"], a["klip_parca"])
         tur = k.get("tur", "bilinmiyor")
-        vurus = efekt_sec(k, tur, onceki, a) if a["efekt"] else "sade"
+        vurus = efekt_sec(k, tur, onceki, a, kullanilan) if a["efekt"] else "sade"
         onceki = vurus
+        kullanilan.update(vurus.split("+"))
         parcalar.append({"klip": k["yol"].name, "bas": bas, "son": son, "tur": tur, "vurus": vurus,
                          "yorum": k.get("yorum", []) if a["sohbet_goster"] else [],
-                         "tepki": a["efekt"] and a["yuz_tepkisi"] and (tur == "komik" or i % 2 == 0), "ses": 100})
+                         "tepki": a["efekt"] and a["yuz_tepkisi"] and i == tepkili, "ses": 100})  # yuz tepkisi edit basina bir kez
     return parcalar
 
 

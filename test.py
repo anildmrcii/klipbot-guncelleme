@@ -186,4 +186,10 @@ assert kb.yorum_adaylari([(5, "Nightbot", "selam"), (6, "a", "!komut"), (7, "b",
 assert kb.yorum_numaralari([1, 1, "2", 9, 0], 3) == [1, 0] and kb.yorum_numaralari(None, 3) == []
 ses = [40.0] * 600
 assert kb.anlari_sec(ses, ek=[3.0 if t == 300 else 0 for t in range(600)]) == [300]
+# cesitlilik: kullanilmis efekt yeniden gelmez
+for _ in range(30):
+    s = kb.efekt_sec({"efektler": ["emoji", "donenyuz"]}, "komik", None, av, {"emoji", "donenyuz"}).split("+")
+    assert not {"emoji", "donenyuz", "sade"} & set(s), s
+    s = kb.efekt_sec({"efektler": ["emoji", "donenyuz"]}, "komik", None, av, {"emoji"}).split("+")
+    assert s[0] == "donenyuz" and "emoji" not in s and len(s) == 2, s
 print("Tum testler gecti")
