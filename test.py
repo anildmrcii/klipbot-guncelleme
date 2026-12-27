@@ -194,4 +194,13 @@ for _ in range(30):
     assert s[0] == "donenyuz" and "emoji" not in s and len(s) == 2, s
 d = kb.kayit_klasoru({"baslik": 'CS2: 5v5 / "rank" |?', "kimlik": "v1", "bilgi": {"zaman": 1798400000}})
 assert d.parent.name == "KlipBot" and not set('<>:"/\\|?*') & set(d.name) and d.name.endswith("(2026-12-27)"), d.name
+import panel, requests
+_z = io.BytesIO()
+with zipfile.ZipFile(_z, "w") as z:
+    z.writestr("depo/yz.py", "X = 2\n")
+    z.writestr("depo/kotu.py", "X = 3\n")
+_eski, requests.get = requests.get, lambda *a, **k: type("C", (), {"content": _z.getvalue(), "raise_for_status": lambda s: None})()
+panel.yedek_guncelle(baslat, d / "yedek")
+requests.get = _eski
+assert [p.name for p in (d / "yedek").iterdir()] == ["yz.py"]
 print("Tum testler gecti")

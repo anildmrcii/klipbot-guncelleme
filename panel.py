@@ -1082,6 +1082,21 @@ def mesaj_kutusu(metin):
         ctypes.windll.user32.MessageBoxW(0, metin, "KlipBot", 0x40)
 
 
+def yedek_guncelle(giris, hedef):
+    """Bazi bilgisayarlarda exe'nin guncelleyicisi (urllib) sertifika hatasi verir; requests kendi sertifikalariyla alir."""
+    try:
+        import io, requests, zipfile
+        r = requests.get(giris.DEPO, timeout=30)
+        r.raise_for_status()
+        z = zipfile.ZipFile(io.BytesIO(r.content))
+        istenen = {f"{m}.py" for m in giris.MODULLER}
+        yeni = giris.guncelle({n.split("/", 1)[1]: z.read(n) for n in z.namelist() if n.split("/", 1)[-1] in istenen}, hedef)
+        if yeni:
+            kb.log("Guncelleme indirildi, KlipBot'u kapatip acinca gecerli olur:", ", ".join(yeni))
+    except Exception as h:
+        kb.log("Yedek guncelleme alinamadi:", str(h)[:200])
+
+
 def main():
     if sys.stdout is None:  # exe konsolsuz: kutuphanelerin yazdiklari patlamasin
         sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")
@@ -1092,6 +1107,9 @@ def main():
         if ctypes.get_last_error() == 183:
             return mesaj_kutusu("KlipBot zaten açık.")
     shutil.rmtree(kb.KOK / "efektler" / "gecici", ignore_errors=True)  # kalici istenmeyen sesler
+    giris = sys.modules.get("__main__")
+    if getattr(sys, "frozen", False) and hasattr(giris, "guncelle"):
+        threading.Thread(target=yedek_guncelle, args=(giris, kb.KOK / "kod"), daemon=True).start()
     sunucu = sunucu_ac()
     adres = f"http://127.0.0.1:{PORT}"
     threading.Thread(target=otomatik_dongu, daemon=True).start()
