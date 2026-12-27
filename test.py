@@ -76,6 +76,8 @@ assert kb.boyut({"bicim": "yatay"}) == (1920, 1080)
 assert kb.vurus_sec("komik", None, kb.VURUS_ADLARI[1:]) == "sade"
 assert kb.vurus_sec("komik", "kademe", [v for v in kb.VURUS_ADLARI[1:] if v != "kademe"]) == "kademe"
 h = {"a.mp4": {"sure": 20}}
+d = kb.efekt_dagit([{"tur": "kanca", "vurus": "sade"}, {"tur": "komik", "vurus": "sade"}, {"tur": "bilinmiyor", "vurus": "sade"}], kb.VARSAYILAN)
+assert d[0]["vurus"] == "sade" and d[1]["vurus"] != "sade" and d[2]["vurus"] not in ("sade", d[1]["vurus"])
 q = kb.parcalari_dogrula([{"klip": "a.mp4", "bas": 0, "son": 5, "hiz": 9, "filtre": "x", "gecis": "y", "yazi": "  a   b "}], h)[0]
 assert (q["hiz"], q["filtre"], q["gecis"], q["yazi"]) == (1.0, "", "oto", "a b")
 assert kb.parcalari_dogrula([{"klip": "a.mp4", "bas": 0, "son": 5, "vurus": "ayna+yok+emoji+ayna"}], h)[0]["vurus"] == "ayna+emoji"

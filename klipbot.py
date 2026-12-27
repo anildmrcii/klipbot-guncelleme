@@ -512,6 +512,15 @@ def vurus_sec(tur, onceki, kapali=()):
     return random.choice([v for v in acik if v != onceki] or acik or ["sade"])
 
 
+def efekt_dagit(parcalar, a):
+    """Kurgudaki kliplere turune gore otomatik efekt verir; kesimlere dokunmaz."""
+    onceki = None
+    for p in parcalar:
+        if p["tur"] != "kanca":
+            p["vurus"] = onceki = vurus_sec(p["tur"], onceki, [x for x in VURUS_ADLARI[1:] if not a["fx_" + x]])
+    return parcalar
+
+
 def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=1.0, filtre="", yazi=""):
     """Tek klipten dikey parca: kurulum efektsiz, patlama aninda vurus, ardindan yuz tepkisi."""
     _, en, boy, sesli = bilgi(k["yol"])

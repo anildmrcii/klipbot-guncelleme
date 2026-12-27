@@ -131,11 +131,13 @@ font-weight:600;font-size:12px;color:#C9CCD3}.ic{padding:12px;display:flex;flex-
 .sahne{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px;background:#0E0F10}
 .sahne video,.sahne img{height:100%;max-width:100%;object-fit:contain;background:#000;border-radius:4px}
 .sahne img.yatay{aspect-ratio:16/9;height:auto;width:100%}
-.zaman{flex:0 0 160px;background:#17181A;border-top:1px solid #2C2E33;padding:8px 12px;display:flex;flex-direction:column;gap:8px}
+.zaman{flex:0 0 210px;background:#17181A;border-top:1px solid #2C2E33;padding:8px 12px;display:flex;flex-direction:column;gap:8px}
 .arac{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#serit{flex:1;display:flex;gap:3px;min-height:0}
 #serit button{height:auto;min-width:0;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;
-align-items:flex-start;padding:6px;color:#101114;font-weight:600;border:2px solid transparent}
-#serit button.secili{border-color:#fff}
+align-items:flex-start;padding:6px;color:#fff;font-weight:600;border:2px solid #44474F;border-top:6px solid;text-align:left;
+background-size:cover;background-position:center;text-shadow:0 1px 3px #000,0 0 6px #000}
+#serit button.secili{outline:3px solid #fff;outline-offset:-3px}#serit span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#serit small{font-size:11px;font-weight:400}#p-vurus label{cursor:grab}
 #p-vurus{display:grid;grid-template-columns:1fr 1fr;gap:4px}#p-vurus label{flex-direction:row;gap:6px}
 #serit button{cursor:grab}
 ul{list-style:none;margin:0;padding:6px}#havuz li{display:flex;gap:8px;align-items:center;padding:6px;border-radius:6px}
@@ -168,13 +170,13 @@ GOVDE = """
 <span class="soluk">Linkleri yazıp "Edit oluştur"a bas.</span></div><ul id="havuz"></ul></aside>
 <main class="orta"><div class="sahne"><video id="oynatici" controls preload="metadata"></video><img id="kare" alt="Seçili klipten kare" hidden></div>
 <div class="zaman"><div class="arac"><strong id="toplam">ZAMAN ÇİZGİSİ</strong><span class="bos-yer"></span>
-<button class="ana" id="videoyap">Videoyu oluştur</button><button id="oynatac">Oynatıcıda aç</button><button id="klasorac">Klasörde göster</button><button id="izle">Videoyu izle</button><button id="sola">Öne al</button><button id="saga">Sona al</button>
+<button class="ana" id="videoyap">Videoyu oluştur</button><button id="oynatac">Oynatıcıda aç</button><button id="klasorac">Klasörde göster</button><button id="dagit">Efektleri otomatik dağıt</button><button id="izle">Videoyu izle</button><button id="sola">Öne al</button><button id="saga">Sona al</button>
 <button id="cikar">Editten çıkar</button></div><div id="serit"></div></div></main>
 <aside class="sag" aria-label="Seçili klip"><div class="bas">SEÇİLİ KLİP</div>
 <div class="ic" id="ozellik"><strong id="p-ad"></strong><span class="soluk" id="p-neden"></span>
 <label>Başlangıç (sn)<input id="p-bas" type="number" min="0" step="0.5"></label>
 <label>Bitiş (sn)<input id="p-son" type="number" min="1" step="0.5"></label>
-<span>Vuruş efektleri <small class="soluk">(istediğin kadar seç, hiçbiri de olur)</small></span>
+<span>Vuruş efektleri <small class="soluk">(bu klip için işaretle ya da zaman çizgisindeki klibin üstüne sürükle)</small></span>
 <div id="p-vurus"><label><input type="checkbox" value="tekrar">Yavaş çekim tekrar</label><label><input type="checkbox" value="kademe">Sert yakınlaşma</label><label><input type="checkbox" value="parazit">Parazit</label><label><input type="checkbox" value="sarsinti">Sarsıntı</label><label><input type="checkbox" value="buyutec">Büyüteç</label><label><input type="checkbox" value="donenyuz">Dönen yüz</label><label><input type="checkbox" value="emoji">Emoji</label><label><input type="checkbox" value="renkbar">Renk barları</label><label><input type="checkbox" value="negatif">Negatif flaş</label><label><input type="checkbox" value="ayna">Ayna</label><label><input type="checkbox" value="yavaszum">Yavaş zum</label><label><input type="checkbox" value="donme">Sallanan kamera</label><label><input type="checkbox" value="bulanik">Bulanık patlama</label><label><input type="checkbox" value="piksel">Pikselleşme</label><label><input type="checkbox" value="siyahbeyaz">Siyah beyaz an</label><label><input type="checkbox" value="kirmizi">Kırmızı ekran</label><label><input type="checkbox" value="vinyet">Kararan kenarlar</label><label><input type="checkbox" value="cizgi">Çizgi film kenarı</label><label><input type="checkbox" value="flas">Çakar flaş</label></div>
 <label class="yan">Yüz tepkisi<input id="p-tepki" type="checkbox"></label>
 <label>Hız<select id="p-hiz"><option value="0.5">0.5x ağır çekim</option><option value="0.75">0.75x</option><option value="1">Normal</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x hızlı</option></select></label>
@@ -302,6 +304,12 @@ function markaCiz() {
     return kutu;
   }));
 }
+const klipSira = klip => Object.keys(proje.havuz).indexOf(klip);
+const klipRengi = klip => 'hsl(' + (klipSira(klip) * 67) % 360 + ' 75% 60%)';
+// baslik yalnizca bir kimlik numarasiysa "Klip 3" gibi goster
+const klipAdi = klip => { const b = proje.havuz[klip].baslik; return /^(\d+|clip_\w+)$/.test(b) ? 'Klip ' + (klipSira(klip) + 1) : b; };
+const efektAdi = v => { const c = $('p-vurus').querySelector('input[value="' + v + '"]'); return c ? c.parentElement.textContent : v; };
+for (const l of $('p-vurus').children) { l.draggable = true; l.ondragstart = e => e.dataTransfer.setData('text/plain', 'fx:' + l.firstChild.value); }
 function listeCiz() {
   $('liste').replaceChildren(...veri.editler.map(x => {
     const li = el('li');
@@ -336,26 +344,39 @@ function ciz() {
     b.ondrop = e => {
       e.preventDefault();
       const veriden = e.dataTransfer.getData('text/plain'), eski = Number(veriden);
+      if (veriden.startsWith('fx:')) {  // efekt klibin ustune birakildi
+        const v = veriden.slice(3), var_ = k.vurus.split('+').filter(x => x !== 'sade');
+        if (!var_.includes(v)) degistir(() => { k.vurus = [...var_, v].join('+'); sec = i; });
+        return;
+      }
       if (veriden === '' || !p[eski] || eski === i) return;
       degistir(() => { p.splice(i, 0, ...p.splice(eski, 1)); sec = i; });
     };
-    b.style.flex = (k.son - k.bas) + ' 1 0'; b.style.background = RENK[k.tur] || '#A9B4C6';
-    b.append(el('span', k.tur === 'kanca' ? 'Fragman' : proje.havuz[k.klip].baslik), el('span', (k.son - k.bas).toFixed(1) + ' sn'));
+    b.style.flex = (k.son - k.bas) + ' 1 0';
+    b.style.backgroundImage = 'linear-gradient(#0006,#0009),url("' + kare(k.klip, Math.round(proje.havuz[k.klip].tepe || 0)) + '")';
+    b.style.borderTopColor = klipRengi(k.klip);
+    const efektler = k.vurus.split('+').filter(v => v !== 'sade').map(efektAdi).join(', ');
+    b.title = (i + 1) + '. ' + klipAdi(k.klip) + (efektler ? ' — ' + efektler : ' — efektsiz');
+    b.append(el('span', (i + 1) + '. ' + (k.tur === 'kanca' ? 'Fragman · ' : '') + klipAdi(k.klip)),
+      el('small', efektler || 'efektsiz'), el('small', (k.son - k.bas).toFixed(1) + ' sn'));
     return b;
   }));
   $('havuz').replaceChildren(...Object.entries(proje ? proje.havuz : {}).map(([klip, m]) => {
-    const li = el('li'), yazi = el('span', m.baslik);
+    const li = el('li'), yazi = el('span', klipAdi(klip));
+    li.style.borderLeft = '4px solid ' + klipRengi(klip);
     yazi.append(el('small', [m.kaynak, m.tur].filter(Boolean).join(' · ')));
     li.append(el('img', '', {src: kare(klip, Math.round(m.tepe || 0)), alt: ''}), yazi, el('button', 'Ekle', {onclick: () => degistir(() => {
       const bas = Math.max(0, (m.patlama ?? m.tepe) - 6);
-      proje.parcalar.push({klip, bas, son: Math.min(m.sure, bas + 9), tur: m.tur || 'bilinmiyor', vurus: 'kademe', tepki: false, ses: 100});
+      const acik = [...$('p-vurus').querySelectorAll('input')].map(c => c.value).filter(v => veri.ayar['fx_' + v]);
+      const vurus = acik[Math.floor(Math.random() * acik.length)] || 'sade';
+      proje.parcalar.push({klip, bas, son: Math.min(m.sure, bas + 9), tur: m.tur || 'bilinmiyor', vurus, tepki: false, ses: 100});
       sec = proje.parcalar.length - 1; })}));
     return li;
   }));
   $('ozellik').hidden = !s;
   if (s) {
     const m = proje.havuz[s.klip];
-    $('p-ad').textContent = m.baslik; $('p-neden').textContent = m.neden || '';
+    $('p-ad').textContent = (sec + 1) + '. ' + klipAdi(s.klip); $('p-neden').textContent = m.neden || '';
     for (const [id, deger] of [['p-bas', s.bas], ['p-son', s.son], ['p-ses', s.ses]]) $(id).value = deger;
     $('p-tepki').checked = s.tepki;
     $('p-hiz').value = s.hiz || 1; $('p-filtre').value = s.filtre || ''; $('p-yazi').value = s.yazi || ''; $('p-gecis').value = s.gecis || 'oto';
@@ -400,6 +421,10 @@ $('bol').onclick = () => {
 $('cogalt').onclick = () => degistir(() => { proje.parcalar.splice(sec + 1, 0, {...proje.parcalar[sec]}); sec++; });
 const dosyaAc = async ne => { const r = await gonder('/ac', {ad, ne}); if (r.mesaj) alert(r.mesaj); };
 $('oynatac').onclick = () => dosyaAc('oynat'); $('klasorac').onclick = () => dosyaAc('klasor');
+$('dagit').onclick = async () => {
+  const r = await gonder('/dagit', {ad, parcalar: JSON.stringify(proje.parcalar)});
+  if (r.parcalar) degistir(() => { proje.parcalar = r.parcalar; }); else alert(r.mesaj || 'Dağıtılamadı.');
+};
 const tasi = yon => degistir(() => { const p = proje.parcalar; [p[sec], p[sec + yon]] = [p[sec + yon], p[sec]]; sec += yon; });
 $('sola').onclick = () => tasi(-1); $('saga').onclick = () => tasi(1);
 $('cikar').onclick = () => degistir(() => { proje.parcalar.splice(sec, 1); sec = 0; });
@@ -561,7 +586,7 @@ class Istek(BaseHTTPRequestHandler):
             return self.json(kb.proje_oku(q["ad"]))
         if yol.startswith("/kare/"):
             jpg = kare_al(yol[6:], q.get("t", 0))
-            return self.yanit(200, jpg, "image/jpeg") if jpg else self.yanit(404)
+            return self.yanit(200, jpg, "image/jpeg", Cache_Control="max-age=3600") if jpg else self.yanit(404)
         if yol.startswith("/marka/"):
             png = marka_resmi(yol[7:-4])
             return self.yanit(200, png, "image/png", Cache_Control="no-store") if png else self.yanit(404)
@@ -590,6 +615,14 @@ class Istek(BaseHTTPRequestHandler):
                 if not mevcut.get(f.get("ad"), {}).get("proje"):
                     raise ValueError("Edit kaydı bulunamadı")
                 sonuc["ad"] = kb.yeni_surum(f["ad"], json.loads(f.get("parcalar", "[]")))
+            except (ValueError, TypeError, AttributeError) as h:
+                sonuc["mesaj"] = str(h)[:200]
+        elif self.path == "/dagit":
+            try:
+                if not mevcut.get(f.get("ad"), {}).get("proje"):
+                    raise ValueError("Edit kaydı bulunamadı")
+                parcalar = kb.parcalari_dogrula(json.loads(f.get("parcalar", "[]")), kb.proje_oku(f["ad"])["havuz"])
+                sonuc["parcalar"] = kb.efekt_dagit(parcalar, kb.ayarlar())
             except (ValueError, TypeError, AttributeError) as h:
                 sonuc["mesaj"] = str(h)[:200]
         elif self.path == "/olustur":
