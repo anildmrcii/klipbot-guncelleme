@@ -257,8 +257,9 @@ def indir(linkler, dosyalar, klasor, sinir, elle=()):
                 yol = Path(info["requested_downloads"][0]["filepath"])
                 klipler.append({"yol": yol, "baslik": info.get("title") or "",
                                 "oyun": oyun_adi(info), "izlenme": info.get("view_count") or 0,
-                                "zaman": info.get("timestamp") or time.time(), "dosya": False,
+                                "zaman": info.get("timestamp") or time.time(), "dosya": False, "kimlik": klip_kimligi(url),
                                 "kaynak": "Kick" if "kick.com" in url else "Twitch"})
+                DURUM.setdefault("bulunan", []).append(f"{klipler[-1]['kaynak']}: {info.get('title') or 'klip'}")
                 log("indirildi:", info.get("title"))
             except Exception as h:  # tek klip bozuksa digerleri devam etsin
                 log("indirilemedi:", url, str(h)[:150])
@@ -269,7 +270,8 @@ def indir(linkler, dosyalar, klasor, sinir, elle=()):
                 with open(klasor / ad, "wb") as f:
                     shutil.copyfileobj(r.raw, f)
             klipler.append({"yol": klasor / ad, "baslik": baslik, "oyun": "", "izlenme": 0,
-                            "zaman": zaman, "dosya": True, "kaynak": "Discord"})
+                            "zaman": zaman, "dosya": True, "kaynak": "Discord", "kimlik": ad})
+            DURUM.setdefault("bulunan", []).append(f"Discord: {baslik}")
         except Exception as h:
             log("Discord dosyasi inmedi:", ad, str(h)[:150])
     return klipler
@@ -1464,7 +1466,7 @@ def calis(saat=None, ek_linkler="", gonder=None):
     is_klasoru = KOK / "calisma" / damga
     is_klasoru.mkdir(parents=True, exist_ok=True)
     (KOK / "editler").mkdir(exist_ok=True)
-    DURUM.update(aktif=True, sonuc="")
+    DURUM.update(aktif=True, sonuc="", bulunan=[])
     tara = not ek_linkler.strip()  # elle link verildiyse yalniz onlar islenir
     ilerle(0, detay=f"son {a['saat']} saat" if tara else "eklenen linkler")
     log(f"Basladi: son {a['saat']} saat taraniyor" if tara else "Basladi: elle eklenen linkler")
@@ -1484,11 +1486,10 @@ def calis(saat=None, ek_linkler="", gonder=None):
     gorulen = gorulenler()
     linkler = [u for u in linkler + d_link if klip_kimligi(u) not in gorulen] + elle  # elle verilen hep islenir
     d_dosya = [d for d in d_dosya if d[0] not in gorulen]
-    islenen = {klip_kimligi(u) for u in linkler} | {d[0] for d in d_dosya}
     not_ = f" ({' ve '.join(hatali)} listesi alınamadı; linkini kutuya yapıştır.)" if hatali else ""
     haric = set(haric_listesi())
-    klipler = [k for k in tekrarlari_birlestir(indir(linkler, d_dosya, is_klasoru, sinir, set(elle)))
-               if k["yol"].stem not in haric]
+    inen = indir(linkler, d_dosya, is_klasoru, sinir, set(elle))
+    klipler = [k for k in tekrarlari_birlestir(inen) if k["yol"].stem not in haric]
     if not klipler:
         if not tara:
             return bitir(f"Klip alınamadı: yalnız {a['twitch']} (Twitch) ve {a['kick']} (Kick) klip linkleri olur.")
@@ -1522,9 +1523,7 @@ def calis(saat=None, ek_linkler="", gonder=None):
         if eski.is_dir() and time.time() - eski.stat().st_mtime > 3 * 86400:
             shutil.rmtree(eski, ignore_errors=True)
     # edit cikti: bir sonraki taramada ayni klipler gelmesin (inemeyenler yeniden denenir)
-    inen = {k["yol"].stem for k in klipler}
-    islenen = {x for x in islenen if x in inen or any(x.endswith(i) or Path(x).stem == i for i in inen)}
-    (KOK / "gorulen.json").write_text(json.dumps(sorted(gorulen | islenen)), encoding="utf-8")
+    (KOK / "gorulen.json").write_text(json.dumps(sorted(gorulen | {k["kimlik"] for k in inen})), encoding="utf-8")
     DURUM["yuzde"] = 100
     bitir(f"Bitti: edit aşağıda, Editler bölümünde.{not_}")
 

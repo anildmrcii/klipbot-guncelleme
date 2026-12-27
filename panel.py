@@ -477,7 +477,7 @@ async function baslat(linkler) {
   $('olustur').disabled = true; if (linkler) $('linkler').value = '';
   oncekiler = new Set(veri.editler.map(x => x.ad));
   await gonder('/calis', {saat: $('saat').value, linkler});
-  kirli = false; ad = ''; calisiyordu = true; location.hash = 'kurgu';
+  kirli = false; ad = ''; proje = null; gecmis = []; ciz(); calisiyordu = true; location.hash = 'kurgu';
 }
 $('olustur').onclick = () => baslat('');
 function sesSecenek() {
@@ -564,6 +564,10 @@ async function yokla() {
     $('olustur').disabled = d.aktif;
     if (calisiyordu && !d.aktif && !kirli) await yukle(ad);
     calisiyordu = d.aktif;
+    if (d.aktif && oncekiler && !proje) {
+      if (d.adim >= 5) await yukle('');  // kurgu hazir: video islenirken klipler ve zaman cizgisi gorunsun
+      else $('havuz').replaceChildren(...(d.bulunan || []).map((b, i) => el('li', (i + 1) + '. ' + b)));
+    }
     if (bekleyen && !d.aktif) elleBaslat();
   } catch (e) { $('durum').textContent = 'KlipBot yanıt vermiyor; kapatıp yeniden aç.'; }
   setTimeout(yokla, 1500);
