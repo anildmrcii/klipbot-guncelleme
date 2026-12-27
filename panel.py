@@ -660,9 +660,11 @@ function canliCiz(d) {
     if ($('kare').getAttribute('src') !== src) $('kare').src = src;
   }
 }
+let kacan = 0;  // ust uste cevapsiz kalan yoklama
 async function yokla() {
   try {
     const d = await (await fetch('/durum', {cache: 'no-store', signal: AbortSignal.timeout(5000)})).json();
+    kacan = 0;
     $('durum').textContent = d.aktif ? d.adimlar[d.adim] + ' (' + (d.adim + 1) + '/8): ' + d.detay : (d.sonuc || 'Hazır');
     $('durum').title = d.sonuc;
     const yuzde = d.aktif || d.yuzde === 100 ? d.yuzde : 0;
@@ -681,7 +683,7 @@ async function yokla() {
     if (d.aktif && oncekiler && !proje && d.adim >= 5) await yukle('');  // kurgu hazir: video islenirken zaman cizgisi gorunsun
     canliCiz(d);
     if (bekleyen && !d.aktif) elleBaslat();
-  } catch (e) { $('durum').textContent = 'KlipBot yanıt vermiyor; kapatıp yeniden aç.'; }
+  } catch (e) { if (++kacan >= 6) $('durum').textContent = 'KlipBot yanıt vermiyor; kapatıp yeniden aç.'; }  // yogun anda tek gecikme normal
   setTimeout(yokla, 1500);
 }
 sayfaSec(); yukle().then(yokla);
