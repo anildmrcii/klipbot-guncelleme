@@ -596,19 +596,11 @@ def puanla(klipler):
 
 
 def grupla(klipler):
-    """En cok klibi olan oyunlar ayri edit; artanlar ve dosyalar en buyuk gruba."""
+    """Her oyun ayri edit; oyunlar asla karismaz. Tek klipli oyun, baska oyunda en az iki klip varsa atlanir."""
     gruplar = {}
     for k in klipler:
-        gruplar.setdefault(k["oyun"], []).append(k)
-    buyuk = {o: g for o, g in gruplar.items() if o and len(g) >= 3}
-    if not buyuk:
-        adlar = [k["oyun"] for k in klipler if k["oyun"]]
-        return {max(set(adlar), key=adlar.count) if adlar else "Karisik": klipler} if klipler else {}
-    ana = max(buyuk, key=lambda o: len(buyuk[o]))
-    for o, g in gruplar.items():
-        if o not in buyuk:
-            buyuk[ana] = buyuk[ana] + g
-    return buyuk
+        gruplar.setdefault(k["oyun"] or "Karisik", []).append(k)
+    return {o: g for o, g in gruplar.items() if len(g) >= 2} or gruplar
 
 
 def sec(klipler, butce, parca):
@@ -1457,7 +1449,64 @@ def haric_tut(kimlik):
     (KOK / "haric.json").write_text(json.dumps(sorted({*haric_listesi(), kimlik})), encoding="utf-8")
 
 
-def calis(saat=None, ek_linkler="", gonder=None):
+TARAMA = {}  # son taramada bulunan, henuz islenmemis klipler: oyun -> {"linkler": [], "dosyalar": []}
+
+
+def kanallari_listele(a, sinir):
+    """(linkler, discord_dosyalari, listesi alinamayan kanallar)"""
+    linkler, hatali = [], []
+    for ad_, liste in (("Twitch", twitch_klipleri), ("Kick", kick_klipleri)):
+        try:
+            linkler += liste(a, sinir)
+        except Exception as h:
+            log(f"{ad_} listesi alinamadi:", str(h)[:200])
+            hatali.append(ad_)
+    d_link, d_dosya = discord_klipleri(a, sinir)
+    return linkler + d_link, d_dosya, hatali
+
+
+def klip_oyunu(y, url):
+    info = y.extract_info(url, download=False)
+    return oyun_adi(info), info.get("timestamp")
+
+
+def oyunlari_tara(saat=None):
+    """Indirmeden listeler ve oyunlara ayirir; hangisinin edit olacagini kullanici secer."""
+    import yt_dlp
+    a = ayarlar()
+    if saat:
+        a["saat"] = saat
+    sinir = time.time() - a["saat"] * 3600
+    DURUM.update(aktif=True, sonuc="", bulunan=[], oyunlar=None)
+    ilerle(0, detay="kanallar taranıyor")
+    log(f"Tarama: son {a['saat']} saat")
+    linkler, dosyalar, hatali = kanallari_listele(a, sinir)
+    gorulen, haric = gorulenler(), set(haric_listesi())
+    linkler = [u for u in dict.fromkeys(linkler) if klip_kimligi(u) not in gorulen]
+    oyunlar = {}
+    with yt_dlp.YoutubeDL({"quiet": True, "noplaylist": True}) as y:
+        for sira, url in enumerate(linkler):
+            ilerle(0, sira, len(linkler), f"oyunlara bakılıyor {sira + 1}/{len(linkler)}")
+            try:
+                oyun, zaman = klip_oyunu(y, url)
+            except Exception as h:
+                log("klip bilgisi alinamadi:", url, str(h)[:150])
+                continue
+            if klip_kimligi(url) not in haric and (not zaman or zaman >= sinir):
+                oyunlar.setdefault(oyun, {"linkler": [], "dosyalar": []})["linkler"].append(url)
+    for d in dosyalar:  # Discord'a yuklenen videoda oyun bilgisi yok
+        if d[0] not in gorulen:
+            oyunlar.setdefault("", {"linkler": [], "dosyalar": []})["dosyalar"].append(d)
+    TARAMA.clear()
+    TARAMA.update(saat=a["saat"], oyunlar=oyunlar)
+    DURUM["oyunlar"] = sorted(([o, len(g["linkler"]) + len(g["dosyalar"])] for o, g in oyunlar.items()), key=lambda x: -x[1])
+    not_ = f" ({' ve '.join(hatali)} listesi alınamadı; linkini kutuya yapıştır.)" if hatali else ""
+    DURUM["yuzde"] = 100
+    bitir((f"Tarama bitti: {len(oyunlar)} oyun bulundu, birini seç." if oyunlar
+           else f"Yeni klip yok: son {a['saat']} saatte işlenmemiş klip bulunamadı.") + not_)
+
+
+def calis(saat=None, ek_linkler="", gonder=None, oyun=None):
     a = ayarlar()
     if saat:
         a["saat"] = saat
@@ -1467,30 +1516,35 @@ def calis(saat=None, ek_linkler="", gonder=None):
     is_klasoru.mkdir(parents=True, exist_ok=True)
     (KOK / "editler").mkdir(exist_ok=True)
     DURUM.update(aktif=True, sonuc="", bulunan=[])
-    tara = not ek_linkler.strip()  # elle link verildiyse yalniz onlar islenir
-    ilerle(0, detay=f"son {a['saat']} saat" if tara else "eklenen linkler")
-    log(f"Basladi: son {a['saat']} saat taraniyor" if tara else "Basladi: elle eklenen linkler")
-    linkler, d_link, d_dosya, hatali = [], [], [], []
+    secim = None  # panelde taramadan sonra secilen oyun
+    if oyun is not None:
+        secim = TARAMA.get("oyunlar", {}).get(oyun)
+        if not secim:
+            return bitir("Tarama listesi artık yok; yeniden Tara'ya bas.")
+        sinir = 0  # zaman suzgeci taramada uygulandi
+    tara = secim is None and not ek_linkler.strip()  # elle link verildiyse yalniz onlar islenir
+    ne = f"secilen oyun: {oyun or 'bilinmiyor'}" if secim else f"son {a['saat']} saat taraniyor" if tara else "elle eklenen linkler"
+    ilerle(0, detay=ne)
+    log("Basladi:", ne)
+    linkler, d_dosya, hatali = [], [], []
     if tara:
-        for ad_, liste in (("Twitch", twitch_klipleri), ("Kick", kick_klipleri)):
-            try:
-                linkler += liste(a, sinir)
-            except Exception as h:
-                log(f"{ad_} listesi alinamadi:", str(h)[:200])
-                hatali.append(ad_)
-        d_link, d_dosya = discord_klipleri(a, sinir)
+        linkler, d_dosya, hatali = kanallari_listele(a, sinir)
+    elif secim:
+        linkler, d_dosya = secim["linkler"], secim["dosyalar"]
     # kisa Twitch paylasim linki kanali belli etmez: yalniz panele elle yazilinca kabul edilir
     elle = klip_linkleri(ek_linkler, a) + re.findall(r"https://clips\.twitch\.tv/[\w-]+", ek_linkler)
     if ek_linkler.strip() and not elle:
         log(f"Elle girilen linkler taninmadi (yalniz {a['twitch']} / {a['kick']} klip linkleri)")
     gorulen = gorulenler()
-    linkler = [u for u in linkler + d_link if klip_kimligi(u) not in gorulen] + elle  # elle verilen hep islenir
+    linkler = [u for u in linkler if klip_kimligi(u) not in gorulen] + elle  # elle verilen hep islenir
     d_dosya = [d for d in d_dosya if d[0] not in gorulen]
     not_ = f" ({' ve '.join(hatali)} listesi alınamadı; linkini kutuya yapıştır.)" if hatali else ""
     haric = set(haric_listesi())
     inen = indir(linkler, d_dosya, is_klasoru, sinir, set(elle))
     klipler = [k for k in tekrarlari_birlestir(inen) if k["yol"].stem not in haric]
     if not klipler:
+        if secim:
+            return bitir("Seçilen oyunun klipleri indirilemedi; kayıtlara bak.")
         if not tara:
             return bitir(f"Klip alınamadı: yalnız {a['twitch']} (Twitch) ve {a['kick']} (Kick) klip linkleri olur.")
         return bitir(f"Yeni klip yok: son {a['saat']} saatte işlenmemiş klip bulunamadı.{not_}")
@@ -1505,7 +1559,12 @@ def calis(saat=None, ek_linkler="", gonder=None):
     yapay_zeka(klipler, a)
     puanla(klipler)
     butce = a["en_uzun"] - 5  # kanca ve kapanis payi
-    editler = {o: sec(g, butce, a["klip_parca"]) for o, g in grupla(klipler).items()}
+    if tara:
+        gruplar = grupla(klipler)
+    else:  # elle verilen ya da secilen klipler tek edit
+        adlar = [k["oyun"] for k in klipler if k["oyun"]]
+        gruplar = {oyun or (max(set(adlar), key=adlar.count) if adlar else "Karisik"): klipler}
+    editler = {o: sec(g, butce, a["klip_parca"]) for o, g in gruplar.items()}
     secilenler = {k["yol"] for s in editler.values() for k in s}
     rapor = [{"id": k["yol"].stem, "secildi": k["yol"] in secilenler,
               **{x: k.get(x) for x in ("baslik", "kaynak", "oyun", "izlenme", "tur", "neden", "puan")}}
@@ -1523,7 +1582,7 @@ def calis(saat=None, ek_linkler="", gonder=None):
         if eski.is_dir() and time.time() - eski.stat().st_mtime > 3 * 86400:
             shutil.rmtree(eski, ignore_errors=True)
     # edit cikti: bir sonraki taramada ayni klipler gelmesin (inemeyenler yeniden denenir)
-    (KOK / "gorulen.json").write_text(json.dumps(sorted(gorulen | {k["kimlik"] for k in inen})), encoding="utf-8")
+    (KOK / "gorulen.json").write_text(json.dumps(sorted(gorulen | {k["kimlik"] for k in inen if not tara or (k["oyun"] or "Karisik") in gruplar})), encoding="utf-8")
     DURUM["yuzde"] = 100
     bitir(f"Bitti: edit aşağıda, Editler bölümünde.{not_}")
 

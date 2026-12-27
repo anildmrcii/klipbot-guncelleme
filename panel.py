@@ -14,7 +14,7 @@ KILIT = threading.Lock()
 def arka_planda(*a, is_=None):
     if not KILIT.acquire(blocking=False):
         return kb.log("Zaten calisiyor")
-    kb.DURUM.update(aktif=True, adim=0, yuzde=0, detay="başlıyor", sonuc="")
+    kb.DURUM.update(aktif=True, adim=0, yuzde=0, detay="başlıyor", sonuc="", bulunan=[], oyunlar=None)
 
     def calistir():
         try:
@@ -160,6 +160,7 @@ border:2px solid #3D7BF7;border-radius:10px;padding:14px 16px;box-shadow:0 8px 3
 #ind-cubuk{height:100%;width:0;background:#3D7BF7}#indirme .ust{display:flex;justify-content:space-between;font-weight:600;font-size:15px}
 dialog{background:#1E1F23;color:inherit;border:1px solid #4A4E57;border-radius:10px;width:min(420px,92vw);padding:18px}
 dialog::backdrop{background:#000a}dialog form{display:flex;flex-direction:column;gap:10px}
+#oyunlar{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto}
 pre{white-space:pre-wrap;font-size:11px;color:#9DA2AC;margin:0}
 """
 
@@ -177,6 +178,9 @@ GOVDE = """
 <label>Uzunluk (saniye, en fazla 10)<input type="number" id="ses-sure" min="0.1" max="10" step="0.1" value="1"></label>
 <div class="arac"><button type="button" id="ses-dinle">Seçili kısmı dinle</button><button type="button" id="ses-aktar" class="ana">İçe aktar</button><button>Vazgeç</button></div>
 </form></dialog>
+
+<dialog id="oyund" aria-labelledby="oyunbaslik"><form method="dialog"><strong id="oyunbaslik">Hangi oyunun editi yapılsın?</strong>
+<div id="oyunlar"></div><button>Vazgeç</button></form></dialog>
 
 <div id="indirme" role="status" hidden><div class="ust"><span>Yapay zeka indiriliyor (bir kere)</span><span id="ind-yuzde"></span></div>
 <div class="iz"><div id="ind-cubuk"></div></div><span id="ind-metin"></span>
@@ -472,14 +476,23 @@ async function kaydet() {
 }
 $('kaydet').onclick = kaydet;
 $('videoyap').onclick = async () => { const yeni = await kaydet(); if (yeni) { await gonder('/olustur', {ad: yeni}); calisiyordu = true; } };
-async function baslat(linkler) {
+async function baslat(linkler, oyun) {
   if (kirli && !confirm('Kaydedilmemiş değişiklik silinsin mi?')) return;
   $('olustur').disabled = true; if (linkler) $('linkler').value = '';
   oncekiler = new Set(veri.editler.map(x => x.ad));
-  await gonder('/calis', {saat: $('saat').value, linkler});
+  await gonder('/calis', oyun === undefined ? {saat: $('saat').value, linkler} : {saat: $('saat').value, oyun});
   kirli = false; ad = ''; proje = null; gecmis = []; ciz(); calisiyordu = true; location.hash = 'kurgu';
 }
-$('olustur').onclick = () => baslat('');
+let secimBekliyor = false;  // Tara basildi, oyun listesi gelince sorulacak
+$('olustur').onclick = async () => {
+  $('olustur').disabled = true; secimBekliyor = true;
+  await gonder('/calis', {saat: $('saat').value, linkler: ''});
+};
+function oyunSor(oyunlar) {
+  $('oyunlar').replaceChildren(...oyunlar.map(([o, n]) => el('button', (o || 'Oyunu bilinmeyen (Discord)') + ' — ' + n + ' klip',
+    {type: 'button', onclick: () => { $('oyund').close(); baslat('', o); }})));
+  $('oyund').showModal();
+}
 function sesSecenek() {
   const dosyaAdi = y => y.split('/').pop().replace(/\.[^.]+$/, '') + (y.includes('/gecici/') ? ' (geçici)' : '');
   $('p-vurus').querySelector('details.benim')?.remove();
@@ -564,6 +577,7 @@ async function yokla() {
     $('olustur').disabled = d.aktif;
     if (calisiyordu && !d.aktif && !kirli) await yukle(ad);
     calisiyordu = d.aktif;
+    if (secimBekliyor && !d.aktif && d.oyunlar) { secimBekliyor = false; if (d.oyunlar.length) oyunSor(d.oyunlar); }
     if (d.aktif && oncekiler && !proje) {
       if (d.adim >= 5) await yukle('');  // kurgu hazir: video islenirken klipler ve zaman cizgisi gorunsun
       else $('havuz').replaceChildren(...(d.bulunan || []).map((b, i) => el('li', (i + 1) + '. ' + b)));
@@ -734,7 +748,12 @@ class Istek(BaseHTTPRequestHandler):
         mevcut = {x["ad"]: x for x in editler()}
         if self.path == "/calis":
             saat = int(f["saat"]) if f.get("saat", "").isdigit() else None
-            arka_planda(saat, f.get("linkler", ""))
+            if "oyun" in f:
+                arka_planda(saat, "", None, f["oyun"])
+            elif f.get("linkler", "").strip():
+                arka_planda(saat, f["linkler"])
+            else:
+                arka_planda(saat, is_=kb.oyunlari_tara)
         elif self.path == "/kaydet":
             try:
                 if not mevcut.get(f.get("ad"), {}).get("proje"):

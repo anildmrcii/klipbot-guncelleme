@@ -21,7 +21,8 @@ assert (r["tur"], r["yz"], r["patlama"], r["kurulum"]) == ("bilinmiyor", 10.0, 3
 assert kb.yanit_isle({"patlama": 999}, 60, 12)["patlama"] == 12
 kb.puanla(b)
 assert b[0]["puan"] > b[1]["puan"]
-assert sum(map(len, kb.grupla([k(1, 1), k(1, 2), k(1, 3), k(1, 4, ""), k(1, 5, "LoL")]).values())) == 5
+g_ = kb.grupla([k(1, 1, "CS"), k(1, 2, "CS"), k(1, 3, ""), k(1, 5, "LoL")])
+assert list(g_) == ["CS"] and {x["oyun"] for x in g_["CS"]} == {"CS"}, g_
 h = [{"puan": i, "tepe": 30, "sure": 60, "tur": "siradan" if i == 9 else "komik"} for i in range(10)]
 assert [x["puan"] for x in kb.sec(h, 36, 22)] == [7, 5, 6, 8]  # ikinci, yukselen, final; siradan yok
 d = kb.araliklar(c(patlama=30, cumleler=[(10, 12, "a"), (20, 22, "b")]), 8, 34)
