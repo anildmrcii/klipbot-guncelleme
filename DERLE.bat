@@ -19,7 +19,16 @@ if not defined ISCC (
 )
 if not defined ISCC (echo Inno Setup bulunamadi. & goto hata)
 echo === Kurulum dosyasi hazirlaniyor ===
-"%ISCC%" /Q kurulum.iss || goto hata
+set DENEME=0
+:paketle
+if exist KlipBot-Kurulum.exe del /f /q KlipBot-Kurulum.exe
+"%ISCC%" /Q kurulum.iss && goto hazir
+set /a DENEME+=1
+if %DENEME% GEQ 5 goto hata
+echo Antivirus dosyayi kilitlemis olabilir, 15 saniye sonra yeniden deneniyor (%DENEME%/5)...
+timeout /t 15 /nobreak >nul
+goto paketle
+:hazir
 echo.
 echo HAZIR: KlipBot-Kurulum.exe  (cift tikla ve kur)
 pause
