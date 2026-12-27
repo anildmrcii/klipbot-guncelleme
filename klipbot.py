@@ -145,6 +145,18 @@ def ilerle(adim, sira=0, toplam=1, detay=""):
     DURUM.update(adim=adim, detay=detay, yuzde=round(bas + (son - bas) * sira / max(1, toplam)))
 
 
+def klip_bulundu(k):
+    """Panelde canli liste: indirilen klip ve su anki asamasi."""
+    DURUM.setdefault("bulunan", []).append({"ad": k["baslik"] or "klip", "kaynak": k["kaynak"], "yol": str(k["yol"]), "durum": "indirildi"})
+
+
+def isle(k, durum):
+    for i, x in enumerate(DURUM.get("bulunan", [])):
+        if Path(x["yol"]).name == Path(k["yol"]).name:
+            x["durum"] = durum
+            DURUM["su_an"] = i
+
+
 def bitir(mesaj):
     DURUM.update(aktif=False, sonuc=mesaj)
     log(mesaj)
@@ -210,6 +222,14 @@ def discord(a, yol, **kw):
 
 def discord_klipleri(a, sinir):
     """(linkler, [(dosya_adi, url, zaman, baslik)])"""
+    try:
+        return _discord_klipleri(a, sinir)
+    except OSError as h:  # requests hatalari da OSError: engel, internet
+        log("Discord'a ulasilamadi, Discord klipleri atlandi:", str(h)[:200])
+        return [], []
+
+
+def _discord_klipleri(a, sinir):
     if not (a["discord_token"] and a["kaynak_kanal"].isdigit()):
         return [], []
     sonra = str((int(sinir * 1000) - 1420070400000) << 22)
@@ -259,7 +279,7 @@ def indir(linkler, dosyalar, klasor, sinir, elle=()):
                                 "oyun": oyun_adi(info), "izlenme": info.get("view_count") or 0,
                                 "zaman": info.get("timestamp") or time.time(), "dosya": False, "kimlik": klip_kimligi(url),
                                 "kaynak": "Kick" if "kick.com" in url else "Twitch"})
-                DURUM.setdefault("bulunan", []).append(f"{klipler[-1]['kaynak']}: {info.get('title') or 'klip'}")
+                klip_bulundu(klipler[-1])
                 log("indirildi:", info.get("title"))
             except Exception as h:  # tek klip bozuksa digerleri devam etsin
                 log("indirilemedi:", url, str(h)[:150])
@@ -271,7 +291,7 @@ def indir(linkler, dosyalar, klasor, sinir, elle=()):
                     shutil.copyfileobj(r.raw, f)
             klipler.append({"yol": klasor / ad, "baslik": baslik, "oyun": "", "izlenme": 0,
                             "zaman": zaman, "dosya": True, "kaynak": "Discord", "kimlik": ad})
-            DURUM.setdefault("bulunan", []).append(f"Discord: {baslik}")
+            klip_bulundu(klipler[-1])
         except Exception as h:
             log("Discord dosyasi inmedi:", ad, str(h)[:150])
     return klipler
@@ -365,8 +385,8 @@ def kesim(k, sure, en_uzun):
     for c_bas, c_son, _ in k.get("cumleler", ()):
         if c_bas < bas < c_son and bas - c_bas <= 4:
             bas = c_bas
-        if c_bas < son < c_son and c_son - son <= 3:
-            son = c_son
+        if c_bas < son < c_son and c_son - son <= 6:
+            son = c_son + 0.6  # cumle biter bitmez kesilmesin
     en_uzun, en_az = min(en_uzun, sure), min(7, en_uzun, sure)
     bas = max(bas, son - en_uzun)  # uzunsa bastan kirp, patlama kalsin
     bas = max(0.0, min(bas, sure - en_az))
@@ -398,6 +418,7 @@ def yaziya_dok(klipler):
             w = WhisperModel(model, device=cihaz, compute_type=tip, cpu_threads=8)
             for sira, k in enumerate(klipler):
                 ilerle(3, sira, len(klipler), k["baslik"])
+                isle(k, "konuşma dinleniyor")
                 if not bilgi(k["yol"])[3]:
                     k["cumleler"] = []
                     continue
@@ -553,6 +574,7 @@ def yapay_zeka(klipler, a):
         with yz.Sunucu(KOK / "yapay_zeka", bildir, BAYRAK) as model:
             for sira, k in enumerate(klipler):
                 ilerle(4, sira, len(klipler), k["baslik"])
+                isle(k, "yapay zekâ izliyor")
                 metin = "\n".join(f"[{c[0]:.0f}] {c[2]}" for c in k.get("cumleler", []))[:5000]
                 anlar = ""
                 try:  # sesin ortalamanin cok ustune ciktigi saniyeler: modele ipucu
@@ -578,6 +600,7 @@ def yapay_zeka(klipler, a):
                 try:
                     sure = bilgi(k["yol"])[0]
                     k.update(yanit_isle(model.sor(soru, kareler(k, sure)), sure, k["tepe"]))
+                    isle(k, f"{k['tur']} · {k['yz']:.0f}/10")
                     log(f"{k['tur']} {k['yz']:.0f}/10: {k['baslik']} - {k.get('neden', '')}")
                 except Exception as h:
                     log("yapay zeka degerlendiremedi:", str(h)[:200])
@@ -1088,7 +1111,7 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=
         renk = f"lut3d=file={lut_kopyala(filtre, cikti.parent, f'lut{cikti.stem}')}"
     goruntu = (renk + "," if renk else "") + (f"setpts=PTS/{hiz}," if hiz != 1 else "")
     f += [f"[{v_son}]{goruntu}fps=60,format=yuv420p,setsar=1[vson]",
-          f"[{s_son}]{f'atempo={hiz},' if hiz != 1 else ''}alimiter=limit=0.95[sson]"]
+          f"[{s_son}]{f'atempo={hiz},' if hiz != 1 else ''}alimiter=limit=0.95,areverse,afade=t=in:d=0.3,areverse[sson]"]
     calistir(["ffmpeg", "-v", "error", "-y", *girdi, "-filter_complex", ";".join(f),
               "-map", "[vson]", "-map", "[sson]", *kodek, "-b:v", "14M",
               "-c:a", "aac", "-b:a", "192k", cikti], cwd=cikti.parent)
@@ -1373,6 +1396,8 @@ def render(ad, a, is_klasoru):
         bas, son = p["bas"], p["son"]
         hedef = is_klasoru / f"parca{i}.mp4"
         ilerle(5, i, len(proje["parcalar"]), f"{i + 1}/{len(proje['parcalar'])}: {k['baslik']}")
+        DURUM["parca"] = i
+        isle(k, "kurgulanıyor")
         log(f"kurgu {i + 1}/{len(proje['parcalar'])} [{p['tur']}/{p['vurus']}] {son - bas:.0f} sn:", k["baslik"])
         try:
             if p["tur"] != "kanca":
@@ -1386,6 +1411,7 @@ def render(ad, a, is_klasoru):
             log("bu klip atlandi:", str(h)[-300:])
     if not ciktilar:
         raise RuntimeError("Hicbir klip islenemedi")
+    DURUM.update(parca=None, su_an=None)
     ilerle(6, detay="parçalar birleştiriliyor")
     outro, intro = marka_klasoru() / "outro.mp4", marka_klasoru() / "intro.mp4"
     if outro.exists():  # kendi abone/kapanis videon hazir kartin yerine gecer
@@ -1417,7 +1443,7 @@ def olustur(ad):
     """Panelden: kayitli (elle duzenlenmis) surumu videoya cevirir."""
     is_klasoru = KOK / "calisma" / time.strftime("%Y-%m-%d_%H%M%S")
     is_klasoru.mkdir(parents=True, exist_ok=True)
-    DURUM.update(aktif=True, sonuc="")
+    DURUM.update(aktif=True, sonuc="", bulunan=[], su_an=None, parca=None)
     sure = render(ad, ayarlar(), is_klasoru)
     DURUM["yuzde"] = 100
     bitir(f"Video hazır: {ad} ({sure:.0f} sn)")
@@ -1426,10 +1452,14 @@ def olustur(ad):
 def discorda_gonder(a, yol, mesaj):
     if not (a["discord_token"] and a["hedef_kanal"].isdigit()):
         return False
-    with open(yol, "rb") as f:
-        r = discord(a, f"/channels/{a['hedef_kanal']}/messages", method="POST",
-                    data={"payload_json": json.dumps({"content": mesaj, "allowed_mentions": {"parse": []}})},
-                    files={"files[0]": (Path(yol).name, f.read(), "video/mp4")})
+    try:
+        with open(yol, "rb") as f:
+            r = discord(a, f"/channels/{a['hedef_kanal']}/messages", method="POST",
+                        data={"payload_json": json.dumps({"content": mesaj, "allowed_mentions": {"parse": []}})},
+                        files={"files[0]": (Path(yol).name, f.read(), "video/mp4")})
+    except OSError as h:
+        log("Discord'a gonderilemedi (baglanti):", str(h)[:200])
+        return False
     if r.status_code >= 300:
         log("Discord'a gonderilemedi:", r.status_code, r.text[:200],
             "(413 ise Ayarlar'da boyut sinirini dusur)")
@@ -1515,7 +1545,7 @@ def calis(saat=None, ek_linkler="", gonder=None, oyun=None):
     is_klasoru = KOK / "calisma" / damga
     is_klasoru.mkdir(parents=True, exist_ok=True)
     (KOK / "editler").mkdir(exist_ok=True)
-    DURUM.update(aktif=True, sonuc="", bulunan=[])
+    DURUM.update(aktif=True, sonuc="", bulunan=[], su_an=None, parca=None)
     secim = None  # panelde taramadan sonra secilen oyun
     if oyun is not None:
         secim = TARAMA.get("oyunlar", {}).get(oyun)
@@ -1550,6 +1580,7 @@ def calis(saat=None, ek_linkler="", gonder=None, oyun=None):
         return bitir(f"Yeni klip yok: son {a['saat']} saatte işlenmemiş klip bulunamadı.{not_}")
     for sira, k in enumerate(klipler):
         ilerle(2, sira, len(klipler), k["baslik"])
+        isle(k, "ses analizi")
         k["sure"] = bilgi(k["yol"])[0]
         try:
             k["tepe"], k["db"] = ses_tepesi(k["yol"])
@@ -1566,6 +1597,8 @@ def calis(saat=None, ek_linkler="", gonder=None, oyun=None):
         gruplar = {oyun or (max(set(adlar), key=adlar.count) if adlar else "Karisik"): klipler}
     editler = {o: sec(g, butce, a["klip_parca"]) for o, g in gruplar.items()}
     secilenler = {k["yol"] for s in editler.values() for k in s}
+    for k in klipler:
+        isle(k, ("editte" if k["yol"] in secilenler else "elendi") + (f" · {k['tur']}" if k.get("tur") else ""))
     rapor = [{"id": k["yol"].stem, "secildi": k["yol"] in secilenler,
               **{x: k.get(x) for x in ("baslik", "kaynak", "oyun", "izlenme", "tur", "neden", "puan")}}
              for k in sorted(klipler, key=lambda k: -k["puan"])]

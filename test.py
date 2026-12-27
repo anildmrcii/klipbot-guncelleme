@@ -13,7 +13,7 @@ assert kb.oyun_adi({"categories": ["Grand Theft Auto VI (GTA)"]}) == "Grand Thef
 c = lambda **kw: {"tepe": 30, **kw}
 assert kb.kesim(c(kurulum=20, patlama=30), 60, 22) == (20, 33)
 assert kb.kesim(c(kurulum=2, patlama=40), 60, 22) == (21, 43)  # uzunsa patlama korunur
-assert kb.kesim(c(kurulum=20, patlama=30, cumleler=[(18, 21, "x"), (32, 35, "y")]), 60, 22) == (18, 35)
+assert kb.kesim(c(kurulum=20, patlama=30, cumleler=[(18, 21, "x"), (32, 35, "y")]), 60, 22) == (18, 35.6)
 assert kb.kesim(c(patlama=59, tepe=59), 60, 22) == (53, 60)
 assert kb.kesim(c(patlama=1, tepe=1), 5, 22) == (0.0, 5)
 r = kb.yanit_isle({"tur": "uydurma", "puan": "99", "kurulum": 50, "patlama": 30}, 60, 12)
@@ -157,4 +157,15 @@ assert panel.disa_aktar(kaynak).startswith("Kaydedildi") and (kaynak.parent / "k
 secilen[0] = None
 assert panel.disa_aktar(kaynak) == ""
 del sys.modules["webview"]
+kb.DURUM["bulunan"] = []
+kb.klip_bulundu({"baslik": "x", "kaynak": "Twitch", "yol": kb.Path("/a/1.mp4")})
+kb.isle({"yol": kb.Path("/b/1.mp4")}, "kurgulanıyor")
+assert kb.DURUM["bulunan"][0]["durum"] == "kurgulanıyor" and kb.DURUM["su_an"] == 0
+eski = kb.discord
+def kopuk(*a, **k):
+    raise ConnectionResetError(10054, "kapatildi")
+kb.discord = kopuk
+ay = dict(kb.VARSAYILAN, discord_token="a.b.c", kaynak_kanal="1", hedef_kanal="2")
+assert kb.discord_klipleri(ay, 0) == ([], []) and kb.discorda_gonder(ay, __file__, "x") is False
+kb.discord = eski
 print("Tum testler gecti")

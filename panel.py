@@ -139,7 +139,11 @@ background-size:cover;background-position:center;text-shadow:0 1px 3px #000,0 0 
 #serit button.secili{outline:3px solid #fff;outline-offset:-3px}#serit span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #serit small{font-size:11px;font-weight:400}#p-vurus label{cursor:grab}
 #p-vurus details div,.fx-grup{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;padding:4px 0}summary{cursor:pointer;padding:3px 0;font-weight:600}#p-vurus label{flex-direction:row;gap:6px}
-#serit button{cursor:grab}
+#serit button{cursor:grab;position:relative}#serit .tut{position:absolute;top:0;bottom:0;width:9px;cursor:ew-resize;background:#fff5;touch-action:none}
+#serit .tut:hover{background:#3D7BF7}#serit .sol{left:0}#serit .sag{right:0}
+.adim{flex:1;min-width:0;border:1px solid #2C2E33;border-radius:6px;padding:8px;color:#6E737D;overflow:hidden;font-size:12px}
+.adim.bitti{color:#9DA2AC;border-color:#3A5C3F}.adim.simdi{flex:2;color:#fff;border-color:#3D7BF7;background:#1D2A44;font-weight:600}
+#serit button.isleniyor{outline:3px solid #3D7BF7;outline-offset:-3px}#havuz li.simdi{background:#1D2A44}
 ul{list-style:none;margin:0;padding:6px}#havuz li{display:flex;gap:8px;align-items:center;padding:6px;border-radius:6px}
 #havuz li:hover{background:#26282D}#havuz img{width:64px;height:36px;object-fit:cover;border-radius:4px}
 #havuz span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -198,6 +202,8 @@ GOVDE = """
 <div class="ic" id="ozellik"><strong id="p-ad"></strong><span class="soluk" id="p-neden"></span>
 <label>Başlangıç (sn)<input id="p-bas" type="number" min="0" step="0.5"></label>
 <label>Bitiş (sn)<input id="p-son" type="number" min="1" step="0.5"></label>
+<button type="button" id="klipizle">▶ Seçili kısmı izle</button>
+<small class="soluk">Uzatıp kısaltmak için zaman çizgisindeki klibin sol ya da sağ kenarını sürükle.</small>
 <span>Vuruş efektleri <small class="soluk">(bu klip için işaretle ya da zaman çizgisindeki klibin üstüne sürükle)</small></span>
 <input id="p-ara" type="search" placeholder="Efekt ara (ör. neon, oha, ayna)" aria-label="Efekt ara">
 <div id="p-vurus"><details open><summary>Temel</summary><div><label><input type="checkbox" value="tekrar">Yavaş çekim tekrar</label><label><input type="checkbox" value="kademe">Sert yakınlaşma</label><label><input type="checkbox" value="parazit">Parazit</label><label><input type="checkbox" value="sarsinti">Sarsıntı</label><label><input type="checkbox" value="buyutec">Büyüteç</label><label><input type="checkbox" value="donenyuz">Dönen yüz</label><label><input type="checkbox" value="emoji">Emoji</label><label><input type="checkbox" value="renkbar">Renk barları</label><label><input type="checkbox" value="negatif">Negatif flaş</label><label><input type="checkbox" value="ayna">Ayna</label><label><input type="checkbox" value="yavaszum">Yavaş zum</label><label><input type="checkbox" value="donme">Sallanan kamera</label><label><input type="checkbox" value="bulanik">Bulanık patlama</label><label><input type="checkbox" value="piksel">Pikselleşme</label><label><input type="checkbox" value="siyahbeyaz">Siyah beyaz an</label><label><input type="checkbox" value="kirmizi">Kırmızı ekran</label><label><input type="checkbox" value="vinyet">Kararan kenarlar</label><label><input type="checkbox" value="cizgi">Çizgi film kenarı</label><label><input type="checkbox" value="flas">Çakar flaş</label></div></details><!--efekt--></div>
@@ -226,7 +232,7 @@ GOVDE = """
 <label>Discord klip kanalı ID<input name="kaynak_kanal"></label></section>
 <section><h2>Discord</h2><label>Bot anahtarı<input name="discord_token" type="password" autocomplete="new-password"></label>
 <label>Editlerin gideceği kanal ID<input name="hedef_kanal"></label>
-<label class="yan">Edit bitince kendiliğinden gönder<input type="checkbox" name="oto_gonder"></label>
+<label class="yan">Yayın sonu otomatik editini Discord'a gönder<input type="checkbox" name="oto_gonder"></label>
 <button type="button" id="sina">Kaydet ve sına</button><p id="sinasonuc" role="status"></p></section>
 <section><h2>Marka</h2><div id="marka"></div><label>Videoda köşe yeri<select name="rozet_yeri"><option value="sag-alt">Sağ alt</option>
 <option value="sol-alt">Sol alt</option><option value="sag-ust">Sağ üst</option><option value="sol-ust">Sol üst</option></select></label></section>
@@ -396,7 +402,9 @@ function ciz() {
     const efektler = k.vurus.split('+').filter(v => v !== 'sade').map(efektAdi).join(', ');
     b.title = (i + 1) + '. ' + klipAdi(k.klip) + (efektler ? ' — ' + efektler : ' — efektsiz');
     b.append(el('span', (i + 1) + '. ' + (k.tur === 'kanca' ? 'Fragman · ' : '') + klipAdi(k.klip)),
-      el('small', efektler || 'efektsiz'), el('small', (k.son - k.bas).toFixed(1) + ' sn'));
+      el('small', efektler || 'efektsiz'), el('small', (k.son - k.bas).toFixed(1) + ' sn', {className: 'uzun'}));
+    for (const [yan, alan] of [['sol', 'bas'], ['sag', 'son']]) b.append(el('i', '', {className: 'tut ' + yan,
+      title: alan === 'bas' ? 'Başlangıcı sürükle' : 'Bitişi sürükle', onpointerdown: e => kenarCek(e, b, i, alan)}));
     return b;
   }));
   $('havuz').replaceChildren(...Object.entries(proje ? proje.havuz : {}).map(([klip, m]) => {
@@ -426,6 +434,21 @@ function ciz() {
   $('kaydet').disabled = !kirli; $('videoyap').disabled = $('dagit').disabled = !proje;
   $('aktar').disabled = $('oynatac').disabled = $('klasorac').disabled = !x || !x.video;
   $('gonder').disabled = !x || !x.video || kirli; $('izle').disabled = !x || !x.video;
+}
+function kenarCek(e, b, i, alan) {
+  e.preventDefault(); e.stopPropagation();
+  const s = proje.parcalar[i], sure = proje.havuz[s.klip].sure, ilk = s[alan], x0 = e.clientX, kol = e.target;
+  let yeni = ilk;
+  sec = i; b.draggable = false; kol.setPointerCapture(e.pointerId);
+  kol.onpointermove = o => {
+    let t = Math.round((ilk + (o.clientX - x0) * 0.05) * 2) / 2;  // 20 piksel = 1 sn
+    t = alan === 'bas' ? Math.max(0, Math.min(t, s.son - 1)) : Math.min(sure, Math.max(t, s.bas + 1));
+    if (t === yeni) return;
+    yeni = t;
+    b.querySelector('.uzun').textContent = (alan === 'bas' ? s.son - t : t - s.bas).toFixed(1) + ' sn';
+    kareGoster(); $('kare').src = kare(s.klip, alan === 'bas' ? t : t - .1);
+  };
+  kol.onpointerup = () => { b.draggable = true; if (yeni !== ilk) degistir(() => { s[alan] = yeni; }); else ciz(); };
 }
 function kareGoster() {
   const s = proje.parcalar[sec];
@@ -467,7 +490,15 @@ const tasi = yon => degistir(() => { const p = proje.parcalar; [p[sec], p[sec + 
 $('sola').onclick = () => tasi(-1); $('saga').onclick = () => tasi(1);
 $('cikar').onclick = () => degistir(() => { proje.parcalar.splice(sec, 1); sec = 0; });
 $('gerial').onclick = () => { proje.parcalar = JSON.parse(gecmis.pop()); sec = Math.min(sec, proje.parcalar.length - 1); kirli = gecmis.length > 0; ciz(); };
-$('izle').onclick = () => { videoGoster(); $('oynatici').play(); };
+$('izle').onclick = () => {
+  const x = veri.editler.find(e => e.ad === ad), v = $('oynatici'), src = '/edit/' + encodeURIComponent(ad + '.mp4') + '?v=' + x.zaman;
+  if (v.getAttribute('src') !== src) v.src = src;
+  videoGoster(); v.play();
+};
+$('klipizle').onclick = () => {
+  const s = proje.parcalar[sec], v = $('oynatici');
+  videoGoster(); v.src = '/klip/' + encodeURIComponent(s.klip) + '#t=' + s.bas + ',' + s.son; v.play();
+};
 async function kaydet() {
   if (!kirli) return ad;
   const r = await gonder('/kaydet', {ad, parcalar: JSON.stringify(proje.parcalar)});
@@ -569,6 +600,28 @@ $('sina').onclick = async () => {
   try { $('sinasonuc').textContent = (await ayarYolla('/sina')).mesaj || ''; } finally { $('sina').disabled = false; }
 };
 
+let canliSon = '';
+function canliCiz(d) {
+  // islenen parca zaman cizgisinde isaretlenir
+  [...$('serit').querySelectorAll('button')].forEach((b, i) => b.classList.toggle('isleniyor', d.aktif && i === d.parca));
+  const ozet = JSON.stringify([d.aktif, d.adim, d.detay, d.su_an, d.bulunan]);
+  if (proje || !d.aktif || ozet === canliSon) return;
+  canliSon = ozet;
+  $('serit').replaceChildren(...d.adimlar.map((a, i) => el('div', (i < d.adim ? '✓ ' : '') + a + (i === d.adim ? ': ' + d.detay : ''),
+    {className: 'adim' + (i === d.adim ? ' simdi' : i < d.adim ? ' bitti' : '')})));
+  $('havuz').replaceChildren(...(d.bulunan || []).map((k, i) => {
+    const li = el('li', '', {className: i === d.su_an ? 'simdi' : ''}), yazi = el('span', k.kaynak + ' · ' + k.ad);
+    yazi.append(el('small', k.durum));
+    li.append(el('img', '', {src: '/onizle/' + i + '?v=' + encodeURIComponent(k.id), alt: ''}), yazi);
+    return li;
+  }));
+  const k = (d.bulunan || [])[d.su_an];
+  if (k) {
+    $('oynatici').pause(); $('oynatici').hidden = true; $('kare').hidden = false; $('kare').className = 'yatay';
+    const src = '/onizle/' + d.su_an + '?v=' + encodeURIComponent(k.id);
+    if ($('kare').getAttribute('src') !== src) $('kare').src = src;
+  }
+}
 async function yokla() {
   try {
     const d = await (await fetch('/durum', {cache: 'no-store', signal: AbortSignal.timeout(5000)})).json();
@@ -586,10 +639,8 @@ async function yokla() {
     if (calisiyordu && !d.aktif && !kirli) await yukle(ad);
     calisiyordu = d.aktif;
     if (secimBekliyor && !d.aktif && d.oyunlar) { secimBekliyor = false; if (d.oyunlar.length) oyunSor(d.oyunlar); }
-    if (d.aktif && oncekiler && !proje) {
-      if (d.adim >= 5) await yukle('');  // kurgu hazir: video islenirken klipler ve zaman cizgisi gorunsun
-      else $('havuz').replaceChildren(...(d.bulunan || []).map((b, i) => el('li', (i + 1) + '. ' + b)));
-    }
+    if (d.aktif && oncekiler && !proje && d.adim >= 5) await yukle('');  // kurgu hazir: video islenirken zaman cizgisi gorunsun
+    canliCiz(d);
     if (bekleyen && !d.aktif) elleBaslat();
   } catch (e) { $('durum').textContent = 'KlipBot yanıt vermiyor; kapatıp yeniden aç.'; }
   setTimeout(yokla, 1500);
@@ -643,6 +694,21 @@ def kare_al(ad, t):
         return kb.calistir(["ffmpeg", "-v", "error", "-ss", f"{max(0.0, float(t)):.2f}", "-i", p, "-frames:v", "1",
                             "-vf", "scale=640:-2", "-f", "image2pipe", "-c:v", "mjpeg", "-"])
     except (RuntimeError, ValueError):
+        return None
+
+
+ONIZLEME = {}
+
+
+def onizle(sira):
+    """Islenmekte olan klipten bir kare (yalniz canli listedeki klipler)."""
+    try:
+        yol = kb.DURUM["bulunan"][int(sira)]["yol"]
+        if yol not in ONIZLEME:
+            ONIZLEME[yol] = kb.calistir(["ffmpeg", "-v", "error", "-ss", "1", "-i", yol, "-frames:v", "1",
+                                         "-vf", "scale=640:-2", "-f", "image2pipe", "-c:v", "mjpeg", "-"])
+        return ONIZLEME[yol] or None
+    except (LookupError, ValueError, RuntimeError, OSError):
         return None
 
 
@@ -716,6 +782,19 @@ class Istek(BaseHTTPRequestHandler):
                               Content_Range=f"bytes {bas}-{son}/{len(veri)}", Accept_Ranges="bytes")
         return self.yanit(200, veri, tip, Accept_Ranges="bytes")
 
+    def video(self, p):
+        """Videoyu parca parca verir: tum dosyayi bellege okumadan hemen oynamaya baslar."""
+        boy, aralik = p.stat().st_size, self.headers.get("Range", "")
+        bas, _, son = aralik[6:].partition("-") if aralik.startswith("bytes=") else ("", "", "")
+        bas, son = int(bas or 0), min(int(son or boy - 1), boy - 1)
+        if aralik:
+            son = min(son, bas + 4_000_000 - 1)  # oynatici kalanini kendisi ister
+        with open(p, "rb") as f:
+            f.seek(bas)
+            veri = f.read(son - bas + 1)
+        ek = {"Content_Range": f"bytes {bas}-{son}/{boy}"} if aralik else {}
+        return self.yanit(206 if aralik else 200, veri, "video/mp4", Accept_Ranges="bytes", **ek)
+
     def do_GET(self):
         if not self.yerel():
             return self.yanit(403)
@@ -724,7 +803,12 @@ class Istek(BaseHTTPRequestHandler):
         if yol == "/":
             return self.yanit(200, sayfa().encode())
         if yol == "/durum":
-            return self.json(dict(kb.DURUM, adimlar=[ad for ad, _ in kb.ADIMLAR], gunluk=gunluk_oku(8)))
+            canli = [{"ad": x["ad"], "kaynak": x["kaynak"], "durum": x["durum"], "id": kb.Path(x["yol"]).stem}
+                     for x in list(kb.DURUM.get("bulunan", []))]  # dosya yolu disari verilmez
+            return self.json(dict(kb.DURUM, bulunan=canli, adimlar=[ad for ad, _ in kb.ADIMLAR], gunluk=gunluk_oku(8)))
+        if yol.startswith("/onizle/"):
+            jpg = onizle(yol[8:])
+            return self.yanit(200, jpg, "image/jpeg", Cache_Control="max-age=3600") if jpg else self.yanit(404)
         if yol == "/veri":
             return self.json(veri())
         if yol == "/proje" and any(x["ad"] == q.get("ad") and x["proje"] for x in editler()):
@@ -738,7 +822,11 @@ class Istek(BaseHTTPRequestHandler):
         if yol.startswith("/edit/"):
             p = next((p for p in (kb.KOK / "editler").glob("*.mp4") if p.name == yol[6:]), None)
             if p:
-                return self.dosya(p.read_bytes(), "video/mp4")
+                return self.video(p)
+        if yol.startswith("/klip/"):
+            p = next((p for p in (kb.KOK / "editler" / "klipler").glob("*") if p.name == yol[6:]), None)
+            if p:
+                return self.video(p)
         self.yanit(404)
 
     def do_POST(self):
@@ -757,9 +845,9 @@ class Istek(BaseHTTPRequestHandler):
         if self.path == "/calis":
             saat = int(f["saat"]) if f.get("saat", "").isdigit() else None
             if "oyun" in f:
-                arka_planda(saat, "", None, f["oyun"])
+                arka_planda(saat, "", False, f["oyun"])  # panelden Discord'a yalniz "gonder" dugmesi atar
             elif f.get("linkler", "").strip():
-                arka_planda(saat, f["linkler"])
+                arka_planda(saat, f["linkler"], False)
             else:
                 arka_planda(saat, is_=kb.oyunlari_tara)
         elif self.path == "/kaydet":
