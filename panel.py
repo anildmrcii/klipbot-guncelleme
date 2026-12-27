@@ -1,5 +1,5 @@
 """KlipBot penceresi: arayuz yerel sunucudan gelir (yalniz bu bilgisayar)."""
-import io, json, os, secrets, sys, threading, time, traceback, webbrowser
+import io, json, os, secrets, shutil, sys, threading, time, traceback, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -158,6 +158,8 @@ section{background:#1B1C1F;border:1px solid #2C2E33;border-radius:8px;padding:16
 border:2px solid #3D7BF7;border-radius:10px;padding:14px 16px;box-shadow:0 8px 30px #000a;display:flex;flex-direction:column;gap:8px}
 #indirme[hidden]{display:none}#indirme .iz{height:18px;border-radius:9px;background:#33363D;overflow:hidden}
 #ind-cubuk{height:100%;width:0;background:#3D7BF7}#indirme .ust{display:flex;justify-content:space-between;font-weight:600;font-size:15px}
+dialog{background:#1E1F23;color:inherit;border:1px solid #4A4E57;border-radius:10px;width:min(420px,92vw);padding:18px}
+dialog::backdrop{background:#000a}dialog form{display:flex;flex-direction:column;gap:10px}
 pre{white-space:pre-wrap;font-size:11px;color:#9DA2AC;margin:0}
 """
 
@@ -166,7 +168,15 @@ GOVDE = """
 <a href="#ayarlar">Ayarlar</a></nav><strong id="editad" class="soluk"></strong><span class="bos-yer"></span>
 <label class="yan" style="gap:8px">Aralık<select id="saat" style="width:130px"><option value="24">Son 24 saat</option>
 <option value="168">Son 7 gün</option><option value="720">Son 30 gün</option></select></label>
-<button class="ana" id="olustur">Edit oluştur</button></header>
+<button class="ana" id="olustur" title="Kanalları tarar, yeni klipleri alıp edit yapar">Tara</button></header>
+
+<dialog id="sesd" aria-labelledby="sesbaslik"><form method="dialog"><strong id="sesbaslik">Ses ya da efekt içe aktar</strong>
+<label>Dosya<input type="file" id="ses-dosya" accept="audio/*,video/mp4,video/quicktime,video/webm,image/gif,image/png,image/jpeg,.cube,.3dl"></label><audio id="ses-onizle" controls></audio>
+<label>Ne olarak eklensin<select id="ses-tur"><option value="gecis">Geçiş sesi (bu klibe girerken)</option><option value="vurus">Vuruş sesi (patlama anında)</option><option value="efekt">Görsel efekt (.cube, yeşil ekran, GIF, PNG)</option></select></label>
+<label>Başlangıç (saniye)<input type="number" id="ses-bas" min="0" step="0.1" value="0"></label>
+<label>Uzunluk (saniye, en fazla 10)<input type="number" id="ses-sure" min="0.1" max="10" step="0.1" value="1"></label>
+<div class="arac"><button type="button" id="ses-dinle">Seçili kısmı dinle</button><button type="button" id="ses-aktar" class="ana">İçe aktar</button><button>Vazgeç</button></div>
+</form></dialog>
 
 <div id="indirme" role="status" hidden><div class="ust"><span>Yapay zeka indiriliyor (bir kere)</span><span id="ind-yuzde"></span></div>
 <div class="iz"><div id="ind-cubuk"></div></div><span id="ind-metin"></span>
@@ -175,7 +185,7 @@ GOVDE = """
 <div class="ekran" id="s-kurgu">
 <aside aria-label="Klip havuzu"><div class="bas">KLİP HAVUZU</div>
 <div class="ic"><textarea id="linkler" rows="3" aria-label="Klip linkleri" placeholder="Klip linkleri (her satıra bir tane)"></textarea>
-<span class="soluk">Linkleri yazıp "Edit oluştur"a bas.</span></div><ul id="havuz"></ul></aside>
+<span class="soluk">Linki yapıştırınca hemen başlar. Elle yazdıysan Enter'a bas.</span></div><ul id="havuz"></ul></aside>
 <main class="orta"><div class="sahne"><video id="oynatici" controls preload="metadata"></video><img id="kare" alt="Seçili klipten kare" hidden></div>
 <div class="zaman"><div class="arac"><strong id="toplam">ZAMAN ÇİZGİSİ</strong><span class="bos-yer"></span>
 <button class="ana" id="videoyap">Videoyu oluştur</button><button id="oynatac">Oynatıcıda aç</button><button id="klasorac">Klasörde göster</button><button id="dagit">Efektleri otomatik dağıt</button><button id="izle">Videoyu izle</button><button id="sola">Öne al</button><button id="saga">Sona al</button>
@@ -193,6 +203,8 @@ GOVDE = """
 <label>Ekrana yazı<input id="p-yazi" maxlength="60" placeholder="boşsa otomatik"></label>
 <label>Bu klibe geçiş<select id="p-gecis"><option value="oto">Otomatik</option><option value="kes">Düz kesme</option><!--gecisler--></select></label>
 <label>Geçiş sesi<select id="p-gses"><option value="oto">Geçişe uygun (otomatik)</option><option value="yok">Sessiz</option><!--sesler--></select></label>
+<label>Vuruş sesi<select id="p-vses"><option value="oto">Otomatik</option><option value="yok">Sessiz</option></select></label>
+<button type="button" id="sesac">Kendi ses / efektini ekle…</button>
 <label>Bölme noktası<input id="p-kes" type="range" step="0.1"></label>
 <button id="bol">Buradan böl</button><button id="cogalt">Klibi çoğalt</button>
 <label>Ses düzeyi<input id="p-ses" type="range" min="0" max="150"></label>
@@ -288,6 +300,7 @@ addEventListener('hashchange', sayfaSec);
 let oncekiler = null;
 async function yukle(acilacak) {
   veri = await (await fetch('/veri', {cache: 'no-store'})).json();
+  sesSecenek();
   $('discord').textContent = veri.token_var ? 'Discord: anahtar kayıtlı' : 'Discord: anahtar bekliyor';
   const f = $('ayar');
   for (const [k, v] of Object.entries(veri.ayar)) {
@@ -400,7 +413,7 @@ function ciz() {
     $('p-ad').textContent = (sec + 1) + '. ' + klipAdi(s.klip); $('p-neden').textContent = m.neden || '';
     for (const [id, deger] of [['p-bas', s.bas], ['p-son', s.son], ['p-ses', s.ses]]) $(id).value = deger;
     $('p-tepki').checked = s.tepki;
-    $('p-hiz').value = s.hiz || 1; $('p-filtre').value = s.filtre || ''; $('p-yazi').value = s.yazi || ''; $('p-gecis').value = s.gecis || 'oto'; $('p-gses').value = s.gses || 'oto';
+    $('p-hiz').value = s.hiz || 1; $('p-filtre').value = s.filtre || ''; $('p-yazi').value = s.yazi || ''; $('p-gecis').value = s.gecis || 'oto'; sesSecenek(); $('p-gses').value = s.gses || 'oto'; $('p-vses').value = s.vses || 'oto';
     Object.assign($('p-kes'), {min: s.bas, max: s.son}); $('p-kes').value = (s.bas + s.son) / 2;
     for (const c of $('p-vurus').querySelectorAll('input')) c.checked = s.vurus.split('+').includes(c.value);
   }
@@ -418,12 +431,12 @@ function kareGoster() {
 function degistir(is_) {
   gecmis.push(JSON.stringify(proje.parcalar)); is_(); kirli = true; ciz();
 }
-for (const [id, alan] of [['p-bas', 'bas'], ['p-son', 'son'], ['p-ses', 'ses'], ['p-tepki', 'tepki'], ['p-hiz', 'hiz'], ['p-filtre', 'filtre'], ['p-yazi', 'yazi'], ['p-gecis', 'gecis'], ['p-gses', 'gses']]) {
+for (const [id, alan] of [['p-bas', 'bas'], ['p-son', 'son'], ['p-ses', 'ses'], ['p-tepki', 'tepki'], ['p-hiz', 'hiz'], ['p-filtre', 'filtre'], ['p-yazi', 'yazi'], ['p-gecis', 'gecis'], ['p-gses', 'gses'], ['p-vses', 'vses']]) {
   $(id).onchange = () => {
     degistir(() => {
       const s = proje.parcalar[sec], sure = proje.havuz[s.klip].sure;
       if (alan === 'tepki') s.tepki = $(id).checked;
-      else if (['filtre', 'yazi', 'gecis', 'gses'].includes(alan)) s[alan] = $(id).value;
+      else if (['filtre', 'yazi', 'gecis', 'gses', 'vses'].includes(alan)) s[alan] = $(id).value;
       else s[alan] = Number($(id).value);
       s.bas = Math.max(0, Math.min(s.bas, sure - 1)); s.son = Math.max(s.bas + 1, Math.min(s.son, sure));
     });
@@ -459,12 +472,76 @@ async function kaydet() {
 }
 $('kaydet').onclick = kaydet;
 $('videoyap').onclick = async () => { const yeni = await kaydet(); if (yeni) { await gonder('/olustur', {ad: yeni}); calisiyordu = true; } };
-$('olustur').onclick = async () => {
+async function baslat(linkler) {
   if (kirli && !confirm('Kaydedilmemiş değişiklik silinsin mi?')) return;
+  $('olustur').disabled = true; if (linkler) $('linkler').value = '';
   oncekiler = new Set(veri.editler.map(x => x.ad));
-  await gonder('/calis', {saat: $('saat').value, linkler: $('linkler').value});
+  await gonder('/calis', {saat: $('saat').value, linkler});
   kirli = false; ad = ''; calisiyordu = true; location.hash = 'kurgu';
+}
+$('olustur').onclick = () => baslat('');
+function sesSecenek() {
+  const dosyaAdi = y => y.split('/').pop().replace(/\.[^.]+$/, '') + (y.includes('/gecici/') ? ' (geçici)' : '');
+  $('p-vurus').querySelector('details.benim')?.remove();
+  if (veri.efektler.length) {
+    const d = el('details', '', {className: 'benim', open: true}), kutu = el('div', '');
+    kutu.append(...veri.efektler.map(y => {
+      const l = el('label', '', {draggable: true, ondragstart: e => e.dataTransfer.setData('text/plain', 'fx:' + y)});
+      l.append(el('input', '', {type: 'checkbox', value: y}), dosyaAdi(y)); return l;
+    }));
+    d.append(el('summary', 'Benim efektlerim'), kutu); $('p-vurus').prepend(d);
+  }
+  $('p-filtre').querySelector('optgroup.benim')?.remove();
+  const lut = veri.efektler.filter(y => /\.(cube|3dl)$/i.test(y));
+  if (lut.length) { const g = el('optgroup', '', {label: 'Benim renklerim', className: 'benim'}); g.append(...lut.map(y => el('option', dosyaAdi(y), {value: y}))); $('p-filtre').append(g); }
+  for (const [id, tur] of [['p-gses', 'gecis'], ['p-vses', 'vurus']]) {
+    $(id).querySelector('optgroup.benim')?.remove();
+    const g = el('optgroup', '', {label: 'Benim seslerim', className: 'benim'});
+    g.append(...veri.sesler[tur].map(y => el('option', y.split('/').pop().slice(0, -4) + (y.includes('/gecici/') ? ' (geçici)' : ''), {value: y})));
+    if (g.children.length) $(id).append(g);
+  }
+}
+$('sesac').onclick = () => $('sesd').showModal();
+$('ses-dosya').onchange = () => {
+  const d = $('ses-dosya').files[0];
+  if (!d) return;
+  $('ses-tur').value = /\.(cube|3dl|gif|png|jpe?g|mov|webm|mp4)$/i.test(d.name) ? 'efekt' : ($('ses-tur').value === 'efekt' ? 'gecis' : $('ses-tur').value);
+  $('ses-sure').value = 1.5;
+  URL.revokeObjectURL($('ses-onizle').src); $('ses-onizle').src = URL.createObjectURL(d); $('ses-bas').value = 0;
+  $('ses-onizle').onloadedmetadata = () => { $('ses-sure').value = Math.min(10, Math.max(0.1, Math.floor($('ses-onizle').duration * 10) / 10 || 1)); };
 };
+let durdur = 0;
+$('ses-dinle').onclick = () => {
+  const o = $('ses-onizle'); clearTimeout(durdur); o.currentTime = Number($('ses-bas').value); o.play();
+  durdur = setTimeout(() => o.pause(), Number($('ses-sure').value) * 1000);
+};
+$('ses-aktar').onclick = async () => {
+  const d = $('ses-dosya').files[0];
+  if (!d) return alert('Önce bir ses dosyası seç.');
+  $('ses-onizle').pause();
+  const tur = $('ses-tur').value, efekt = tur === 'efekt';
+  const kalici = confirm('Kalıcı olarak kaydedilsin mi?\n\nTamam: kaydedilir' + (efekt ? ', efekt listende hep durur.' : ', otomatik kurguda da kullanılır.') + '\nİptal: program kapanınca silinir.');
+  const q = new URLSearchParams({tur, bas: $('ses-bas').value, sure: $('ses-sure').value, kalici: kalici ? 1 : 0, ad: d.name.replace(/\.[^.]+$/, ''), uzanti: (d.name.match(/\.[^.]+$/) || [''])[0]});
+  const r = await fetch('/ses?' + q, {method: 'POST', headers: {'X-Jeton': JETON}, body: d});
+  if (!r.ok) return alert('Eklenemedi: dosya en fazla 100 MB olmalı.');
+  const c = await r.json();
+  if (!c.yol) return alert(c.mesaj);
+  veri = await (await fetch('/veri', {cache: 'no-store'})).json();
+  $('sesd').close(); sesSecenek();
+  const id = tur === 'gecis' ? 'p-gses' : 'p-vses';
+  if (!proje || !proje.parcalar[sec]) return;
+  if (!efekt) { $(id).value = c.yol; $(id).onchange(); return; }
+  const k = $('p-vurus').querySelector('input[value="' + c.yol + '"]'); k.checked = true; k.dispatchEvent(new Event('change', {bubbles: true}));
+};
+let bekleyen = false;  // is surerken eklenen link sirasini bekler
+function elleBaslat() {
+  const l = $('linkler').value;
+  if (!/(twitch\.tv|kick\.com)\//i.test(l)) return;
+  bekleyen = $('olustur').disabled;
+  if (!bekleyen) baslat(l);
+}
+$('linkler').onpaste = () => setTimeout(elleBaslat, 200);
+$('linkler').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); elleBaslat(); } };
 $('gonder').onclick = async () => { if (confirm(ad + ' Discord kanalına gönderilsin mi?')) await gonder('/gonder', {ad: ad + '.mp4'}); };
 $('haric').onclick = async () => { await gonder('/haric', {id: proje.parcalar[sec].klip.replace(/\.[^.]+$/, '')}); alert('Bu klip sonraki editlerde kullanılmayacak.'); };
 async function ayarYolla(yol) { await gonder(yol, new URLSearchParams(new FormData($('ayar')))); await yukle(ad); }
@@ -487,6 +564,7 @@ async function yokla() {
     $('olustur').disabled = d.aktif;
     if (calisiyordu && !d.aktif && !kirli) await yukle(ad);
     calisiyordu = d.aktif;
+    if (bekleyen && !d.aktif) elleBaslat();
   } catch (e) { $('durum').textContent = 'KlipBot yanıt vermiyor; kapatıp yeniden aç.'; }
   setTimeout(yokla, 1500);
 }
@@ -527,7 +605,8 @@ def editler():
 def veri():
     a = kb.ayarlar()
     return {"ayar": {x: a[x] for x in kb.VARSAYILAN if x != "discord_token"}, "token_var": bool(a["discord_token"]),
-            "editler": editler(), "marka": {p: (kb.marka_klasoru() / f"{p}.png").exists() for p in marka.PARCALAR}}
+            "editler": editler(), "sesler": {t: kb.ses_listesi(t) for t in kb.SES_KLASORU},
+            "efektler": kb.efekt_listesi(), "marka": {p: (kb.marka_klasoru() / f"{p}.png").exists() for p in marka.PARCALAR}}
 
 
 def kare_al(ad, t):
@@ -640,6 +719,8 @@ class Istek(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         if self.path.startswith("/yukle/"):
             return self.tasarim_al(n)
+        if self.path.startswith("/ses?"):
+            return self.ses_al(n)
         if not self.yerel() or n > 100_000:
             return self.yanit(403)
         f = {k: v[0] for k, v in parse_qs(self.rfile.read(n).decode()).items()}
@@ -698,6 +779,20 @@ class Istek(BaseHTTPRequestHandler):
                          "Gönderilemedi: Ayarlar'da bot anahtarı ve hedef kanal ID'sini kontrol et.")
         self.json(sonuc)
 
+    def ses_al(self, n):
+        if not (self.yerel() and secrets.compare_digest(self.headers.get("X-Jeton", ""), JETON) and 0 < n <= 100_000_000):
+            return self.yanit(403)
+        q = {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}
+        try:
+            veri_, ortak = self.rfile.read(n), (q.get("bas", 0), q.get("sure", 1), q.get("kalici") == "1")
+            if q.get("tur") == "efekt":
+                yol = kb.efekt_ekle(veri_, q.get("ad", ""), q.get("uzanti", ""), *ortak)
+            else:
+                yol = kb.ses_ekle(veri_, q.get("ad", ""), q.get("tur"), *ortak)
+            self.json({"yol": yol})
+        except ValueError as h:
+            self.json({"mesaj": str(h)[:200]})
+
     def tasarim_al(self, n):
         ad = self.path[7:]
         if not (self.yerel() and secrets.compare_digest(self.headers.get("X-Jeton", ""), JETON)
@@ -744,6 +839,7 @@ def main():
         k32.CreateMutexW(None, False, "KlipBotTekKopya")
         if ctypes.get_last_error() == 183:
             return mesaj_kutusu("KlipBot zaten açık.")
+    shutil.rmtree(kb.KOK / "efektler" / "gecici", ignore_errors=True)  # kalici istenmeyen sesler
     sunucu = sunucu_ac()
     adres = f"http://127.0.0.1:{PORT}"
     threading.Thread(target=otomatik_dongu, daemon=True).start()

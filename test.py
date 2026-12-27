@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory() as t:
     assert marka.kapanis(a, t).getpixel((540, 700))[:3] == (255, 0, 0)
 havuz = {"a.mp4": {"sure": 20, "tur": "fail"}}
 d = kb.parcalari_dogrula([{"klip": "../x.mp4", "bas": 0, "son": 5}, {"klip": "a.mp4", "bas": -3, "son": 99, "vurus": "x", "ses": 500}], havuz)
-assert d == [{"klip": "a.mp4", "bas": 0.0, "son": 20, "hiz": 1.0, "filtre": "", "gecis": "oto", "gses": "oto", "yazi": "", "tur": "fail", "vurus": "sade", "tepki": False, "ses": 150.0}], d
+assert d == [{"klip": "a.mp4", "bas": 0.0, "son": 20, "hiz": 1.0, "filtre": "", "gecis": "oto", "gses": "oto", "vses": "oto", "yazi": "", "tur": "fail", "vurus": "sade", "tepki": False, "ses": 150.0}], d
 assert all(kb.vurus_sec("fail", v) != v for v in kb.VURUSLAR["fail"] for _ in range(20))
 db = [10.0] * 40
 db[8] = db[9] = 30.0
@@ -115,4 +115,36 @@ except SyntaxError:
     assert (d / "kod" / "yz.py").read_bytes() == b"X = 1\n"
 assert len(kb.GECISLER) == len(set(kb.GECISLER)) and set(kb.GECIS_SESI_ONERI.values()) <= set(kb.GECIS_SESLERI)
 assert kb.parcalari_dogrula([{"klip": "a.mp4", "bas": 0, "son": 5, "gses": "pop"}], h)[0]["gses"] == "pop"
+v = {"clips": [{"id": "clip_01A", "created_at": "2026-12-27T20:00:00Z"}, {"id": "clip_02B", "created_at": "2026-01-01T00:00:00Z"},
+               {"id": "../x", "created_at": "2026-12-27T20:00:00Z"}]}
+assert kb.kick_linkleri(v, "wpragnar", 1798000000) == ["https://kick.com/wpragnar/clips/clip_01A"]
+assert {kb.klip_kimligi(u) for u in ("https://kick.com/wpragnar/clips/clip_01A", "https://kick.com/wpragnar?clip=clip_01A")} == {"clip_01A"}
+assert kb.klip_kimligi("https://www.twitch.tv/wpragnarr/clip/Abc-x_1?filter=clips&range=24hr") == "Abc-x_1"
+wav = kb.Path(tempfile.mkdtemp()) / "a.wav"
+kb.calistir(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=3", wav])
+kok, kb.KOK = kb.KOK, wav.parent
+y = kb.ses_ekle(wav.read_bytes(), "../k\u00f6t\u00fc:ad", "gecis", 0.5, 1.2, True)
+assert y == "efektler/gecis/k\u00f6t\u00fcad.wav" and abs((kb.KOK / y).stat().st_size - 1.2 * 192000) < 2000, y
+g = kb.ses_ekle(wav.read_bytes(), "x", "vurus", 0, 1, False)
+assert g == "efektler/gecici/vurus/x.wav" and kb.ses_listesi("vurus") == [g]
+for bozuk in ((b"metin", "x", "gecis", 0, 1, True), (wav.read_bytes(), "x", "gecis", 0, 99, True)):
+    try:
+        kb.ses_ekle(*bozuk)
+        raise AssertionError("bozuk ses alindi")
+    except ValueError:
+        pass
+assert kb.ses_listesi("gecis") == [y]
+kb.KOK = kok
+kok, kb.KOK = kb.KOK, kb.Path(tempfile.mkdtemp())
+lut = b"LUT_3D_SIZE 2\n" + b"".join(b"%d %d %d\n" % (x & 1, x >> 1 & 1, x >> 2) for x in range(8))
+e = kb.efekt_ekle(lut, "ren+k", ".CUBE", 0, 1, True)
+assert e == "efektler/benim/renk.cube" and kb.efekt_listesi() == [e] and kb.efekt_ayari(e)["sure"] == 1
+assert kb.parcalari_dogrula([{"klip": "a.mp4", "bas": 0, "son": 5, "vurus": e, "filtre": e}], h)[0]["vurus"] == e
+for bozuk in ((b"x", "a", ".cube"), (b"x", "a", ".exe"), (b"x", "a", ".mp4")):
+    try:
+        kb.efekt_ekle(*bozuk, 0, 1, True)
+        raise AssertionError("bozuk efekt alindi")
+    except ValueError:
+        pass
+kb.KOK = kok
 print("Tum testler gecti")

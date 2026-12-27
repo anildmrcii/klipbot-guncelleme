@@ -169,6 +169,32 @@ def twitch_klipleri(a, sinir):
     return [e["url"] for e in liste if e.get("timestamp", sinir) >= sinir]
 
 
+def kick_klipleri(a, sinir):
+    import requests
+    r = requests.get(f"https://kick.com/api/v2/channels/{a['kick']}/clips?sort=date",
+                     headers={"Accept": "application/json", "User-Agent": "klipbot/1.0"}, timeout=20)
+    r.raise_for_status()
+    return kick_linkleri(r.json(), a["kick"], sinir)
+
+
+def kick_linkleri(veri, kanal, sinir):
+    return [f"https://kick.com/{kanal}/clips/{c['id']}" for c in veri.get("clips") or []
+            if re.fullmatch(r"clip_\w+", str(c.get("id")))
+            and datetime.datetime.fromisoformat(str(c.get("created_at")).replace("Z", "+00:00")).timestamp() >= sinir]
+
+
+def klip_kimligi(url):
+    """Ayni klibin farkli yazilmis linkleri tek kimlige iner."""
+    return re.split(r"[/=]", url.split("?utm")[0].split("?filter")[0].rstrip("/"))[-1]
+
+
+def gorulenler():
+    try:
+        return set(json.loads((KOK / "gorulen.json").read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return set()
+
+
 def discord(a, yol, **kw):
     import requests
     basliklar = {"Authorization": "Bot " + a["discord_token"],
@@ -672,6 +698,105 @@ for _x, _ad, _sure, _turler, _t in EFEKTLER.values():  # yeni efektler de ture g
             VURUSLAR[_tur] += (_x,)
 
 
+SES_KLASORU = {"gecis": "efektler/gecis", "vurus": "efektler/ses"}  # kalicilar; gecicisi efektler/gecici/<tur>
+
+
+def ses_listesi(tur):
+    """Iceri aktarilan sesler, KOK'e gore yol."""
+    return [p.relative_to(KOK).as_posix() for k in (SES_KLASORU[tur], f"efektler/gecici/{tur}")
+            for p in sorted((KOK / k).glob("*.wav"))]
+
+
+def ses_ekle(veri, ad, tur, bas, sure, kalici):
+    """Yuklenen sesi istenen araliktan kesip kaydeder; kalici degilse program kapaninca silinir."""
+    bas, sure = float(bas), float(sure)
+    if tur not in SES_KLASORU or not (0 <= bas < 3600 and 0.1 <= sure <= 10):
+        raise ValueError("Uzunluk 0,1 ile 10 saniye arasında olmalı")
+    klasor = KOK / (SES_KLASORU[tur] if kalici else f"efektler/gecici/{tur}")
+    klasor.mkdir(parents=True, exist_ok=True)
+    ad = re.sub(r"[^\w -]", "", ad)[:40].strip() or "ses"
+    hedef, n = klasor / f"{ad}.wav", 2
+    while hedef.exists():
+        hedef, n = klasor / f"{ad} {n}.wav", n + 1
+    ham = klasor / "yukleme.tmp"
+    ham.write_bytes(veri)
+    try:  # protocol_whitelist: oynatma listesi gibi bir dosya baska yeri okutamasin
+        calistir(["ffmpeg", "-v", "error", "-y", "-protocol_whitelist", "file", "-i", ham, "-ss", f"{bas:.3f}",
+                  "-t", f"{sure:.3f}", "-vn", "-ac", "2", "-ar", "48000",
+                  "-af", f"afade=t=out:st={max(0.0, sure - 0.05):.3f}:d=0.05", hedef])
+        if hedef.stat().st_size < 1000:
+            raise ValueError("Seçilen aralıkta ses yok")
+    except (RuntimeError, ValueError, OSError):
+        hedef.unlink(missing_ok=True)
+        raise ValueError("Ses okunamadı; MP3, WAV, OGG ya da M4A dene ve aralığı kontrol et")
+    finally:
+        ham.unlink(missing_ok=True)
+    return hedef.relative_to(KOK).as_posix()
+
+
+# iceri aktarilan gorsel efektler: uzanti -> ffmpeg okuyucusu (None: renk tablosu / LUT)
+OZEL_TURLERI = {".cube": None, ".3dl": None, ".mp4": "mov", ".mov": "mov", ".webm": "matroska", ".gif": "gif",
+                ".png": "png_pipe", ".jpg": "jpeg_pipe", ".jpeg": "jpeg_pipe"}
+
+
+def efekt_listesi():
+    return [p.relative_to(KOK).as_posix() for k in ("efektler/benim", "efektler/gecici/efekt")
+            for p in sorted((KOK / k).glob("*")) if p.suffix.lower() in OZEL_TURLERI]
+
+
+def efekt_ekle(veri, ad, uzanti, bas, sure, kalici):
+    bas, sure, uzanti = float(bas), float(sure), uzanti.lower()
+    if uzanti not in OZEL_TURLERI or not (0 <= bas < 3600 and 0.1 <= sure <= 10):
+        raise ValueError("Desteklenen dosyalar: " + " ".join(OZEL_TURLERI) + " (uzunluk 0,1-10 sn)")
+    klasor = KOK / ("efektler/benim" if kalici else "efektler/gecici/efekt")
+    klasor.mkdir(parents=True, exist_ok=True)
+    ad = re.sub(r"[^\w -]", "", ad)[:40].strip() or "efekt"
+    hedef, n = klasor / f"{ad}{uzanti}", 2
+    while hedef.exists():
+        hedef, n = klasor / f"{ad} {n}{uzanti}", n + 1
+    ham = klasor / f"yukleme{uzanti}"
+    ham.write_bytes(veri)
+    try:
+        if OZEL_TURLERI[uzanti]:
+            calistir(["ffmpeg", "-v", "error", "-protocol_whitelist", "file", "-f", OZEL_TURLERI[uzanti], "-i", ham,
+                      "-frames:v", "1", "-f", "null", "-"])
+        else:
+            calistir(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=16x16:d=0.1", "-vf",
+                      f"lut3d=file=yukleme{uzanti}", "-f", "null", "-"], cwd=klasor)
+        ham.replace(hedef)
+    except (RuntimeError, OSError):
+        raise ValueError("Dosya okunamadı; bozuk olabilir")
+    finally:
+        ham.unlink(missing_ok=True)
+    Path(f"{hedef}.json").write_text(json.dumps({"bas": bas, "sure": sure}), encoding="utf-8")
+    return hedef.relative_to(KOK).as_posix()
+
+
+def efekt_ayari(yol):
+    try:
+        return json.loads(Path(f"{KOK / yol}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):  # klasore elle atilmis dosya
+        return {"bas": 0.0, "sure": 1.5}
+
+
+def lut_kopyala(yol, klasor, ad):
+    """ffmpeg suzgecinde Windows yolu sorun cikarir: dosya calisma klasorune sade adla kopyalanir."""
+    hedef = f"{ad}{Path(yol).suffix.lower()}"
+    shutil.copy(KOK / yol, klasor / hedef)
+    return hedef
+
+
+def fon_suzgeci(dosya):
+    """Kose rengine gore fonu siler: saydamsa dokunma, yesilse ya da siyahsa anahtarla."""
+    r, g, b, a = calistir(["ffmpeg", "-v", "error", "-i", dosya, "-frames:v", "1", "-vf",
+                           "format=rgba,crop=4:4:0:0,scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgba", "-"])[:4]
+    if a < 250:
+        return ""
+    if g > 120 and g > 1.4 * r and g > 1.4 * b:
+        return f",chromakey=0x{r:02x}{g:02x}{b:02x}:0.14:0.06"
+    return ",colorkey=black:0.12:0.08" if max(r, g, b) < 40 else ""
+
+
 def boyut(a):
     return (1920, 1080) if a["bicim"] == "yatay" else (1080, 1920)
 
@@ -702,7 +827,7 @@ def efekt_dagit(parcalar, a, havuz=None):
     return parcalar
 
 
-def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=1.0, filtre="", yazi=""):
+def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=1.0, filtre="", yazi="", vses="oto"):
     """Tek klipten dikey parca: kurulum efektsiz, patlama aninda vurus, ardindan yuz tepkisi."""
     _, en, boy, sesli = bilgi(k["yol"])
     uz = son - bas
@@ -782,6 +907,7 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=
     sirali = sorted(vuruslar, key=lambda v: v not in OYUN_YAKIN)
     ust_sira = sum(v in OYUN_YAKIN for v in sirali)
     temel_z1, temel_z2, son_efekt, giris = z1, z2, z2, "d"
+    ek_sesler = []  # iceri aktarilan video efektlerinin sesi
     for n, vurus in enumerate(sirali + [None]):
         if n == ust_sira and ayri:  # kamera panelini geri koy
             f += [f"[{giris}][ust]overlay=0:0[gk]"]
@@ -849,6 +975,26 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=
                       "cizgi": f"edgedetect=mode=colormix:high=0.15:{e}",
                       "flas": f"drawbox=c=white@0.75:t=fill:enable='between(t,{z1:.3f},{z1 + sure:.3f})*lt(mod(t-{z1:.3f},0.2),0.07)'"}
             f += [f"[{giris}]{suzgec[vurus]}[{cikis}]"]
+        elif vurus.startswith("efektler/"):
+            ayar_ = efekt_ayari(vurus)
+            z2 = min(uz, z1 + ayar_["sure"])
+            son_efekt = max(son_efekt, z2)
+            ara = f"between(t,{z1:.3f},{z2:.3f})"
+            uzanti = Path(vurus).suffix.lower()
+            ad_ = lut_kopyala(vurus, cikti.parent, f"oz{cikti.stem}_{n}")
+            if OZEL_TURLERI[uzanti] is None:
+                f += [f"[{giris}]lut3d=file={ad_}:enable='{ara}'[{cikis}]"]
+            else:
+                resim = uzanti in (".png", ".jpg", ".jpeg")
+                sigma = f"{int(W * 0.6)}:-2" if resim else f"{W}:{H}:force_original_aspect_ratio=decrease"
+                kes = "" if resim else (":loop=0,setpts=N/(FRAME_RATE*TB)" if uzanti == ".gif" else
+                                        f",trim=start={ayar_['bas']:.3f}:duration={ayar_['sure']:.3f},setpts=PTS-STARTPTS")
+                kaydir = "" if resim else f",setpts=PTS+{z1:.3f}/TB,trim=end={z2:.3f}"
+                f += [f"movie={ad_}{kes},format=rgba{fon_suzgeci(cikti.parent / ad_)},scale={sigma}{kaydir}[oz{n}]",
+                      f"[{giris}][oz{n}]overlay=(W-w)/2:(H-h)/2:eof_action=pass:enable='{ara}'[{cikis}]"
+                      if not resim else f"[{giris}][oz{n}]overlay=(W-w)/2:(H-h)/2:enable='{ara}'[{cikis}]"]
+                if uzanti in (".mp4", ".mov", ".webm") and bilgi(cikti.parent / ad_)[3]:  # videonun kendi sesi
+                    ek_sesler.append((["-ss", f"{ayar_['bas']:.3f}", "-t", f"{ayar_['sure']:.3f}", "-i", cikti.parent / ad_], z1, 0.9))
         elif vurus in EFEKTLER:
             _, _, sure, _, tarif = EFEKTLER[vurus]
             ara = f"between(t,{z1:.3f},{z1 + sure:.3f})"
@@ -928,20 +1074,24 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=
         n, v_son = n + 1, "vp"
     turler = (".mp3", ".wav", ".ogg", ".m4a")
     sesler = []
-    if vurus != "sade" and a["vurus_sesi"]:
+    if vses in ses_listesi("vurus"):  # klibe elle secilen ses, efekt olmasa da calar
+        sesler.append((["-i", KOK / vses], z1, 0.9))
+    elif vses != "yok" and vurus != "sade" and a["vurus_sesi"]:
         ozel = rastgele(f"efektler/ses/{tur}", *turler) or rastgele("efektler/ses", *turler)
-        sesler.append((["-t", "4", "-i", ozel] if ozel else
+        sesler.append((["-t", "10", "-i", ozel] if ozel else
                        ["-f", "lavfi", "-i", "aevalsrc=0.9*sin(2*PI*(45+90*exp(-9*t))*t)*exp(-4*t):s=48000:d=0.9"], z1, 0.9))
         if tepki:
             sesler.append((["-f", "lavfi", "-i", "anoisesrc=d=0.35:c=pink:r=48000:a=0.7,"
                             "afade=t=in:d=0.3,afade=t=out:st=0.3:d=0.05"], max(0.0, r1 - 0.3), 0.8))
-    for i, (kaynak, an, duzey) in enumerate(sesler):
+    for i, (kaynak, an, duzey) in enumerate(sesler + ek_sesler):
         girdi += kaynak
         ms = int(an * 1000)
         f += [f"[{n}:a]{temel},adelay={ms}|{ms},volume={duzey}[fx{i}]",
               f"[{s_son}][fx{i}]amix=inputs=2:duration=first:normalize=0[sfx{i}]"]
         n, s_son = n + 1, f"sfx{i}"
     renk = FILTRELER.get(filtre, "")
+    if filtre in efekt_listesi() and OZEL_TURLERI[Path(filtre).suffix.lower()] is None:
+        renk = f"lut3d=file={lut_kopyala(filtre, cikti.parent, f'lut{cikti.stem}')}"
     goruntu = (renk + "," if renk else "") + (f"setpts=PTS/{hiz}," if hiz != 1 else "")
     f += [f"[{v_son}]{goruntu}fps=60,format=yuv420p,setsar=1[vson]",
           f"[{s_son}]{f'atempo={hiz},' if hiz != 1 else ''}alimiter=limit=0.95[sson]"]
@@ -1092,12 +1242,16 @@ def birlestir(parcalar, cikti, a, kodek, gecis=0.3, turler_=(), secimler=(), ses
         ozel = rastgele("efektler/gecis", ".mp3", ".wav", ".ogg", ".m4a")
         gruplar = {}
         for an, ses, tip in anlar:
-            ses = ses if ses in GECIS_SESLERI else "ozel" if ozel else GECIS_SESI_ONERI.get(tip, "vuus")
+            ses = ses if ses in GECIS_SESLERI or ses in ses_listesi("gecis") else "ozel" if ozel else GECIS_SESI_ONERI.get(tip, "vuus")
             gruplar.setdefault(ses, []).append(an)
         no, adlar_ = len(parcalar) + bool(a["muzik"]), []
         for ses, liste in gruplar.items():
-            _, on, kaynak = ("", 0.13, None) if ses == "ozel" else GECIS_SESLERI[ses]
-            girdi += ["-t", "1.5", "-i", ozel] if ses == "ozel" else ["-f", "lavfi", "-i", kaynak]
+            if ses in GECIS_SESLERI:
+                _, on, kaynak = GECIS_SESLERI[ses]
+                girdi += ["-f", "lavfi", "-i", kaynak]
+            else:  # kendi sesin: uzunlugunu iceri aktarirken sen sectin
+                on = 0.13
+                girdi += ["-t", "10", "-i", ozel if ses == "ozel" else KOK / ses]
             f += [f"[{no}:a]aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,"
                   f"asplit={len(liste)}" + "".join(f"[w{no}_{i}]" for i in range(len(liste)))]
             for i, an in enumerate(liste):
@@ -1169,12 +1323,13 @@ def parcalari_dogrula(parcalar, havuz):
             hiz = 1.0
         sonuc.append({"klip": p["klip"], "bas": round(bas, 2), "son": round(son, 2),
                       "hiz": hiz if hiz in HIZLAR else 1.0,
-                      "filtre": p.get("filtre") if p.get("filtre") in FILTRELER else "",
+                      "filtre": p.get("filtre") if p.get("filtre") in (*FILTRELER, *efekt_listesi()) else "",
                       "gecis": p.get("gecis") if p.get("gecis") in GECISLER else "oto",
-                      "gses": p.get("gses") if p.get("gses") in (*GECIS_SESLERI, "yok") else "oto",
+                      "gses": p.get("gses") if p.get("gses") in (*GECIS_SESLERI, "yok", *ses_listesi("gecis")) else "oto",
+                      "vses": p.get("vses") if p.get("vses") in ("yok", *ses_listesi("vurus")) else "oto",
                       "yazi": " ".join(str(p.get("yazi") or "").split())[:60],
                       "tur": "kanca" if p.get("tur") == "kanca" else k.get("tur", "bilinmiyor"),
-                      "vurus": "+".join(dict.fromkeys(v for v in str(p.get("vurus")).split("+") if v in VURUS_ADLARI[1:])) or "sade",
+                      "vurus": "+".join(dict.fromkeys(v for v in str(p.get("vurus")).split("+") if v in (*VURUS_ADLARI[1:], *efekt_listesi()))) or "sade",
                       "tepki": p.get("tepki") is True, "ses": max(0.0, min(ses, 150.0))})
     return sonuc
 
@@ -1229,7 +1384,7 @@ def render(ad, a, is_klasoru):
             if p["tur"] != "kanca":
                 k, bas, son = sikistir(k, bas, son, is_klasoru / f"ara{i}.mp4", kodek)
             parca_kur(k, a, hedef, kodek, bas, son, p["tur"], p["vurus"], p["tepki"],
-                      p.get("hiz", 1.0), p.get("filtre", ""), p.get("yazi", ""))
+                      p.get("hiz", 1.0), p.get("filtre", ""), p.get("yazi", ""), p.get("vses", "oto"))
             ciktilar.append(hedef)
             secimler.append(p.get("gecis", "oto"))
             gsesler.append(p.get("gses", "oto"))
@@ -1310,26 +1465,34 @@ def calis(saat=None, ek_linkler="", gonder=None):
     is_klasoru.mkdir(parents=True, exist_ok=True)
     (KOK / "editler").mkdir(exist_ok=True)
     DURUM.update(aktif=True, sonuc="")
-    ilerle(0, detay=f"son {a['saat']} saat")
-    log(f"Basladi: son {a['saat']} saat")
-    try:
-        linkler = twitch_klipleri(a, sinir)
-    except Exception as h:
-        log("Twitch listesi alinamadi:", str(h)[:200])
-        linkler = []
-    d_link, d_dosya = discord_klipleri(a, sinir)
+    tara = not ek_linkler.strip()  # elle link verildiyse yalniz onlar islenir
+    ilerle(0, detay=f"son {a['saat']} saat" if tara else "eklenen linkler")
+    log(f"Basladi: son {a['saat']} saat taraniyor" if tara else "Basladi: elle eklenen linkler")
+    linkler, d_link, d_dosya, hatali = [], [], [], []
+    if tara:
+        for ad_, liste in (("Twitch", twitch_klipleri), ("Kick", kick_klipleri)):
+            try:
+                linkler += liste(a, sinir)
+            except Exception as h:
+                log(f"{ad_} listesi alinamadi:", str(h)[:200])
+                hatali.append(ad_)
+        d_link, d_dosya = discord_klipleri(a, sinir)
     # kisa Twitch paylasim linki kanali belli etmez: yalniz panele elle yazilinca kabul edilir
     elle = klip_linkleri(ek_linkler, a) + re.findall(r"https://clips\.twitch\.tv/[\w-]+", ek_linkler)
     if ek_linkler.strip() and not elle:
         log(f"Elle girilen linkler taninmadi (yalniz {a['twitch']} / {a['kick']} klip linkleri)")
-    linkler += d_link + elle
+    gorulen = gorulenler()
+    linkler = [u for u in linkler + d_link if klip_kimligi(u) not in gorulen] + elle  # elle verilen hep islenir
+    d_dosya = [d for d in d_dosya if d[0] not in gorulen]
+    islenen = {klip_kimligi(u) for u in linkler} | {d[0] for d in d_dosya}
+    not_ = f" ({' ve '.join(hatali)} listesi alınamadı; linkini kutuya yapıştır.)" if hatali else ""
     haric = set(haric_listesi())
     klipler = [k for k in tekrarlari_birlestir(indir(linkler, d_dosya, is_klasoru, sinir, set(elle)))
                if k["yol"].stem not in haric]
     if not klipler:
-        if ek_linkler.strip() and not elle:
-            return bitir(f"Link tanınmadı: yalnız {a['twitch']} (Twitch) ve {a['kick']} (Kick) klip linkleri olur.")
-        return bitir(f"Klip bulunamadı: son {a['saat']} saatte yeni klip yok. Saat kutusuna 720 yazıp tekrar dene.")
+        if not tara:
+            return bitir(f"Klip alınamadı: yalnız {a['twitch']} (Twitch) ve {a['kick']} (Kick) klip linkleri olur.")
+        return bitir(f"Yeni klip yok: son {a['saat']} saatte işlenmemiş klip bulunamadı.{not_}")
     for sira, k in enumerate(klipler):
         ilerle(2, sira, len(klipler), k["baslik"])
         k["sure"] = bilgi(k["yol"])[0]
@@ -1358,8 +1521,12 @@ def calis(saat=None, ek_linkler="", gonder=None):
     for eski in (KOK / "calisma").iterdir():  # indirilenler 3 gun sonra silinir
         if eski.is_dir() and time.time() - eski.stat().st_mtime > 3 * 86400:
             shutil.rmtree(eski, ignore_errors=True)
+    # edit cikti: bir sonraki taramada ayni klipler gelmesin (inemeyenler yeniden denenir)
+    inen = {k["yol"].stem for k in klipler}
+    islenen = {x for x in islenen if x in inen or any(x.endswith(i) or Path(x).stem == i for i in inen)}
+    (KOK / "gorulen.json").write_text(json.dumps(sorted(gorulen | islenen)), encoding="utf-8")
     DURUM["yuzde"] = 100
-    bitir("Bitti: edit aşağıda, Editler bölümünde.")
+    bitir(f"Bitti: edit aşağıda, Editler bölümünde.{not_}")
 
 
 if __name__ == "__main__":
