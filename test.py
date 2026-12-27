@@ -76,6 +76,14 @@ assert kb.boyut({"bicim": "yatay"}) == (1920, 1080)
 assert kb.vurus_sec("komik", None, kb.VURUS_ADLARI[1:]) == "sade"
 assert kb.vurus_sec("komik", "kademe", [v for v in kb.VURUS_ADLARI[1:] if v != "kademe"]) == "kademe"
 h = {"a.mp4": {"sure": 20}}
+av = kb.VARSAYILAN
+assert kb.efekt_sec({"efektler": []}, "komik", None, av) == "sade"
+assert kb.efekt_sec({"efektler": ["emoji", "donenyuz"]}, "komik", None, dict(av, fx_emoji=False)) == "donenyuz"
+assert kb.efekt_sec({"db": 2}, "komik", None, av) == "sade"
+assert kb.yanit_isle({"tur": "komik", "efektler": ["emoji", "uydurma", "emoji", "ayna", "flas"]}, 20, 5)["efektler"] == ["emoji", "ayna"]
+u = kb.vurusa_oturt([5.0, 6.3, 4.1], [0, 0.3, 0.04], 0.5, 0.1)
+gec = [u[0] - 0.15, u[0] + u[1] - 0.3 - 0.02]
+assert all(min((x - 0.1) % 0.5, 0.5 - (x - 0.1) % 0.5) < 0.03 for x in gec) and all(0 <= e - y < 0.5 for e, y in zip([5.0, 6.3, 4.1], u)), u
 d = kb.efekt_dagit([{"tur": "kanca", "vurus": "sade"}, {"tur": "komik", "vurus": "sade"}, {"tur": "bilinmiyor", "vurus": "sade"}], kb.VARSAYILAN)
 assert d[0]["vurus"] == "sade" and d[1]["vurus"] != "sade" and d[2]["vurus"] not in ("sade", d[1]["vurus"])
 q = kb.parcalari_dogrula([{"klip": "a.mp4", "bas": 0, "son": 5, "hiz": 9, "filtre": "x", "gecis": "y", "yazi": "  a   b "}], h)[0]

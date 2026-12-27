@@ -622,7 +622,7 @@ class Istek(BaseHTTPRequestHandler):
                 if not mevcut.get(f.get("ad"), {}).get("proje"):
                     raise ValueError("Edit kaydı bulunamadı")
                 parcalar = kb.parcalari_dogrula(json.loads(f.get("parcalar", "[]")), kb.proje_oku(f["ad"])["havuz"])
-                sonuc["parcalar"] = kb.efekt_dagit(parcalar, kb.ayarlar())
+                sonuc["parcalar"] = kb.efekt_dagit(parcalar, kb.ayarlar(), kb.proje_oku(f["ad"])["havuz"])
             except (ValueError, TypeError, AttributeError) as h:
                 sonuc["mesaj"] = str(h)[:200]
         elif self.path == "/olustur":
