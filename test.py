@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory() as t:
     assert marka.kapanis(a, t).getpixel((540, 700))[:3] == (255, 0, 0)
 havuz = {"a.mp4": {"sure": 20, "tur": "fail"}}
 d = kb.parcalari_dogrula([{"klip": "../x.mp4", "bas": 0, "son": 5}, {"klip": "a.mp4", "bas": -3, "son": 99, "vurus": "x", "ses": 500}], havuz)
-assert d == [{"klip": "a.mp4", "bas": 0.0, "son": 20, "hiz": 1.0, "filtre": "", "gecis": "oto", "gses": "oto", "vses": "oto", "yazi": "", "tur": "fail", "vurus": "sade", "tepki": False, "ses": 150.0}], d
+assert d == [{"klip": "a.mp4", "bas": 0.0, "son": 20, "hiz": 1.0, "filtre": "", "gecis": "oto", "gses": "oto", "vses": "oto", "yazi": "", "tur": "fail", "vurus": "sade", "yorum": [], "tepki": False, "ses": 150.0}], d
 assert all(kb.vurus_sec("fail", v) != v for v in kb.VURUSLAR["fail"] for _ in range(20))
 db = [10.0] * 40
 db[8] = db[9] = 30.0
@@ -179,4 +179,11 @@ assert kb.anlari_sec(ses) == [100, 400] and kb.anlari_sec([40.0] * 300) == []
 assert kb.kick_yayinlari([{"video": {"uuid": "kotu"}}], "x") == []
 assert kb.adres_sec([{"url": "resim", "vcodec": "none", "ext": "mhtml"}, {"url": "ses", "vcodec": "none", "ext": "mp4"},
                      {"url": "v", "vcodec": "avc1", "height": 1080}]) == ("ses", "v")
+# sohbet: cosku puani, aday suzme, gecerli numaralar
+sm = [(100 + i % 10, "a", "asdasdas") for i in range(40)]
+assert kb.sohbet_puani(sm, 600)[95] > 2 and kb.sohbet_puani(sm, 600)[400] == 0 and kb.sohbet_puani([], 5).tolist() == [0] * 5
+assert kb.yorum_adaylari([(5, "Nightbot", "selam"), (6, "a", "!komut"), (7, "b", "bak www.x.com"), (8, "c", "@d oha bu ne"), (99, "e", "gec")], 0, 30) == [[8, "c", "oha bu ne"]]
+assert kb.yorum_numaralari([1, 1, "2", 9, 0], 3) == [1, 0] and kb.yorum_numaralari(None, 3) == []
+ses = [40.0] * 600
+assert kb.anlari_sec(ses, ek=[3.0 if t == 300 else 0 for t in range(600)]) == [300]
 print("Tum testler gecti")

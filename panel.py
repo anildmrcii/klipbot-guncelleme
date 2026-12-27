@@ -137,7 +137,8 @@ font-weight:600;font-size:12px;color:#C9CCD3}.ic{padding:12px;display:flex;flex-
 align-items:flex-start;padding:6px;color:#fff;font-weight:600;border:2px solid #44474F;border-top:6px solid;text-align:left;
 background-size:cover;background-position:center;text-shadow:0 1px 3px #000,0 0 6px #000}
 #serit button.secili{outline:3px solid #fff;outline-offset:-3px}#serit span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#serit small{font-size:11px;font-weight:400}#p-vurus label{cursor:grab}
+#serit small{font-size:11px;font-weight:400}#p-vurus label{cursor:grab}#p-yorum{display:flex;flex-direction:column;gap:4px;max-height:180px;overflow:auto;flex:none}
+#p-yorum label{flex-direction:row;align-items:flex-start;gap:6px;font-size:12px}
 #p-vurus details div,.fx-grup{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;padding:4px 0}summary{cursor:pointer;padding:3px 0;font-weight:600}#p-vurus label{flex-direction:row;gap:6px}
 #serit button{cursor:grab;position:relative}#serit .tut{position:absolute;top:0;bottom:0;width:9px;cursor:ew-resize;background:#fff5;touch-action:none}
 #serit .tut:hover{background:#3D7BF7}#serit .sol{left:0}#serit .sag{right:0}
@@ -207,6 +208,7 @@ GOVDE = """
 <button id="cikar">Editten çıkar</button></div><div id="serit"></div></div></main>
 <aside class="sag" aria-label="Seçili klip"><div class="bas">SEÇİLİ KLİP</div>
 <div class="ic" id="ozellik"><strong id="p-ad"></strong><span class="soluk" id="p-neden"></span>
+<div id="p-yorum"></div>
 <label>Başlangıç (sn)<input id="p-bas" type="number" min="0" step="0.5"></label>
 <label>Bitiş (sn)<input id="p-son" type="number" min="1" step="0.5"></label>
 <button type="button" id="klipizle">▶ Seçili kısmı izle</button>
@@ -234,7 +236,7 @@ GOVDE = """
 <p class="soluk">Her edit klipleri, sırası ve kesim noktalarıyla saklanır. Düzenleme yeni sürüm olur; eskisi silinmez.</p><ul id="liste"></ul></div>
 
 <div class="sayfa" id="s-ayarlar" hidden><form id="ayar" class="izgara">
-<input type="hidden" name="kutular" value="fragman efekt otomatik oto_gonder muzik gecis gecis_sesi vurus_sesi kamera_zoom yuz_tepkisi kanca_yazi fx_tekrar fx_kademe fx_parazit fx_sarsinti fx_buyutec fx_donenyuz fx_emoji fx_renkbar fx_negatif fx_ayna fx_yavaszum fx_donme fx_bulanik fx_piksel fx_siyahbeyaz fx_kirmizi fx_vinyet fx_cizgi fx_flas <!--kutular-->">
+<input type="hidden" name="kutular" value="fragman efekt otomatik oto_gonder muzik gecis gecis_sesi vurus_sesi kamera_zoom yuz_tepkisi kanca_yazi sohbet_goster fx_tekrar fx_kademe fx_parazit fx_sarsinti fx_buyutec fx_donenyuz fx_emoji fx_renkbar fx_negatif fx_ayna fx_yavaszum fx_donme fx_bulanik fx_piksel fx_siyahbeyaz fx_kirmizi fx_vinyet fx_cizgi fx_flas <!--kutular-->">
 <section><h2>Klip kaynakları</h2><label>Twitch kanalı<input name="twitch"></label><label>Kick kanalı<input name="kick"></label>
 <label>Discord klip kanalı ID<input name="kaynak_kanal"></label></section>
 <section><h2>Discord</h2><label>Bot anahtarı<input name="discord_token" type="password" autocomplete="new-password"></label>
@@ -284,6 +286,7 @@ placeholder="Örnek: Arabayla uçmak komiktir. Menüde beklemek alınmaz. Küfü
 <section><h2>Kurgu</h2><label>En uzun edit (saniye)<input name="en_uzun" type="number"></label>
 <label>Bir klipten en fazla saniye<input name="klip_parca" type="number"></label>
 <label class="yan">Başa kısa fragman<input type="checkbox" name="fragman"></label>
+<label class="yan">Sohbet yorumlarını editte göster<input type="checkbox" name="sohbet_goster"></label>
 <label class="yan">Vuruş efektleri<input type="checkbox" name="efekt"></label>
 <label class="yan">Yayın bitince otomatik edit<input type="checkbox" name="otomatik"></label>
 <label>Kamera yeri (x,y,en,boy)<input name="kamera"></label><label>Dosya sınırı (MB)<input name="boyut_mb" type="number"></label>
@@ -433,6 +436,14 @@ function ciz() {
     $('p-ad').textContent = (sec + 1) + '. ' + klipAdi(s.klip); $('p-neden').textContent = m.neden || '';
     for (const [id, deger] of [['p-bas', s.bas], ['p-son', s.son], ['p-ses', s.ses]]) $(id).value = deger;
     $('p-tepki').checked = s.tepki;
+    $('p-yorum').replaceChildren(...(m.sohbet || []).length ? [el('span', 'Sohbet yorumları (editte görünür, en fazla 3)'), ...m.sohbet.map(([, kim, metin], n) => {
+      const l = el('label', '', {className: 'yorum'}), c = el('input', '', {type: 'checkbox', checked: (s.yorum || []).includes(n), onchange: () => {
+        const eski = s.yorum || [], yeni = c.checked ? [...eski, n].slice(-3) : eski.filter(x => x !== n);
+        degistir(() => { proje.parcalar[sec].yorum = yeni; });
+      }});
+      l.append(c, document.createTextNode(kim + ': ' + metin));
+      return l;
+    })] : []);
     $('p-hiz').value = s.hiz || 1; $('p-filtre').value = s.filtre || ''; $('p-yazi').value = s.yazi || ''; $('p-gecis').value = s.gecis || 'oto'; sesSecenek(); $('p-gses').value = s.gses || 'oto'; $('p-vses').value = s.vses || 'oto';
     Object.assign($('p-kes'), {min: s.bas, max: s.son}); $('p-kes').value = (s.bas + s.son) / 2;
     for (const c of $('p-vurus').querySelectorAll('input')) c.checked = s.vurus.split('+').includes(c.value);
