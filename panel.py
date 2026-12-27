@@ -310,6 +310,11 @@ async function gonder(yol, alanlar = {}) {
   if (!r.ok) { alert('İşlem yapılamadı. KlipBot\'u kapatıp yeniden aç.'); return {}; }
   return r.json();
 }
+for (const olay of ['loadstart', 'loadedmetadata', 'canplay', 'playing', 'stalled', 'error']) $('oynatici').addEventListener(olay, () => {
+  const v = $('oynatici');
+  gonder('/iz', {m: olay + ' hazir=' + v.readyState + ' ag=' + v.networkState + (v.error ? ' hata=' + v.error.code + ' ' + v.error.message : '') +
+    ' h264=' + v.canPlayType('video/mp4; codecs="avc1.64002A, mp4a.40.2"')});
+});
 function sayfaSec() {
   const s = ['editler', 'ayarlar'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'kurgu';
   for (const x of ['kurgu', 'editler', 'ayarlar']) $('s-' + x).hidden = x !== s;
@@ -861,6 +866,7 @@ class Istek(BaseHTTPRequestHandler):
             f.seek(bas)
             veri = f.read(son - bas + 1)
         ek = {"Content_Range": f"bytes {bas}-{son}/{boy}"} if aralik else {}
+        kb.log(f"video istegi: {p.name} {aralik or 'tam'} -> {len(veri)} bayt")  # oynatici sorunu teshisi
         return self.yanit(206 if aralik else 200, veri, "video/mp4", Accept_Ranges="bytes", **ek)
 
     def do_GET(self):
@@ -930,6 +936,8 @@ class Istek(BaseHTTPRequestHandler):
                 arka_planda(saat, f["linkler"], False)
             else:
                 arka_planda(saat, is_=kb.oyunlari_tara)
+        elif self.path == "/iz":
+            kb.log("oynatici:", f.get("m", "")[:300])
         elif self.path == "/kaydet":
             try:
                 if not mevcut.get(f.get("ad"), {}).get("proje"):
