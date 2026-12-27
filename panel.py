@@ -274,6 +274,7 @@ function sayfaSec() {
 }
 addEventListener('hashchange', sayfaSec);
 
+let oncekiler = null;
 async function yukle(acilacak) {
   veri = await (await fetch('/veri', {cache: 'no-store'})).json();
   $('discord').textContent = veri.token_var ? 'Discord: anahtar kayıtlı' : 'Discord: anahtar bekliyor';
@@ -286,8 +287,9 @@ async function yukle(acilacak) {
   f.elements.discord_token.placeholder = veri.token_var ? 'kayıtlı (değiştirmek için yaz)' : 'Bot sekmesindeki Token';
   $('saat').value = [24, 168, 720].includes(veri.ayar.saat) ? veri.ayar.saat : 24;
   markaCiz(); listeCiz();
-  const hedef = veri.editler.find(x => x.ad === acilacak) || veri.editler[0];
-  if (hedef) await ac(hedef.ad); else { proje = null; ciz(); }
+  // acilista bos gelir; yalniz acik edit ya da bu oturumda yeni olusturulan yuklenir
+  const hedef = veri.editler.find(x => x.ad === acilacak) || (oncekiler && veri.editler.find(x => !oncekiler.has(x.ad)));
+  if (hedef) await ac(hedef.ad); else { ad = ''; proje = null; $('oynatici').removeAttribute('src'); $('oynatici').load(); videoGoster(); ciz(); }
 }
 function markaCiz() {
   $('marka').replaceChildren(...[['logo', 'Logo 1000 × 1000'], ['yazi', 'Yazı tasarımı 1200 × 300']].map(([p, etiket]) => {
@@ -385,7 +387,7 @@ function ciz() {
   }
   $('sola').disabled = !s || sec === 0; $('saga').disabled = !s || sec === p.length - 1;
   $('cikar').disabled = p.length < 2; $('gerial').disabled = !gecmis.length;
-  $('kaydet').disabled = !kirli; $('videoyap').disabled = !proje;
+  $('kaydet').disabled = !kirli; $('videoyap').disabled = $('dagit').disabled = !proje;
   $('oynatac').disabled = $('klasorac').disabled = !x || !x.video;
   $('gonder').disabled = !x || !x.video || kirli; $('izle').disabled = !x || !x.video;
 }
@@ -440,6 +442,7 @@ $('kaydet').onclick = kaydet;
 $('videoyap').onclick = async () => { const yeni = await kaydet(); if (yeni) { await gonder('/olustur', {ad: yeni}); calisiyordu = true; } };
 $('olustur').onclick = async () => {
   if (kirli && !confirm('Kaydedilmemiş değişiklik silinsin mi?')) return;
+  oncekiler = new Set(veri.editler.map(x => x.ad));
   await gonder('/calis', {saat: $('saat').value, linkler: $('linkler').value});
   kirli = false; ad = ''; calisiyordu = true; location.hash = 'kurgu';
 };
