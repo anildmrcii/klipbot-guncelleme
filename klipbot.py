@@ -5,6 +5,7 @@ from pathlib import Path
 EXE = getattr(sys, "frozen", False)  # KlipBot.exe icinden mi calisiyoruz
 KOK = Path(sys.executable if EXE else __file__).resolve().parent
 AYAR_DOSYA = KOK / "ayarlar.json"
+VIDEOLAR = Path.home() / "Videos" / "KlipBot"
 os.environ["PATH"] = str(KOK) + os.pathsep + os.environ["PATH"]  # kurulumla gelen ffmpeg
 VARSAYILAN = {
     "twitch": "wpragnarr", "kick": "wpragnar", "kanal_adi": "WP Ragnar",
@@ -17,6 +18,7 @@ VARSAYILAN = {
     "kamera_zoom": True, "yuz_tepkisi": True, "kanca_yazi": True,
     "fx_tekrar": True, "fx_kademe": True, "fx_parazit": True, "fx_sarsinti": True,
     "fx_buyutec": True, "fx_donenyuz": True, "fx_emoji": True, "fx_renkbar": True, "fx_negatif": True, "fx_ayna": True,
+    "fx_yavaszum": True, "fx_donme": True, "fx_bulanik": True, "fx_piksel": True, "fx_siyahbeyaz": True, "fx_kirmizi": True, "fx_vinyet": True, "fx_cizgi": True, "fx_flas": True,
 }
 API = "https://discord.com/api/v10"
 
@@ -466,10 +468,16 @@ def rastgele(klasor, *uzanti):
     return random.choice(d) if d else None
 
 
-VURUSLAR = {"aksiyon": ("tekrar", "sarsinti", "kademe", "negatif", "renkbar", "buyutec"),
-            "fail": ("tekrar", "parazit", "kademe", "donenyuz", "emoji", "renkbar"),
-            "komik": ("kademe", "parazit", "sarsinti", "donenyuz", "emoji", "buyutec", "ayna"),
-            "gergin": ("kademe", "tekrar", "parazit", "buyutec", "negatif")}
+VURUSLAR = {"aksiyon": ("tekrar", "sarsinti", "kademe", "negatif", "renkbar", "buyutec", "piksel", "donme", "flas"),
+            "fail": ("tekrar", "parazit", "kademe", "donenyuz", "emoji", "renkbar", "siyahbeyaz", "bulanik", "kirmizi"),
+            "komik": ("kademe", "parazit", "sarsinti", "donenyuz", "emoji", "buyutec", "ayna", "cizgi", "piksel", "donme"),
+            "gergin": ("kademe", "tekrar", "parazit", "buyutec", "negatif", "yavaszum", "vinyet", "kirmizi")}
+FILTRELER = {"sb": "hue=s=0", "sinematik": "eq=contrast=1.12:saturation=0.85,colorbalance=bs=0.08:rh=0.06,vignette",
+             "canli": "eq=saturation=1.45:contrast=1.08", "sicak": "colorbalance=rm=0.12:bm=-0.1",
+             "soguk": "colorbalance=rm=-0.1:bm=0.12", "vhs": "rgbashift=rh=4:bh=-4,noise=alls=14:allf=t,eq=saturation=1.3"}
+HIZLAR = (0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
+GECISLER = ("oto", "kes", "fade", "fadewhite", "fadeblack", "pixelize", "hblur", "zoomin", "slideleft", "slideright",
+            "circleopen", "radial", "hlslice", "wipeup")
 EMOJI = {"komik": "\U0001F602", "fail": "\U0001F480", "aksiyon": "\U0001F525", "gergin": "\U0001F631"}
 EMOJI_YAZI = ("C:/Windows/Fonts/seguiemj.ttf", "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf")
 
@@ -504,7 +512,7 @@ def vurus_sec(tur, onceki, kapali=()):
     return random.choice([v for v in acik if v != onceki] or acik or ["sade"])
 
 
-def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False):
+def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=1.0, filtre="", yazi=""):
     """Tek klipten dikey parca: kurulum efektsiz, patlama aninda vurus, ardindan yuz tepkisi."""
     _, en, boy, sesli = bilgi(k["yol"])
     uz = son - bas
@@ -512,8 +520,10 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False):
     ses = "[0:a]" if sesli else "[1:a]"
     temel = "aresample=48000,aformat=channel_layouts=stereo"
     z1, z2 = t, min(uz, t + 1.2)
+    # "tekrar+ayna+emoji" gibi birden fazla efekt; bos liste = efektsiz
+    vuruslar = [v for v in vurus.split("+") if v != "sade"]
     ortak = f"{temel},volume={k.get('ses', 100) / 100:.2f}"
-    if vurus == "tekrar":  # an yasanir, sonra yavas cekimde bir daha gosterilir
+    if "tekrar" in vuruslar:  # an yasanir, sonra yavas cekimde bir daha gosterilir
         y1, y2 = max(0.0, t - 0.4), min(uz, t + 0.6)
         z1, z2 = y2, y2 + (y2 - y1) * 2  # ciktida tekrar araligi
         f = ["[0:v]setpts=PTS-STARTPTS,split=3[a0][b0][c0]",
@@ -529,7 +539,7 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False):
         f = ["[0:v]setpts=PTS-STARTPTS[v]", f"{ses}asetpts=PTS-STARTPTS,{ortak}[s]"]
     yatay = abs(en / boy - 16 / 9) < 0.05
     kamerali = yatay and bool(a["kamera"].strip())
-    tepki = tepki and a["yuz_tepkisi"] and kamerali and vurus not in ("sade", "donenyuz")
+    tepki = tepki and a["yuz_tepkisi"] and kamerali and vuruslar and "donenyuz" not in vuruslar
     W, H = boyut(a)
     genis = W > H  # yatay (16:9) cikti: goruntu oldugu gibi, kamera kosede kalir
     yaklas = kamerali and sesli and a["efekt"] and a["kamera_zoom"] and tur != "kanca"
@@ -537,13 +547,13 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False):
     if kamerali:
         x, y, w, h = (float(n) for n in a["kamera"].split(","))
         kes = f"crop=iw*{w}:ih*{h}:iw*{x}:ih*{y}"
-        ayri = not genis and vurus in ("tekrar", "kademe", "sarsinti", "negatif", "ayna")  # oyun yakinlasirken yuz kadraj disina itilmesin
+        ayri = not genis and any(v in OYUN_YAKIN for v in vuruslar)  # oyun yakinlasirken yuz kadraj disina itilmesin
         buyut = ""
         if yaklas:  # yayinci bagirinca/sasirinca kamera yaklasip geri cekilir
             konusma = [(c[0] - bas, c[1] - bas) for c in k.get("cumleler", ())]
             dalga = []
             for x1, x2 in yuksek_anlar(ses_db(k["yol"], bas, uz), konusma):
-                if vurus == "tekrar" and x1 >= y2:  # araya giren tekrar kadar kaydir
+                if "tekrar" in vuruslar and x1 >= y2:  # araya giren tekrar kadar kaydir
                     x1, x2 = x1 + (z2 - z1), x2 + (z2 - z1)
                 dalga.append(f"between(it,{x1:.3f},{x2:.3f})*sin(PI*(it-{x1:.3f})/{x2 - x1:.3f})")
             if dalga:
@@ -570,8 +580,6 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False):
               "[arka][on]overlay=(W-w)/2:(H-h)/2[d]"]
     if not kamerali:
         ayri = False
-    ara = f"between(t,{z1:.3f},{z2:.3f})"
-    flas = f"drawbox=c=white@0.6:t=fill:enable='between(t,{z1:.3f},{z1 + 0.08:.3f})'"
     oyun_y = H // 2 if genis else 1280 if kamerali else 960  # yakinlasmanin merkezi: oyun goruntusu
 
     def yakin(kat, pencere, giris, cikis, renk=""):
@@ -580,59 +588,90 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False):
                 f"[{cikis}y]scale={g}:{y},crop={W}:{H}:(iw-ow)/2:min(ih-oh\\,{oyun_y}*{kat}-{H // 2}){renk}[{cikis}z]",
                 f"[{cikis}n][{cikis}z]overlay=enable='{pencere}'[{cikis}]"]
 
-    if vurus == "tekrar":
-        f += yakin(1.5, ara, "d", "g0", ",hue=s=0") + [f"[g0]{flas}[g]"]
-    elif vurus == "kademe":  # iki sert yakinlasma
-        orta = z1 + 0.35
-        f += yakin(1.25, f"between(t,{z1:.3f},{orta:.3f})", "d", "g0")
-        f += yakin(1.65, f"between(t,{orta:.3f},{z2:.3f})", "g0", "g")
-    elif vurus in ("buyutec", "donenyuz", "emoji"):
-        var = efekt_gorselleri(cikti.parent, tur)
-        e = f"enable='between(t,{z1:.3f},{z1 + 1.2:.3f})'"
-        if vurus == "buyutec":  # oyunun ortasini buyuten yuvarlak mercek
-            x = "(W-w)/2+60*sin(t*6)"
-            f += ["movie=daire.png,format=gray[mk]", "movie=halka.png,format=rgba[hl]", "[d]split[n][l]",
-                  f"[l]crop=300:300:(iw-300)/2:{oyun_y - 150},scale=600:600,format=yuva420p[l2]",
-                  "[l2][mk]alphamerge[lm]", f"[n][lm]overlay=x='{x}':y={oyun_y - 300}:{e}[n2]",
-                  f"[n2][hl]overlay=x='{x}':y={oyun_y - 320}:{e}[g]"]
-        elif vurus == "donenyuz":  # yayincinin yuzu yuvarlak kesilip donerek ortaya gelir
-            yuz = kes if kamerali and genis else "crop=620:620:230:10" if kamerali else "crop='min(iw,ih)/2':'min(iw,ih)/2'"
-            f += ["movie=daire.png,format=gray[mk]", "[d]split[n][l]",
-                  f"[l]{yuz},scale=600:600:force_original_aspect_ratio=increase,crop=600:600,format=yuva420p[l2]",
-                  f"[l2][mk]alphamerge,rotate=a='2*PI*(t-{z1:.3f})/0.8':c=none:ow='hypot(iw,ih)':oh=ow[r]",
-                  f"[n][r]overlay=x=(W-w)/2:y='(H-h)/2+300*(1-min(1,max(0,(t-{z1:.3f})*4)))':{e},{flas}[g]"]
-        elif var:  # emoji: uc adet, titreyerek
-            f += ["movie=emoji.png,format=rgba,split=3[m1][m2][m3]",
-                  f"[d][m1]overlay=x='W*0.06+25*sin(t*31)':y='H*0.40+25*cos(t*27)':{e}[n1]",
-                  f"[n1][m2]overlay=x='W*0.94-w+25*sin(t*29)':y='H*0.52+25*cos(t*33)':{e}[n2]",
-                  f"[n2][m3]overlay=x='(W-w)/2+30*sin(t*25)':y='H*0.64+30*cos(t*37)':{e},{flas}[g]"]
-        else:
-            f += [f"[d]{flas}[g]"]
-    elif vurus == "renkbar":  # kisa TV renk barlari
-        son_an = z1 + 0.22
-        f += [f"smptebars=s={W}x{H}:r=60:d=0.22,setpts=PTS-STARTPTS+{z1:.3f}/TB[bar]",
-              f"[d][bar]overlay=eof_action=pass:enable='between(t,{z1:.3f},{son_an:.3f})',"
-              f"noise=alls=40:allf=t:enable='between(t,{z1:.3f},{son_an + 0.15:.3f})'[g]"]
-    elif vurus == "negatif":
-        f += [f"[d]negate=enable='between(t,{z1:.3f},{z1 + 0.1:.3f})+between(t,{z1 + 0.2:.3f},{z1 + 0.3:.3f})'[g0]"]
-        f += yakin(1.35, ara, "g0", "g")
-    elif vurus == "ayna":  # goruntu iki kez ters doner
-        f += [f"[d]hflip=enable='between(t,{z1:.3f},{z1 + 0.3:.3f})+between(t,{z1 + 0.55:.3f},{z1 + 0.75:.3f})'[g0]"]
-        f += yakin(1.3, ara, "g0", "g")
-    elif vurus == "parazit":
-        e = f"enable='between(t,{z1:.3f},{z1 + 0.55:.3f})'"
-        f += [f"[d]rgbashift=rh=28:bh=-28:{e},noise=alls=45:allf=t:{e},{flas}[g]"]
-    elif vurus == "sarsinti":
-        f += ["[d]split[n][yk]",
-              f"[yk]scale={int(W * 1.15) // 2 * 2}:{int(H * 1.15) // 2 * 2},crop={W}:{H}:(iw-ow)/2+40*sin(t*55):(ih-oh)/2+40*cos(t*47)[yk2]",
-              f"[n][yk2]overlay=enable='between(t,{z1:.3f},{z1 + 0.6:.3f})',{flas}[g]"]
-    else:
-        f += ["[d]null[g]"]
-    if kamerali and ayri:
-        f[-1] = f[-1].replace("[g]", "[gk]")
-        f += ["[gk][ust]overlay=0:0[g]"]
+    # zum yapanlar once, sonra kamera yerine konur, ustune binenler en son: hicbiri kameranin altinda kalmaz
+    sirali = sorted(vuruslar, key=lambda v: v not in OYUN_YAKIN)
+    ust_sira = sum(v in OYUN_YAKIN for v in sirali)
+    temel_z1, temel_z2, son_efekt, giris = z1, z2, z2, "d"
+    for n, vurus in enumerate(sirali + [None]):
+        if n == ust_sira and ayri:  # kamera panelini geri koy
+            f += [f"[{giris}][ust]overlay=0:0[gk]"]
+            giris = "gk"
+        if vurus is None:
+            break
+        cikis, ic = f"v{n}", f"ic{n}"
+        # efektler yarim saniye arayla baslar, klibin disina tasmaz
+        z1 = max(temel_z1, min(temel_z1 + 0.5 * n, uz - 0.6))
+        z2 = temel_z2 if vurus == "tekrar" else min(max(uz, temel_z2), z1 + 1.2)
+        son_efekt = max(son_efekt, z2)
+        ara = f"between(t,{z1:.3f},{z2:.3f})"
+        flas = f"drawbox=c=white@0.6:t=fill:enable='between(t,{z1:.3f},{z1 + 0.08:.3f})'"
+        if vurus == "tekrar":
+            f += yakin(1.5, ara, giris, ic, ",hue=s=0") + [f"[{ic}]{flas}[{cikis}]"]
+        elif vurus == "kademe":  # iki sert yakinlasma
+            orta = z1 + 0.35
+            f += yakin(1.25, f"between(t,{z1:.3f},{orta:.3f})", giris, ic)
+            f += yakin(1.65, f"between(t,{orta:.3f},{z2:.3f})", ic, cikis)
+        elif vurus in ("buyutec", "donenyuz", "emoji"):
+            var = efekt_gorselleri(cikti.parent, tur)
+            e = f"enable='between(t,{z1:.3f},{z1 + 1.2:.3f})'"
+            if vurus == "buyutec":  # oyunun ortasini buyuten yuvarlak mercek
+                x = "(W-w)/2+60*sin(t*6)"
+                f += [f"movie=daire.png,format=gray[mk{n}]", f"movie=halka.png,format=rgba[hl{n}]", f"[{giris}]split[n{n}][l{n}]",
+                      f"[l{n}]crop=300:300:(iw-300)/2:{oyun_y - 150},scale=600:600,format=yuva420p[l2{n}]",
+                      f"[l2{n}][mk{n}]alphamerge[lm{n}]", f"[n{n}][lm{n}]overlay=x='{x}':y={oyun_y - 300}:{e}[n2{n}]",
+                      f"[n2{n}][hl{n}]overlay=x='{x}':y={oyun_y - 320}:{e}[{cikis}]"]
+            elif vurus == "donenyuz":  # yayincinin yuzu yuvarlak kesilip donerek ortaya gelir
+                yuz = kes if kamerali and genis else "crop=620:620:230:10" if kamerali else "crop='min(iw,ih)/2':'min(iw,ih)/2'"
+                f += [f"movie=daire.png,format=gray[mk{n}]", f"[{giris}]split[n{n}][l{n}]",
+                      f"[l{n}]{yuz},scale=600:600:force_original_aspect_ratio=increase,crop=600:600,format=yuva420p[l2{n}]",
+                      f"[l2{n}][mk{n}]alphamerge,rotate=a='2*PI*(t-{z1:.3f})/0.8':c=none:ow='hypot(iw,ih)':oh=ow[r{n}]",
+                      f"[n{n}][r{n}]overlay=x=(W-w)/2:y='(H-h)/2+300*(1-min(1,max(0,(t-{z1:.3f})*4)))':{e},{flas}[{cikis}]"]
+            elif var:  # emoji: uc adet, titreyerek
+                f += [f"movie=emoji.png,format=rgba,split=3[m1{n}][m2{n}][m3{n}]",
+                      f"[{giris}][m1{n}]overlay=x='W*0.06+25*sin(t*31)':y='H*0.40+25*cos(t*27)':{e}[n1{n}]",
+                      f"[n1{n}][m2{n}]overlay=x='W*0.94-w+25*sin(t*29)':y='H*0.52+25*cos(t*33)':{e}[n2{n}]",
+                      f"[n2{n}][m3{n}]overlay=x='(W-w)/2+30*sin(t*25)':y='H*0.64+30*cos(t*37)':{e},{flas}[{cikis}]"]
+            else:
+                f += [f"[{giris}]{flas}[{cikis}]"]
+        elif vurus == "renkbar":  # kisa TV renk barlari
+            son_an = z1 + 0.22
+            f += [f"smptebars=s={W}x{H}:r=60:d=0.22,setpts=PTS-STARTPTS+{z1:.3f}/TB[bar{n}]",
+                  f"[{giris}][bar{n}]overlay=eof_action=pass:enable='between(t,{z1:.3f},{son_an:.3f})',"
+                  f"noise=alls=40:allf=t:enable='between(t,{z1:.3f},{son_an + 0.15:.3f})'[{cikis}]"]
+        elif vurus == "negatif":
+            f += [f"[{giris}]negate=enable='between(t,{z1:.3f},{z1 + 0.1:.3f})+between(t,{z1 + 0.2:.3f},{z1 + 0.3:.3f})'[{ic}]"]
+            f += yakin(1.35, ara, ic, cikis)
+        elif vurus == "ayna":  # goruntu iki kez ters doner
+            f += [f"[{giris}]hflip=enable='between(t,{z1:.3f},{z1 + 0.3:.3f})+between(t,{z1 + 0.55:.3f},{z1 + 0.75:.3f})'[{ic}]"]
+            f += yakin(1.3, ara, ic, cikis)
+        elif vurus == "yavaszum":
+            kat = f"(1+0.3*clip((t-{z1:.3f})/1.2\\,0\\,1))"
+            f += [f"[{giris}]split[n{n}][y{n}]",
+                  f"[y{n}]scale=w='trunc({W}*{kat}/2)*2':h='trunc({H}*{kat}/2)*2':eval=frame,crop={W}:{H}[z{n}]",
+                  f"[n{n}][z{n}]overlay=enable='{ara}'[{cikis}]"]
+        elif vurus == "donme":
+            f += [f"[{giris}]rotate=a='0.09*sin(14*(t-{z1:.3f}))*{ara}':c=black[{cikis}]"]
+        elif vurus in ("bulanik", "piksel", "siyahbeyaz", "kirmizi", "vinyet", "cizgi", "flas"):
+            sure = {"bulanik": 0.4, "piksel": 0.45, "flas": 0.6}.get(vurus, 1.2)
+            e = f"enable='between(t,{z1:.3f},{z1 + sure:.3f})'"
+            suzgec = {"bulanik": f"gblur=sigma=22:{e}", "piksel": f"pixelize=w=28:h=28:{e}", "siyahbeyaz": f"hue=s=0:{e}",
+                      "kirmizi": f"colorchannelmixer=rr=1.3:gg=0.35:bb=0.35:{e}", "vinyet": f"vignette=a=PI/3:{e}",
+                      "cizgi": f"edgedetect=mode=colormix:high=0.15:{e}",
+                      "flas": f"drawbox=c=white@0.75:t=fill:enable='between(t,{z1:.3f},{z1 + sure:.3f})*lt(mod(t-{z1:.3f},0.2),0.07)'"}
+            f += [f"[{giris}]{suzgec[vurus]}[{cikis}]"]
+        elif vurus == "parazit":
+            e = f"enable='between(t,{z1:.3f},{z1 + 0.55:.3f})'"
+            f += [f"[{giris}]rgbashift=rh=28:bh=-28:{e},noise=alls=45:allf=t:{e},{flas}[{cikis}]"]
+        elif vurus == "sarsinti":
+            f += [f"[{giris}]split[n{n}][yk{n}]",
+                  f"[yk{n}]scale={int(W * 1.15) // 2 * 2}:{int(H * 1.15) // 2 * 2},crop={W}:{H}:(iw-ow)/2+40*sin(t*55):(ih-oh)/2+40*cos(t*47)[yk2{n}]",
+                  f"[n{n}][yk2{n}]overlay=enable='between(t,{z1:.3f},{z1 + 0.6:.3f})',{flas}[{cikis}]"]
+        giris = cikis
+    f += [f"[{giris}]null[g]"]
+    z1, z2 = temel_z1, son_efekt
+    vurus = "+".join(vuruslar) or "sade"
     r1 = min(z2 + 0.1, max(0.0, uz - 1.0))
-    if vurus == "tekrar":
+    if "tekrar" in vuruslar:
         r1 = z2 + 0.1
     if tepki:  # yayincinin yuzu ekrani kaplar, iki kademe buyur
         yakin_yuz, daha_yakin = ("-2:900", "-2:1080") if genis else ("1080:-2", "1400:-2")
@@ -644,14 +683,16 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False):
               f"[qc][qb2]overlay=(W-w)/2+14*sin(t*40):(H-h)/2:enable='gte(t,{r1 + 0.5:.3f})'[qd]",
               f"[g][qd]overlay=enable='between(t,{r1:.3f},{r1 + 1.3:.3f})'[gt]"]
     son_g = "gt" if tepki else "g"
-    yazi = (k.get("kanca") or "").replace("%", "") if vurus != "sade" and a["kanca_yazi"] else ""
+    elle = bool(yazi)  # elle yazilan yazi bastan sona durur
+    yazi = (yazi or (k.get("kanca") or "" if vurus != "sade" and a["kanca_yazi"] else "")).replace("%", "")
     if yazi:
         metin = cikti.with_suffix(".txt")
         metin.write_text(yazi, encoding="utf-8")
-        bitis = (z1 + 1.4) if tur != "kanca" else uz
+        sabit = elle or tur == "kanca"
+        bitis = uz * 3 if sabit else z1 + 1.4
         f += [f"[{son_g}]drawtext=fontfile=font.ttf:textfile={metin.name}:fontcolor=white:fontsize=72:"
               f"borderw=6:bordercolor=black:x=(w-tw)/2:y={860 if genis else 1500}:"
-              f"enable='between(t,{0 if tur == 'kanca' else z1:.3f},{bitis:.3f})'[gy]"]
+              f"enable='between(t,{0 if sabit else z1:.3f},{bitis:.3f})'[gy]"]
         son_g = "gy"
     giris = f"[{son_g}]"
     girdi = ["-ss", f"{bas:.3f}", "-t", f"{uz:.3f}", "-i", k["yol"],
@@ -686,7 +727,10 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False):
         f += [f"[{n}:a]{temel},adelay={ms}|{ms},volume={duzey}[fx{i}]",
               f"[{s_son}][fx{i}]amix=inputs=2:duration=first:normalize=0[sfx{i}]"]
         n, s_son = n + 1, f"sfx{i}"
-    f += [f"[{v_son}]fps=60,format=yuv420p,setsar=1[vson]", f"[{s_son}]alimiter=limit=0.95[sson]"]
+    renk = FILTRELER.get(filtre, "")
+    goruntu = (renk + "," if renk else "") + (f"setpts=PTS/{hiz}," if hiz != 1 else "")
+    f += [f"[{v_son}]{goruntu}fps=60,format=yuv420p,setsar=1[vson]",
+          f"[{s_son}]{f'atempo={hiz},' if hiz != 1 else ''}alimiter=limit=0.95[sson]"]
     calistir(["ffmpeg", "-v", "error", "-y", *girdi, "-filter_complex", ";".join(f),
               "-map", "[vson]", "-map", "[sson]", *kodek, "-b:v", "14M",
               "-c:a", "aac", "-b:a", "192k", cikti], cwd=cikti.parent)
@@ -736,9 +780,10 @@ def hazirla(kaynak, cikti, a, kodek):
     return cikti
 
 
-def birlestir(parcalar, cikti, a, kodek, gecis=0.3, turler_=()):
+def birlestir(parcalar, cikti, a, kodek, gecis=0.3, turler_=(), secimler=()):
     if not a["gecis"]:
         gecis = 0.04  # duz kesme
+    secimler = list(secimler) or ["oto"] * len(parcalar)  # her parcaya hangi gecisle girilecek
     sureler = [bilgi(p)[0] for p in parcalar]
     girdi, f, v, s, toplam = [], [], "0:v", "0:a", sureler[0]
     for p in parcalar:
@@ -746,12 +791,14 @@ def birlestir(parcalar, cikti, a, kodek, gecis=0.3, turler_=()):
     turler = random.sample(["pixelize", "fadewhite", "hblur", "zoomin", "hlslice", "slideleft", "circleopen", "radial"], 8)
     anlar = []
     for i in range(1, len(parcalar)):
-        f += [f"[{v}][{i}:v]xfade=transition={turler[i % len(turler)] if a['gecis'] else 'fade'}:duration={gecis}:"
-              f"offset={toplam - gecis:.3f}[v{i}]",
-              f"[{s}][{i}:a]acrossfade=d={gecis}[s{i}]"]
-        if a["gecis_sesi"]:
-            anlar.append(toplam - gecis)
-        v, s, toplam = f"v{i}", f"s{i}", toplam + sureler[i] - gecis
+        sec = secimler[i]
+        tip = (turler[i % len(turler)] if a["gecis"] else "fade") if sec == "oto" else "fade" if sec == "kes" else sec
+        d = 0.04 if sec == "kes" else gecis if sec == "oto" else 0.3
+        f += [f"[{v}][{i}:v]xfade=transition={tip}:duration={d}:offset={toplam - d:.3f}[v{i}]",
+              f"[{s}][{i}:a]acrossfade=d={d}[s{i}]"]
+        if a["gecis_sesi"] and sec != "kes":
+            anlar.append(toplam - d)
+        v, s, toplam = f"v{i}", f"s{i}", toplam + sureler[i] - d
     if a["muzik"]:
         muzik = muzik_sec(turler_)
         log("muzik:", muzik.name if muzik else "dahili ritim")
@@ -784,7 +831,9 @@ def birlestir(parcalar, cikti, a, kodek, gecis=0.3, turler_=()):
 
 
 KLIP_ALANLARI = ("baslik", "kaynak", "tur", "neden", "puan", "sure", "tepe", "patlama", "kurulum", "cumleler", "kanca")
-VURUS_ADLARI = ("sade", "tekrar", "kademe", "parazit", "sarsinti", "buyutec", "donenyuz", "emoji", "renkbar", "negatif", "ayna")
+OYUN_YAKIN = ("tekrar", "kademe", "sarsinti", "negatif", "ayna", "yavaszum", "donme")  # goruntunun kendisini oynatanlar
+VURUS_ADLARI = ("sade", "tekrar", "kademe", "parazit", "sarsinti", "buyutec", "donenyuz", "emoji", "renkbar", "negatif", "ayna",
+               "yavaszum", "donme", "bulanik", "piksel", "siyahbeyaz", "kirmizi", "vinyet", "cizgi", "flas")
 
 
 def plan_kur(klipler, a):
@@ -826,9 +875,17 @@ def parcalari_dogrula(parcalar, havuz):
             continue
         bas = max(0.0, min(bas, k["sure"] - 1))
         son = max(bas + 1, min(son, k["sure"]))
+        try:
+            hiz = float(p.get("hiz", 1))
+        except (TypeError, ValueError):
+            hiz = 1.0
         sonuc.append({"klip": p["klip"], "bas": round(bas, 2), "son": round(son, 2),
+                      "hiz": hiz if hiz in HIZLAR else 1.0,
+                      "filtre": p.get("filtre") if p.get("filtre") in FILTRELER else "",
+                      "gecis": p.get("gecis") if p.get("gecis") in GECISLER else "oto",
+                      "yazi": " ".join(str(p.get("yazi") or "").split())[:60],
                       "tur": "kanca" if p.get("tur") == "kanca" else k.get("tur", "bilinmiyor"),
-                      "vurus": p.get("vurus") if p.get("vurus") in VURUS_ADLARI else "sade",
+                      "vurus": "+".join(dict.fromkeys(v for v in str(p.get("vurus")).split("+") if v in VURUS_ADLARI[1:])) or "sade",
                       "tepki": p.get("tepki") is True, "ses": max(0.0, min(ses, 150.0))})
     return sonuc
 
@@ -871,7 +928,7 @@ def render(ad, a, is_klasoru):
         r.save(is_klasoru / "rozet.png")
     marka.kapanis(a, marka_klasoru()).save(is_klasoru / "kapanis.png")
     proje = proje_oku(ad)
-    kodek, ciktilar = kodlayici(), []
+    kodek, ciktilar, secimler = kodlayici(), [], []
     for i, p in enumerate(proje["parcalar"]):
         meta = proje["havuz"][p["klip"]]
         k = {**meta, "yol": KOK / "editler" / "klipler" / p["klip"], "ses": p["ses"]}
@@ -882,8 +939,10 @@ def render(ad, a, is_klasoru):
         try:
             if p["tur"] != "kanca":
                 k, bas, son = sikistir(k, bas, son, is_klasoru / f"ara{i}.mp4", kodek)
-            parca_kur(k, a, hedef, kodek, bas, son, p["tur"], p["vurus"], p["tepki"])
+            parca_kur(k, a, hedef, kodek, bas, son, p["tur"], p["vurus"], p["tepki"],
+                      p.get("hiz", 1.0), p.get("filtre", ""), p.get("yazi", ""))
             ciktilar.append(hedef)
+            secimler.append(p.get("gecis", "oto"))
         except Exception as h:
             log("bu klip atlandi:", str(h)[-300:])
     if not ciktilar:
@@ -896,9 +955,15 @@ def render(ad, a, is_klasoru):
         kapanis_kur(a, is_klasoru / "kapanis.mp4", kodek)
     if intro.exists():
         ciktilar.insert(0, hazirla(intro, is_klasoru / "intro.mp4", a, kodek))
+        secimler.insert(0, "oto")
     cikti = KOK / "editler" / f"{ad}.mp4"
     sure = birlestir(ciktilar + [is_klasoru / "kapanis.mp4"], cikti, a, kodek,
-                     turler_=[p["tur"] for p in proje["parcalar"]])
+                     turler_=[p["tur"] for p in proje["parcalar"]], secimler=secimler + ["oto"])
+    try:  # kolay bulunsun diye Videolar klasorune de kopyalanir
+        VIDEOLAR.mkdir(parents=True, exist_ok=True)
+        shutil.copy(cikti, VIDEOLAR / cikti.name)
+    except OSError as h:
+        log("Videolar klasorune kopyalanamadi:", h)
     proje_yaz(ad, {**proje, "sure": round(sure, 1)})
     return sure
 
