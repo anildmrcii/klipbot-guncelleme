@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory() as t:
     assert marka.kapanis(a, t).getpixel((540, 700))[:3] == (255, 0, 0)
 havuz = {"a.mp4": {"sure": 20, "tur": "fail"}}
 d = kb.parcalari_dogrula([{"klip": "../x.mp4", "bas": 0, "son": 5}, {"klip": "a.mp4", "bas": -3, "son": 99, "vurus": "x", "ses": 500}], havuz)
-assert d == [{"klip": "a.mp4", "bas": 0.0, "son": 20, "hiz": 1.0, "filtre": "", "gecis": "oto", "yazi": "", "tur": "fail", "vurus": "sade", "tepki": False, "ses": 150.0}], d
+assert d == [{"klip": "a.mp4", "bas": 0.0, "son": 20, "hiz": 1.0, "filtre": "", "gecis": "oto", "gses": "oto", "yazi": "", "tur": "fail", "vurus": "sade", "tepki": False, "ses": 150.0}], d
 assert all(kb.vurus_sec("fail", v) != v for v in kb.VURUSLAR["fail"] for _ in range(20))
 db = [10.0] * 40
 db[8] = db[9] = 30.0
@@ -113,4 +113,6 @@ try:
     raise AssertionError("bozuk dosya alindi")
 except SyntaxError:
     assert (d / "kod" / "yz.py").read_bytes() == b"X = 1\n"
+assert len(kb.GECISLER) == len(set(kb.GECISLER)) and set(kb.GECIS_SESI_ONERI.values()) <= set(kb.GECIS_SESLERI)
+assert kb.parcalari_dogrula([{"klip": "a.mp4", "bas": 0, "son": 5, "gses": "pop"}], h)[0]["gses"] == "pop"
 print("Tum testler gecti")

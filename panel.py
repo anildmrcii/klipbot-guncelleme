@@ -138,7 +138,7 @@ align-items:flex-start;padding:6px;color:#fff;font-weight:600;border:2px solid #
 background-size:cover;background-position:center;text-shadow:0 1px 3px #000,0 0 6px #000}
 #serit button.secili{outline:3px solid #fff;outline-offset:-3px}#serit span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #serit small{font-size:11px;font-weight:400}#p-vurus label{cursor:grab}
-#p-vurus{display:grid;grid-template-columns:1fr 1fr;gap:4px}#p-vurus label{flex-direction:row;gap:6px}
+#p-vurus details div,.fx-grup{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;padding:4px 0}summary{cursor:pointer;padding:3px 0;font-weight:600}#p-vurus label{flex-direction:row;gap:6px}
 #serit button{cursor:grab}
 ul{list-style:none;margin:0;padding:6px}#havuz li{display:flex;gap:8px;align-items:center;padding:6px;border-radius:6px}
 #havuz li:hover{background:#26282D}#havuz img{width:64px;height:36px;object-fit:cover;border-radius:4px}
@@ -185,12 +185,14 @@ GOVDE = """
 <label>Başlangıç (sn)<input id="p-bas" type="number" min="0" step="0.5"></label>
 <label>Bitiş (sn)<input id="p-son" type="number" min="1" step="0.5"></label>
 <span>Vuruş efektleri <small class="soluk">(bu klip için işaretle ya da zaman çizgisindeki klibin üstüne sürükle)</small></span>
-<div id="p-vurus"><label><input type="checkbox" value="tekrar">Yavaş çekim tekrar</label><label><input type="checkbox" value="kademe">Sert yakınlaşma</label><label><input type="checkbox" value="parazit">Parazit</label><label><input type="checkbox" value="sarsinti">Sarsıntı</label><label><input type="checkbox" value="buyutec">Büyüteç</label><label><input type="checkbox" value="donenyuz">Dönen yüz</label><label><input type="checkbox" value="emoji">Emoji</label><label><input type="checkbox" value="renkbar">Renk barları</label><label><input type="checkbox" value="negatif">Negatif flaş</label><label><input type="checkbox" value="ayna">Ayna</label><label><input type="checkbox" value="yavaszum">Yavaş zum</label><label><input type="checkbox" value="donme">Sallanan kamera</label><label><input type="checkbox" value="bulanik">Bulanık patlama</label><label><input type="checkbox" value="piksel">Pikselleşme</label><label><input type="checkbox" value="siyahbeyaz">Siyah beyaz an</label><label><input type="checkbox" value="kirmizi">Kırmızı ekran</label><label><input type="checkbox" value="vinyet">Kararan kenarlar</label><label><input type="checkbox" value="cizgi">Çizgi film kenarı</label><label><input type="checkbox" value="flas">Çakar flaş</label></div>
+<input id="p-ara" type="search" placeholder="Efekt ara (ör. neon, oha, ayna)" aria-label="Efekt ara">
+<div id="p-vurus"><details open><summary>Temel</summary><div><label><input type="checkbox" value="tekrar">Yavaş çekim tekrar</label><label><input type="checkbox" value="kademe">Sert yakınlaşma</label><label><input type="checkbox" value="parazit">Parazit</label><label><input type="checkbox" value="sarsinti">Sarsıntı</label><label><input type="checkbox" value="buyutec">Büyüteç</label><label><input type="checkbox" value="donenyuz">Dönen yüz</label><label><input type="checkbox" value="emoji">Emoji</label><label><input type="checkbox" value="renkbar">Renk barları</label><label><input type="checkbox" value="negatif">Negatif flaş</label><label><input type="checkbox" value="ayna">Ayna</label><label><input type="checkbox" value="yavaszum">Yavaş zum</label><label><input type="checkbox" value="donme">Sallanan kamera</label><label><input type="checkbox" value="bulanik">Bulanık patlama</label><label><input type="checkbox" value="piksel">Pikselleşme</label><label><input type="checkbox" value="siyahbeyaz">Siyah beyaz an</label><label><input type="checkbox" value="kirmizi">Kırmızı ekran</label><label><input type="checkbox" value="vinyet">Kararan kenarlar</label><label><input type="checkbox" value="cizgi">Çizgi film kenarı</label><label><input type="checkbox" value="flas">Çakar flaş</label></div></details><!--efekt--></div>
 <label class="yan">Yüz tepkisi<input id="p-tepki" type="checkbox"></label>
 <label>Hız<select id="p-hiz"><option value="0.5">0.5x ağır çekim</option><option value="0.75">0.75x</option><option value="1">Normal</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x hızlı</option></select></label>
 <label>Renk filtresi<select id="p-filtre"><option value="">Yok</option><option value="sb">Siyah beyaz</option><option value="sinematik">Sinematik</option><option value="canli">Canlı</option><option value="sicak">Sıcak</option><option value="soguk">Soğuk</option><option value="vhs">VHS</option></select></label>
 <label>Ekrana yazı<input id="p-yazi" maxlength="60" placeholder="boşsa otomatik"></label>
-<label>Bu klibe geçiş<select id="p-gecis"><option value="oto">Otomatik</option><option value="kes">Düz kesme</option><option value="fade">Yumuşak</option><option value="fadewhite">Beyaz parlama</option><option value="fadeblack">Kararma</option><option value="pixelize">Piksel</option><option value="hblur">Bulanık</option><option value="zoomin">Zum</option><option value="slideleft">Sola kayma</option><option value="slideright">Sağa kayma</option><option value="circleopen">Daire açılma</option><option value="radial">Saat yönü</option><option value="hlslice">Dilimler</option><option value="wipeup">Yukarı silme</option></select></label>
+<label>Bu klibe geçiş<select id="p-gecis"><option value="oto">Otomatik</option><option value="kes">Düz kesme</option><!--gecisler--></select></label>
+<label>Geçiş sesi<select id="p-gses"><option value="oto">Geçişe uygun (otomatik)</option><option value="yok">Sessiz</option><!--sesler--></select></label>
 <label>Bölme noktası<input id="p-kes" type="range" step="0.1"></label>
 <button id="bol">Buradan böl</button><button id="cogalt">Klibi çoğalt</button>
 <label>Ses düzeyi<input id="p-ses" type="range" min="0" max="150"></label>
@@ -203,7 +205,7 @@ GOVDE = """
 <p class="soluk">Her edit klipleri, sırası ve kesim noktalarıyla saklanır. Düzenleme yeni sürüm olur; eskisi silinmez.</p><ul id="liste"></ul></div>
 
 <div class="sayfa" id="s-ayarlar" hidden><form id="ayar" class="izgara">
-<input type="hidden" name="kutular" value="fragman efekt otomatik oto_gonder muzik gecis gecis_sesi vurus_sesi kamera_zoom yuz_tepkisi kanca_yazi fx_tekrar fx_kademe fx_parazit fx_sarsinti fx_buyutec fx_donenyuz fx_emoji fx_renkbar fx_negatif fx_ayna fx_yavaszum fx_donme fx_bulanik fx_piksel fx_siyahbeyaz fx_kirmizi fx_vinyet fx_cizgi fx_flas">
+<input type="hidden" name="kutular" value="fragman efekt otomatik oto_gonder muzik gecis gecis_sesi vurus_sesi kamera_zoom yuz_tepkisi kanca_yazi fx_tekrar fx_kademe fx_parazit fx_sarsinti fx_buyutec fx_donenyuz fx_emoji fx_renkbar fx_negatif fx_ayna fx_yavaszum fx_donme fx_bulanik fx_piksel fx_siyahbeyaz fx_kirmizi fx_vinyet fx_cizgi fx_flas <!--kutular-->">
 <section><h2>Klip kaynakları</h2><label>Twitch kanalı<input name="twitch"></label><label>Kick kanalı<input name="kick"></label>
 <label>Discord klip kanalı ID<input name="kaynak_kanal"></label></section>
 <section><h2>Discord</h2><label>Bot anahtarı<input name="discord_token" type="password" autocomplete="new-password"></label>
@@ -245,6 +247,7 @@ placeholder="Örnek: Arabayla uçmak komiktir. Menüde beklemek alınmaz. Küfü
 <label class="yan">Kararan kenarlar<input type="checkbox" name="fx_vinyet"></label>
 <label class="yan">Çizgi film kenarı<input type="checkbox" name="fx_cizgi"></label>
 <label class="yan">Çakar flaş<input type="checkbox" name="fx_flas"></label>
+<!--fx-->
 <label class="yan">Tepkide yayıncıya yakınlaş<input type="checkbox" name="kamera_zoom"></label>
 <label class="yan">Yüz tepkisi tam ekran<input type="checkbox" name="yuz_tepkisi"></label>
 <label class="yan">Ekran yazısı (kanca)<input type="checkbox" name="kanca_yazi"></label>
@@ -319,7 +322,15 @@ const klipRengi = klip => 'hsl(' + (klipSira(klip) * 67) % 360 + ' 75% 60%)';
 // baslik yalnizca bir kimlik numarasiysa "Klip 3" gibi goster
 const klipAdi = klip => { const b = proje.havuz[klip].baslik; return /^(\d+|clip_\w+)$/.test(b) ? 'Klip ' + (klipSira(klip) + 1) : b; };
 const efektAdi = v => { const c = $('p-vurus').querySelector('input[value="' + v + '"]'); return c ? c.parentElement.textContent : v; };
-for (const l of $('p-vurus').children) { l.draggable = true; l.ondragstart = e => e.dataTransfer.setData('text/plain', 'fx:' + l.firstChild.value); }
+$('p-ara').oninput = () => {
+  const q = $('p-ara').value.toLocaleLowerCase('tr');
+  for (const d of $('p-vurus').querySelectorAll('details')) {
+    let var_ = false;
+    for (const l of d.querySelectorAll('label')) { l.style.display = l.textContent.toLocaleLowerCase('tr').includes(q) ? '' : 'none'; var_ = var_ || !l.style.display; }
+    d.hidden = !var_; d.open = q ? true : d === $('p-vurus').querySelector('details');
+  }
+};
+for (const l of $('p-vurus').querySelectorAll('label')) { l.draggable = true; l.ondragstart = e => e.dataTransfer.setData('text/plain', 'fx:' + l.firstChild.value); }
 function listeCiz() {
   $('liste').replaceChildren(...veri.editler.map(x => {
     const li = el('li');
@@ -389,7 +400,7 @@ function ciz() {
     $('p-ad').textContent = (sec + 1) + '. ' + klipAdi(s.klip); $('p-neden').textContent = m.neden || '';
     for (const [id, deger] of [['p-bas', s.bas], ['p-son', s.son], ['p-ses', s.ses]]) $(id).value = deger;
     $('p-tepki').checked = s.tepki;
-    $('p-hiz').value = s.hiz || 1; $('p-filtre').value = s.filtre || ''; $('p-yazi').value = s.yazi || ''; $('p-gecis').value = s.gecis || 'oto';
+    $('p-hiz').value = s.hiz || 1; $('p-filtre').value = s.filtre || ''; $('p-yazi').value = s.yazi || ''; $('p-gecis').value = s.gecis || 'oto'; $('p-gses').value = s.gses || 'oto';
     Object.assign($('p-kes'), {min: s.bas, max: s.son}); $('p-kes').value = (s.bas + s.son) / 2;
     for (const c of $('p-vurus').querySelectorAll('input')) c.checked = s.vurus.split('+').includes(c.value);
   }
@@ -407,12 +418,12 @@ function kareGoster() {
 function degistir(is_) {
   gecmis.push(JSON.stringify(proje.parcalar)); is_(); kirli = true; ciz();
 }
-for (const [id, alan] of [['p-bas', 'bas'], ['p-son', 'son'], ['p-ses', 'ses'], ['p-tepki', 'tepki'], ['p-hiz', 'hiz'], ['p-filtre', 'filtre'], ['p-yazi', 'yazi'], ['p-gecis', 'gecis']]) {
+for (const [id, alan] of [['p-bas', 'bas'], ['p-son', 'son'], ['p-ses', 'ses'], ['p-tepki', 'tepki'], ['p-hiz', 'hiz'], ['p-filtre', 'filtre'], ['p-yazi', 'yazi'], ['p-gecis', 'gecis'], ['p-gses', 'gses']]) {
   $(id).onchange = () => {
     degistir(() => {
       const s = proje.parcalar[sec], sure = proje.havuz[s.klip].sure;
       if (alan === 'tepki') s.tepki = $(id).checked;
-      else if (['filtre', 'yazi', 'gecis'].includes(alan)) s[alan] = $(id).value;
+      else if (['filtre', 'yazi', 'gecis', 'gses'].includes(alan)) s[alan] = $(id).value;
       else s[alan] = Number($(id).value);
       s.bas = Math.max(0, Math.min(s.bas, sure - 1)); s.son = Math.max(s.bas + 1, Math.min(s.son, sure));
     });
@@ -481,6 +492,19 @@ async function yokla() {
 }
 sayfaSec(); yukle().then(yokla);
 """
+
+
+# katalogdaki efektler: kurgu ekraninda ve ayarlarda kategori kategori
+GOVDE = (GOVDE.replace("<!--efekt-->", "".join(
+    f"<details><summary>{k} ({len(l)})</summary><div>" + "".join(f'<label><input type="checkbox" value="{e[0]}">{e[1]}</label>' for e in l) + "</div></details>"
+    for k, l in kb.KATALOG.items()) )
+    .replace("<!--gecisler-->", "".join(f'<optgroup label="{k}">' + "".join(f'<option value="{x}">{ad}</option>' for x, ad in g.items()) + "</optgroup>"
+                                       for k, (_, g) in kb.GECIS_GRUPLARI.items()))
+    .replace("<!--sesler-->", "".join(f'<option value="{x}">{v[0]}</option>' for x, v in kb.GECIS_SESLERI.items()))
+    .replace("<!--fx-->", "".join(
+        f'<details><summary>{k}</summary><div class="fx-grup">' + "".join(f'<label class="yan">{e[1]}<input type="checkbox" name="fx_{e[0]}"></label>' for e in l) + "</div></details>"
+        for k, l in kb.KATALOG.items()))
+    .replace("<!--kutular-->", " ".join("fx_" + x for x in kb.EFEKTLER)))
 
 
 def editler():

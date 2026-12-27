@@ -91,7 +91,7 @@ class Sunucu:
         self.url = f"http://127.0.0.1:{port}"
         self.gunluk = open(self.klasor / "llama.log", "wb")
         self.islem = subprocess.Popen(
-            [str(exe), "-m", str(self.klasor / MODEL), "--mmproj", str(self.klasor / GOZ), "-c", "8192",
+            [str(exe), "-m", str(self.klasor / MODEL), "--mmproj", str(self.klasor / GOZ), "-c", "12288",
              "--jinja", "--host", "127.0.0.1", "--port", str(port)],
             stdout=self.gunluk, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=self.bayrak)
         for _ in range(240):
