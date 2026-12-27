@@ -192,7 +192,7 @@ GOVDE = """
 <span class="soluk">Linki yapıştırınca hemen başlar. Elle yazdıysan Enter'a bas.</span></div><ul id="havuz"></ul></aside>
 <main class="orta"><div class="sahne"><video id="oynatici" controls preload="metadata"></video><img id="kare" alt="Seçili klipten kare" hidden></div>
 <div class="zaman"><div class="arac"><strong id="toplam">ZAMAN ÇİZGİSİ</strong><span class="bos-yer"></span>
-<button class="ana" id="videoyap">Videoyu oluştur</button><button id="oynatac">Oynatıcıda aç</button><button id="klasorac">Klasörde göster</button><button id="dagit">Efektleri otomatik dağıt</button><button id="izle">Videoyu izle</button><button id="sola">Öne al</button><button id="saga">Sona al</button>
+<button class="ana" id="videoyap">Videoyu oluştur</button><button id="aktar">Bilgisayara kaydet</button><button id="oynatac">Oynatıcıda aç</button><button id="klasorac">Klasörde göster</button><button id="dagit">Efektleri otomatik dağıt</button><button id="izle">Videoyu izle</button><button id="sola">Öne al</button><button id="saga">Sona al</button>
 <button id="cikar">Editten çıkar</button></div><div id="serit"></div></div></main>
 <aside class="sag" aria-label="Seçili klip"><div class="bas">SEÇİLİ KLİP</div>
 <div class="ic" id="ozellik"><strong id="p-ad"></strong><span class="soluk" id="p-neden"></span>
@@ -424,7 +424,7 @@ function ciz() {
   $('sola').disabled = !s || sec === 0; $('saga').disabled = !s || sec === p.length - 1;
   $('cikar').disabled = p.length < 2; $('gerial').disabled = !gecmis.length;
   $('kaydet').disabled = !kirli; $('videoyap').disabled = $('dagit').disabled = !proje;
-  $('oynatac').disabled = $('klasorac').disabled = !x || !x.video;
+  $('aktar').disabled = $('oynatac').disabled = $('klasorac').disabled = !x || !x.video;
   $('gonder').disabled = !x || !x.video || kirli; $('izle').disabled = !x || !x.video;
 }
 function kareGoster() {
@@ -475,6 +475,11 @@ async function kaydet() {
   kirli = false; await yukle(r.ad); return r.ad;
 }
 $('kaydet').onclick = kaydet;
+$('aktar').onclick = async () => {
+  if (kirli && !confirm('Kaydedilmemiş değişiklikler bu videoda yok. Son oluşturulan video kaydedilsin mi?')) return;
+  const r = await gonder('/aktar', {ad});
+  if (r.mesaj) alert(r.mesaj);
+};
 $('videoyap').onclick = async () => { const yeni = await kaydet(); if (yeni) { await gonder('/olustur', {ad: yeni}); calisiyordu = true; } };
 async function baslat(linkler, oyun) {
   if (kirli && !confirm('Kaydedilmemiş değişiklik silinsin mi?')) return;
@@ -775,6 +780,11 @@ class Istek(BaseHTTPRequestHandler):
         elif self.path == "/olustur":
             if mevcut.get(f.get("ad"), {}).get("proje"):
                 arka_planda(f["ad"], is_=kb.olustur)
+        elif self.path == "/aktar":
+            if mevcut.get(f.get("ad"), {}).get("video"):
+                sonuc["mesaj"] = disa_aktar(kb.KOK / "editler" / f"{f['ad']}.mp4")
+            else:
+                sonuc["mesaj"] = "Bu editin videosu henüz oluşturulmadı."
         elif self.path == "/ac":  # yalniz kayitli edit adi kabul edilir
             p = kb.KOK / "editler" / f"{f.get('ad')}.mp4"
             if not mevcut.get(f.get("ad"), {}).get("video"):
@@ -835,6 +845,23 @@ class Istek(BaseHTTPRequestHandler):
         except Exception:
             return self.yanit(400)
         self.yanit(204)
+
+
+def disa_aktar(kaynak):
+    """Windows'un 'Farkli kaydet' penceresini acar; vazgecilirse bos mesaj doner."""
+    try:
+        import webview
+        secim = webview.windows[0].create_file_dialog(webview.SAVE_DIALOG, save_filename=kaynak.name,
+                                                      file_types=("MP4 video (*.mp4)",))
+        if not secim:
+            return ""
+        hedef = kb.Path(secim if isinstance(secim, str) else secim[0]).with_suffix(".mp4")
+        if hedef.resolve() != kaynak.resolve():
+            shutil.copy(kaynak, hedef)
+        return f"Kaydedildi: {hedef}"
+    except Exception as h:  # pencere yoksa (tarayici) ya da diske yazilamadiysa
+        kb.log("Disa aktarilamadi:", str(h)[:200])
+        return f"Kaydedilemedi. Video burada: {kaynak}"
 
 
 def sunucu_ac(portlar=(PORT, 8787, 5057, 0)):

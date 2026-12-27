@@ -148,4 +148,13 @@ for bozuk in ((b"x", "a", ".cube"), (b"x", "a", ".exe"), (b"x", "a", ".mp4")):
     except ValueError:
         pass
 kb.KOK = kok
+import sys, types
+kaynak = kb.Path(tempfile.mkdtemp()) / "a.mp4"
+kaynak.write_bytes(b"video")
+secilen = [str(kaynak.parent / "kopya")]
+sys.modules["webview"] = types.SimpleNamespace(SAVE_DIALOG=1, windows=[types.SimpleNamespace(create_file_dialog=lambda *a, **k: secilen[0])])
+assert panel.disa_aktar(kaynak).startswith("Kaydedildi") and (kaynak.parent / "kopya.mp4").read_bytes() == b"video"
+secilen[0] = None
+assert panel.disa_aktar(kaynak) == ""
+del sys.modules["webview"]
 print("Tum testler gecti")
