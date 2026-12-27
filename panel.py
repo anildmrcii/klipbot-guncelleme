@@ -154,6 +154,10 @@ font-size:12px;white-space:nowrap;overflow:hidden}
 section{background:#1B1C1F;border:1px solid #2C2E33;border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:10px}
 .ornek{height:110px;border:1px dashed #4A4E57;border-radius:6px;display:flex;align-items:center;justify-content:center;padding:8px}
 .ornek img{max-width:100%;max-height:100%}
+#indirme{position:fixed;left:50%;bottom:48px;transform:translateX(-50%);width:min(720px,92vw);z-index:9;background:#1E1F23;
+border:2px solid #3D7BF7;border-radius:10px;padding:14px 16px;box-shadow:0 8px 30px #000a;display:flex;flex-direction:column;gap:8px}
+#indirme[hidden]{display:none}#indirme .iz{height:18px;border-radius:9px;background:#33363D;overflow:hidden}
+#ind-cubuk{height:100%;width:0;background:#3D7BF7}#indirme .ust{display:flex;justify-content:space-between;font-weight:600;font-size:15px}
 pre{white-space:pre-wrap;font-size:11px;color:#9DA2AC;margin:0}
 """
 
@@ -163,6 +167,10 @@ GOVDE = """
 <label class="yan" style="gap:8px">Aralık<select id="saat" style="width:130px"><option value="24">Son 24 saat</option>
 <option value="168">Son 7 gün</option><option value="720">Son 30 gün</option></select></label>
 <button class="ana" id="olustur">Edit oluştur</button></header>
+
+<div id="indirme" role="status" hidden><div class="ust"><span>Yapay zeka indiriliyor (bir kere)</span><span id="ind-yuzde"></span></div>
+<div class="iz"><div id="ind-cubuk"></div></div><span id="ind-metin"></span>
+<span class="soluk">Programı küçültebilirsin ama kapatma. Kapatırsan kaldığı yerden devam eder.</span></div>
 
 <div class="ekran" id="s-kurgu">
 <aside aria-label="Klip havuzu"><div class="bas">KLİP HAVUZU</div>
@@ -459,8 +467,10 @@ async function yokla() {
     $('durum').title = d.sonuc;
     const yuzde = d.aktif || d.yuzde === 100 ? d.yuzde : 0;
     $('yuzde').textContent = yuzde + '%'; $('cubuk').style.width = yuzde + '%';
-    if (d.model && (!d.aktif || d.adim === 4)) {  // model iniyor: alt cubukta o gorunsun
-      $('durum').textContent = d.model; $('yuzde').textContent = d.model_yuzde + '%'; $('cubuk').style.width = d.model_yuzde + '%';
+    $('indirme').hidden = !d.model;
+    if (d.model) {
+      $('ind-metin').textContent = d.model; $('ind-yuzde').textContent = '%' + (d.model_yuzde || 0);
+      $('ind-cubuk').style.width = (d.model_yuzde || 0) + '%';
     }
     $('gunluk').textContent = d.gunluk.join('\n');
     $('olustur').disabled = d.aktif;

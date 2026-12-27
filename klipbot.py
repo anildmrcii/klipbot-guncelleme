@@ -373,13 +373,30 @@ siyahbeyaz: kaybetme, olum, huzunlu an | kirmizi: hasar, tehlike, sinirlenme | b
 piksel: rezil olma | cizgi: absurt an | flas: zafer, buyuk vurus"""
 
 
+def indirme_metni(ad, var, toplam, hiz, simdi):
+    """Alt paneldeki yazi: hangi dosya, ne kadar indi, hiz, kalan sure, bitis saati."""
+    import yz
+    sira = "2/3" if ad == yz.MODEL else "3/3" if ad == yz.GOZ else "1/3"
+    metin = f"Dosya {sira} · {var / 1e9:.2f} / {toplam / 1e9:.2f} GB"
+    if hiz <= 0:
+        return metin + " · hız ölçülüyor…"
+    kalan = (toplam - var + (0.9e9 if ad == yz.MODEL else 0)) / hiz  # sirada goruntu parcasi da var
+    sure = f"{int(kalan // 3600)} sa {int(kalan % 3600 // 60)} dk" if kalan >= 3600 else f"{max(1, round(kalan / 60))} dk"
+    return (f"{metin} · {hiz / 1e6:.1f} MB/sn · kalan yaklaşık {sure} · "
+            f"bitiş {time.strftime('%H:%M', time.localtime(simdi + kalan))}")
+
+
 def model_indir(deneme=5):
     """Program acilir acilmaz eksik yapay zeka dosyalarini indirir; durum alt cubukta gorunur."""
     import yz
 
+    basi = {}  # dosya -> (ilk an, ilk boyut): hiz bu oturumda inene gore
+
     def bildir(ad, var, toplam):
-        DURUM.update(model=f"Yapay zeka indiriliyor (bir kere, kapatma): {ad} {var / 1e9:.1f}/{toplam / 1e9:.1f} GB",
-                     model_yuzde=int(100 * var / (toplam or 1)))
+        t0, v0 = basi.setdefault(ad, (time.time(), var))
+        gecen = time.time() - t0
+        hiz = (var - v0) / gecen if gecen > 2 else 0
+        DURUM.update(model=indirme_metni(ad, var, toplam, hiz, time.time()), model_yuzde=int(100 * var / (toplam or 1)))
 
     for i in range(deneme):
         try:
