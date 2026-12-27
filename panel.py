@@ -459,6 +459,9 @@ async function yokla() {
     $('durum').title = d.sonuc;
     const yuzde = d.aktif || d.yuzde === 100 ? d.yuzde : 0;
     $('yuzde').textContent = yuzde + '%'; $('cubuk').style.width = yuzde + '%';
+    if (d.model && (!d.aktif || d.adim === 4)) {  // model iniyor: alt cubukta o gorunsun
+      $('durum').textContent = d.model; $('yuzde').textContent = d.model_yuzde + '%'; $('cubuk').style.width = d.model_yuzde + '%';
+    }
     $('gunluk').textContent = d.gunluk.join('\n');
     $('olustur').disabled = d.aktif;
     if (calisiyordu && !d.aktif && !kirli) await yukle(ad);
@@ -710,6 +713,8 @@ def main():
     sunucu = sunucu_ac()
     adres = f"http://127.0.0.1:{PORT}"
     threading.Thread(target=otomatik_dongu, daemon=True).start()
+    if os.name == "nt":  # yapay zeka yoksa hemen inmeye baslar
+        threading.Thread(target=kb.model_indir, daemon=True).start()
     threading.Thread(target=sunucu.serve_forever, daemon=True).start()
     try:
         import webview

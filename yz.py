@@ -1,5 +1,5 @@
 """Yapay zeka programin icinde: llama.cpp sunucusu + Qwen3.5-9B (goruntu de gorur). Ollama gerekmez."""
-import base64, json, socket, subprocess, time, zipfile
+import base64, json, socket, subprocess, threading, time, zipfile
 
 HF = "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/"
 MODEL, GOZ = "Qwen3.5-9B-Q4_K_M.gguf", "mmproj-F16.gguf"  # yaklasik 5.7 + 0.9 GB
@@ -38,7 +38,15 @@ def paket_adresi(surumler):
     raise RuntimeError("llama.cpp Windows paketi bulunamadi")
 
 
+KILIT = threading.Lock()  # acilistaki indirme ile edit ayni dosyaya birlikte yazmasin
+
+
 def kur(klasor, bildir):
+    with KILIT:
+        return _kur(klasor, bildir)
+
+
+def _kur(klasor, bildir):
     """Eksik olani bir kere indirir; sunucu programinin yolunu dondurur."""
     import requests
     klasor.mkdir(exist_ok=True)

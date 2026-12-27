@@ -373,6 +373,27 @@ siyahbeyaz: kaybetme, olum, huzunlu an | kirmizi: hasar, tehlike, sinirlenme | b
 piksel: rezil olma | cizgi: absurt an | flas: zafer, buyuk vurus"""
 
 
+def model_indir(deneme=5):
+    """Program acilir acilmaz eksik yapay zeka dosyalarini indirir; durum alt cubukta gorunur."""
+    import yz
+
+    def bildir(ad, var, toplam):
+        DURUM.update(model=f"Yapay zeka indiriliyor (bir kere, kapatma): {ad} {var / 1e9:.1f}/{toplam / 1e9:.1f} GB",
+                     model_yuzde=int(100 * var / (toplam or 1)))
+
+    for i in range(deneme):
+        try:
+            yz.kur(KOK / "yapay_zeka", bildir)
+            DURUM.update(model="")
+            return True
+        except Exception as h:  # internet koptu: kaldigi yerden surer
+            log("yapay zeka indirilemedi:", str(h)[:200])
+            DURUM.update(model="Yapay zeka indirilemedi; internet kontrol et, program yeniden deneyecek.")
+            if i < deneme - 1:
+                time.sleep(30)
+    return False
+
+
 def kural_metni(a):
     k = a.get("kurallar", "").strip()[:4000]
     return f"Yayincinin zevki; turu ve puani once buna gore ver:\n{k}\n\n" if k else ""

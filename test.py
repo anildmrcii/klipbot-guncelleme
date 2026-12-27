@@ -76,6 +76,11 @@ assert kb.boyut({"bicim": "yatay"}) == (1920, 1080)
 assert kb.vurus_sec("komik", None, kb.VURUS_ADLARI[1:]) == "sade"
 assert kb.vurus_sec("komik", "kademe", [v for v in kb.VURUS_ADLARI[1:] if v != "kademe"]) == "kademe"
 h = {"a.mp4": {"sure": 20}}
+import yz
+gercek = yz._kur
+yz._kur = lambda klasor, bildir: bildir("m.gguf", 1e9, 4e9)
+assert kb.model_indir() and kb.DURUM["model"] == "" and kb.DURUM["model_yuzde"] == 25
+yz._kur = gercek
 av = kb.VARSAYILAN
 assert kb.efekt_sec({"efektler": []}, "komik", None, av) == "sade"
 assert kb.efekt_sec({"efektler": ["emoji", "donenyuz"]}, "komik", None, dict(av, fx_emoji=False)) == "donenyuz"
