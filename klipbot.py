@@ -18,7 +18,7 @@ def belgeler():
 
 
 CIKTI = belgeler() / "KlipBot" / "Çıktılar"  # kullanicinin actigi her sey burada
-VIDEOLAR, KLIPLER, CANLI = CIKTI / "Editler", CIKTI / "Klipler", CIKTI / "Canlı klipler"
+VIDEOLAR, KLIPLER = CIKTI / "Editler", CIKTI / "Klipler"
 os.environ["PATH"] = str(KOK) + os.pathsep + os.environ["PATH"]  # kurulumla gelen ffmpeg
 VARSAYILAN = {
     "twitch": "wpragnarr", "kick": "wpragnar", "kanal_adi": "WP Ragnar",

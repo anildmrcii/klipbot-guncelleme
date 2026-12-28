@@ -8,14 +8,12 @@ from PySide6.QtWidgets import *
 
 import klipbot as kb
 import yz
-import canli
 import guncelle
 from ui import *
 
 KILIT = threading.Lock()
-SAYFALAR = [("canli", "Canlı"), ("panel", "Panel"), ("kaynak", "Kaynak"), ("analiz", "Analiz"), ("kurgu", "Kurgu"),
+SAYFALAR = [("panel", "Panel"), ("kaynak", "Kaynak"), ("analiz", "Analiz"), ("kurgu", "Kurgu"),
             ("editler", "Editler"), ("zeka", "Zeka"), ("ayarlar", "Ayarlar"), ("gecmis", "Geçmiş"), ("kurulum", "Kurulum")]
-KLIP_KLASORU = kb.CANLI
 TARZLAR = [("Komik anlar", "Komik tepkileri ve gülmeleri öne al."), ("Aksiyon", "Çatışma ve gergin anları öne al."),
            ("Fail", "Komik ölümleri ve hataları öne al."), ("Sohbet", "Yayıncının chatle atışmalarını öne al."),
            ("Kısa ve hızlı", "Uzun bekleyişleri at, sadece vuruş anını al."), ("Sakin anları at", "Sessiz ve sıradan anlara düşük puan ver.")]
@@ -121,28 +119,22 @@ class Isci:
             sonra(deger, hata)
 
 
-class Kisayol(QAbstractNativeEventFilter):
-    """Windows genel kisayolu: oyun ondeyken de calisir."""
+TEMEL_EFEKTLER = {"sarsinti": "Sarsıntı", "bulanik": "Bulanık", "kirmizi": "Kırmızı", "flas": "Flaş", "buyutec": "Büyüteç",
+                  "renkbar": "Renk barı", "yavaszum": "Yavaş zum", "piksel": "Piksel", "donenyuz": "Dönen yüz", "donme": "Dönme",
+                  "siyahbeyaz": "Siyah beyaz", "cizgi": "Çizgi film", "kademe": "Kademeli zum"}
 
-    def __init__(self, is_):
-        super().__init__()
-        self.is_ = is_
 
-    def kur(self, tus):  # tus: "F9"
-        if os.name != "nt":
-            return False
-        import ctypes
-        u = ctypes.windll.user32
-        u.UnregisterHotKey(None, 1)
-        return bool(u.RegisterHotKey(None, 1, 0x4000, 0x6F + int(tus[1:])))  # MOD_NOREPEAT, VK_F1 = 0x70
+class Cip(QCheckBox):
+    """Ac/kapa cipi: acikken mor ve isaretli, her yerine tiklanir."""
 
-    def nativeEventFilter(self, tur, ileti):
-        if os.name == "nt" and tur == b"windows_generic_MSG":
-            from ctypes import wintypes
-            m = wintypes.MSG.from_address(int(ileti))
-            if m.message == 0x0312 and m.wParam == 1:
-                self.is_()
-        return False, 0
+    def __init__(self, yazi):
+        super().__init__(yazi)
+        self.setObjectName("cip")
+        self.setCursor(Qt.PointingHandCursor)
+        self.toggled.connect(lambda x: self.setText(("✓  " if x else "") + yazi))
+
+    def hitButton(self, nokta):
+        return self.rect().contains(nokta)
 
 
 class Zaman(QWidget):
@@ -170,8 +162,6 @@ class Zaman(QWidget):
 
 
 class Pencere(QMainWindow):
-    kisayol_basildi = Signal()
-
     def __init__(self):
         super().__init__()
         self.setWindowTitle("KlipBot")
@@ -181,7 +171,6 @@ class Pencere(QMainWindow):
         self.resize(min(1360, ekran.width() - 80), min(860, ekran.height() - 80))
         self.move(ekran.center() - self.rect().center())
         self.isci = Isci()
-        self.kayitci = canli.Kayitci(kb.KOK / "calisma" / "canli")
         self.parcalar, self.secili, self.kurgu_adi = [], 0, None
         self.imza = {}  # degismeyen listeleri yeniden cizmemek icin
 
@@ -228,10 +217,6 @@ class Pencere(QMainWindow):
         self.setCentralWidget(orta)
         self.menuler()
 
-        self.kisayol_basildi.connect(self.canli_kaydet)
-        self.kisayol = Kisayol(self.kisayol_basildi.emit)
-        QApplication.instance().installNativeEventFilter(self.kisayol)
-        self.kisayol_kur()
         self.saat = QTimer(self)
         self.saat.timeout.connect(self.tik)
         self.saat.start(300)
@@ -276,13 +261,13 @@ class Pencere(QMainWindow):
                     a.setShortcut(o[2])
                 menu.addAction(a)
         m("Dosya", ("Yeni tarama", lambda: self.git("kaynak"), "Ctrl+N"), ("Editler klasörünü aç", lambda: klasor_ac(kb.VIDEOLAR)),
-          ("Klipler klasörünü aç", lambda: klasor_ac(kb.KLIPLER)), ("Canlı klipler klasörü", lambda: klasor_ac(KLIP_KLASORU)), None, ("Çıkış", self.close, "Ctrl+Q"))
+          ("Klipler klasörünü aç", lambda: klasor_ac(kb.KLIPLER)), None, ("Çıkış", self.close, "Ctrl+Q"))
         m("Düzenle", ("Ayarlar", lambda: self.git("ayarlar"), "Ctrl+,"), ("Kurgu", lambda: self.git("kurgu")))
         m("Görünüm", *[(b, lambda a=a: self.git(a), f"Ctrl+{(i + 1) % 10}") for i, (a, b) in enumerate(SAYFALAR)],
           None, ("Tam ekran", lambda: self.showNormal() if self.isFullScreen() else self.showFullScreen(), "F11"))
         m("Yapay zeka", ("Otomatik başlat", self.otomatik_edit), ("Duraklat / devam et", self.duraklat),
           ("İptal et", self.iptal), None, ("Modeller", lambda: self.git("zeka")))
-        m("Araçlar", ("Canlı yayını izle", lambda: self.git("canli")), ("Günlük dosyasını aç", self.gunluk_ac),
+        m("Araçlar", ("Günlük dosyasını aç", self.gunluk_ac),
           ("Geçici dosyaları temizle", self.temizle))
         m("Yardım", ("Kurulum asistanı", self.asistan), ("Güncellemeleri denetle", lambda: (self.git("ayarlar"), self.sekmeler.setCurrentIndex(self.sekmeler.count() - 1), self.guncelleme_denetle())), ("Hakkında", lambda: QMessageBox.about(
             self, "KlipBot", "KlipBot 2.0\nYayın kliplerinden dikey edit hazırlar. Her şey bu bilgisayarda çalışır.")))
@@ -315,115 +300,23 @@ class Pencere(QMainWindow):
             os.startfile(kb.KOK / "klipbot.log")
 
     def temizle(self):
-        if kb.DURUM["aktif"] or self.kayitci.durum != "kapali":
-            return self.uyar("Önce süren işi ve canlı izlemeyi durdur.")
+        if kb.DURUM["aktif"]:
+            return self.uyar("Önce süren işi durdur.")
         if self.sor("İndirilen geçici dosyalar silinsin mi? Editler ve kaydedilen klipler kalır."):
             shutil.rmtree(kb.KOK / "calisma", ignore_errors=True)
-
-    # ---------- canli ----------
-    def s_canli(self):
-        s, v = sayfa("Canlı yayın", "Yayını arka planda arabelleğe alır; kısayola basınca son saniyeleri bilgisayara kaydeder.")
-        a = kb.ayarlar()
-        self.c_platform = QComboBox()
-        self.c_platform.addItems(["Twitch", "Kick"])
-        self.c_izle = dugme("Yayını izlemeye başla", self.canli_izle, "ana")
-        self.c_durum = etiket("Kapalı", "rozet", False)
-        self.c_sure = QComboBox()
-        self.c_sure.addItems(["30 sn", "45 sn", "60 sn", "90 sn"])
-        self.c_sure.setCurrentText(f"{a.get('canli_sure', 45)} sn")
-        self.c_tus = QComboBox()
-        self.c_tus.addItems([f"F{i}" for i in range(1, 13)])
-        self.c_tus.setCurrentText(a.get("canli_tus", "F9"))
-        self.c_tus.currentTextChanged.connect(lambda t: (self.ayar_yaz(canli_tus=t), self.kisayol_kur()))
-        self.c_sure.currentTextChanged.connect(lambda t: self.ayar_yaz(canli_sure=int(t.split()[0])))
-        self.c_kaydet = dugme("Son 45 saniyeyi kaydet", self.canli_kaydet, "ana")
-        self.c_arabellek = QProgressBar()
-        self.c_arabellek.setRange(0, canli.ADET * canli.PARCA)
-        self.c_bilgi = etiket("", "soluk")
-        self.c_kare = QLabel("Yayın açılınca görüntü burada")
-        self.c_kare.setAlignment(Qt.AlignCenter)
-        self.c_kare.setMinimumHeight(270)
-        self.c_kare.setStyleSheet("background:#0b0d13;border-radius:10px;color:#9aa3b8")
-        self.c_liste = QListWidget()
-        self.c_liste.itemDoubleClicked.connect(lambda o: self.c_oynat.ac(o.data(Qt.UserRole)))
-        self.c_oynat = Oynatici(220)
-        ekle(v, satir(self.c_platform, self.c_izle, self.c_durum, None, etiket("Süre", "soluk", False), self.c_sure,
-                      etiket("Kısayol", "soluk", False), self.c_tus))
-        ekle(v, satir(kart("Önizleme", self.c_kare, self.c_arabellek, self.c_bilgi, self.c_kaydet),
-                      kart("Kaydedilen klipler (çift tıkla izle)", self.c_liste, self.c_oynat,
-                           dugme("Klasörü aç", lambda: klasor_ac(KLIP_KLASORU)))))
-        ekle(v, etiket("Kısayol oyun öndeyken de çalışır, ama yalnız KlipBot'un açık olduğu bu bilgisayarda. "
-                       "İnternetten izlenen yayın birkaç saniye geriden gelir.", "bilgi"), None)
-        self._kare_an, self._kare_suruyor = 0, False
-        return s
-
-    def y_canli(self):
-        self.c_liste.clear()
-        for p in sorted(KLIP_KLASORU.glob("*.mp4"), reverse=True)[:100]:
-            o = QListWidgetItem(p.stem)
-            o.setData(Qt.UserRole, str(p))
-            self.c_liste.addItem(o)
-
-    def kisayol_kur(self):
-        tus = kb.ayarlar().get("canli_tus", "F9")
-        if os.name == "nt" and not self.kisayol.kur(tus):
-            self.c_bilgi.setText(f"{tus} başka bir programda kullanılıyor; başka bir kısayol seç.")
-
-    def canli_izle(self):
-        if self.kayitci.durum != "kapali":
-            return self.kayitci.durdur()
-        a, p = kb.ayarlar(), self.c_platform.currentText()
-        self.kayitci.baslat(lambda: canli.adres(a, p))
-
-    def canli_kaydet(self):
-        if self.kayitci.durum == "kapali" and not self.kayitci.parcalar():
-            self.c_bilgi.setText("Önce yayını izlemeye başla.")
-            return
-        sn = int(self.c_sure.currentText().split()[0])
-
-        def bitti(yol, hata):
-            self.c_bilgi.setText(f"Kaydedilemedi: {hata}" if hata else f"Kaydedildi: {yol.name}")
-            QApplication.beep()
-            self.y_canli()
-        self.isci(lambda: self.kayitci.kaydet(sn, KLIP_KLASORU), bitti)
-
-    def canli_tik(self):
-        d = self.kayitci.yokla()
-        self.c_durum.setText({"kapali": "Kapalı", "baglaniyor": "Bağlanıyor…", "izliyor": "● İzleniyor"}[d])
-        self.c_durum.setStyleSheet(f"color:{MINT if d == 'izliyor' else SOLUK}")
-        self.c_izle.setText("Yayını izlemeye başla" if d == "kapali" else "İzlemeyi durdur")
-        parcalar = self.kayitci.parcalar() if d == "izliyor" else []
-        self.c_arabellek.setValue(len(parcalar) * canli.PARCA)
-        self.c_kaydet.setText(f"Son {self.c_sure.currentText().split()[0]} saniyeyi kaydet ({self.c_tus.currentText()})")
-        if self.kayitci.hata:
-            self.c_bilgi.setText(self.kayitci.hata)
-            self.kayitci.hata = ""
-        if parcalar and self.yigin.currentIndex() == 0 and not self._kare_suruyor and time.time() - self._kare_an > 3:
-            self._kare_an, self._kare_suruyor = time.time(), True
-
-            def bitti(p, hata):
-                self._kare_suruyor = False
-                if p and not p.isNull():
-                    self.c_kare.setPixmap(p.scaled(self.c_kare.width(), 270, Qt.KeepAspectRatio, Qt.SmoothTransformation))
-            # QPixmap arka planda uretilmesin: kare dosyaya yazilir, ana is parcaciginda okunur
-            kare = self.kayitci.klasor / "kare.jpg"
-            son = parcalar[-1]
-            self.isci(lambda: kb.calistir(["ffmpeg", "-v", "error", "-y", "-i", son, "-frames:v", "1", "-vf", "scale=640:-2", kare]),
-                      lambda _, h: bitti(None if h else QPixmap(str(kare)), h))
 
     # ---------- panel ----------
     def s_panel(self):
         s, v = sayfa("Panel", "Tek tuşla: klipleri topla, en iyileri seç, 3 farklı edit hazırla.")
-        self.p_sayilar = [etiket("0", "baslik") for _ in range(4)]
+        self.p_sayilar = [etiket("0", "baslik") for _ in range(3)]
         ekle(v, satir(*[kart("", n, etiket(a, "soluk")) for n, a in zip(self.p_sayilar,
-                    ("hazır video", "son işlenen klip", "canlı klip", "yapay zeka kademesi (GB indirme)"))]))
+                    ("hazır video", "son işlenen klip", "yapay zeka kademesi (GB indirme)"))]))
         self.p_sonuc = etiket("", "bilgi")
         self.p_otomatik = QCheckBox("Yayın bitince kendiliğinden edit hazırla")
         self.p_otomatik.setChecked(kb.ayarlar()["otomatik"])
         self.p_otomatik.toggled.connect(lambda x: self.ayar_yaz(otomatik=x))
         ekle(v, kart("Hızlı başlat", satir(dugme("Otomatik başlat", self.otomatik_edit, "ana"),
-                                          dugme("Klip ve yayın seçerek başlat", lambda: self.git("kaynak")),
-                                          dugme("Canlı yayını izle", lambda: self.git("canli")), None), self.p_otomatik))
+                                          dugme("Klip ve yayın seçerek başlat", lambda: self.git("kaynak")), None), self.p_otomatik))
         self.p_son = QListWidget()
         self.p_son.itemDoubleClicked.connect(lambda o: (self.git("editler"), self.edit_sec(o.text())))
         ekle(v, kart("Çıktı klasörleri", self.klasor_dugmeleri()), self.p_sonuc, kart("Son editler", self.p_son), None)
@@ -432,15 +325,14 @@ class Pencere(QMainWindow):
     def klasor_dugmeleri(self):
         w = QWidget()
         h = satir(*[dugme(f"📂  {ad}", lambda y=y: klasor_ac(y), ipucu=str(y)) for ad, y in
-                    (("Editler", kb.VIDEOLAR), ("Klipler", kb.KLIPLER), ("Canlı klipler", KLIP_KLASORU), ("Tüm çıktılar", kb.CIKTI))], None)
+                    (("Editler", kb.VIDEOLAR), ("Klipler", kb.KLIPLER), ("Tüm çıktılar", kb.CIKTI))], None)
         h.setContentsMargins(0, 0, 0, 0)
         w.setLayout(h)
         return w
 
     def y_panel(self):
         e = editler()
-        for n, deger in zip(self.p_sayilar, (sum(1 for x in e if x["video"]), len(self.klip_raporu()),
-                                             len(list(KLIP_KLASORU.glob("*.mp4"))), self.kademe()[2])):
+        for n, deger in zip(self.p_sayilar, (sum(1 for x in e if x["video"]), len(self.klip_raporu()), self.kademe()[2])):
             n.setText(str(deger))
         self.p_son.clear()
         self.p_son.addItems([x["ad"] for x in e[:8]])
@@ -926,7 +818,6 @@ class Pencere(QMainWindow):
         ("Video çıktısı", (("bicim", "Biçim"), ("muzik", "Müzik"), ("muzik_ses", "Müzik düzeyi"), ("gecis", "Geçişler"),
                            ("gecis_sesi", "Geçiş sesi"), ("vurus_sesi", "Vuruş sesi"), ("fragman", "Başta kısa fragman"),
                            ("sohbet_goster", "Sohbet mesajlarını göster"), ("kanca_yazi", "Açılış yazısı"))),
-        ("Efektler", (("efekt", "Efektler açık"), ("kamera_zoom", "Yayıncıya yakınlaşma"), ("yuz_tepkisi", "Yüz tepkisi"))),
     )
 
     def s_ayarlar(self):
@@ -943,11 +834,6 @@ class Pencere(QMainWindow):
             f = QFormLayout(w)
             f.setVerticalSpacing(12)
             f.setRowWrapPolicy(QFormLayout.WrapLongRows)
-            izgara = QGridLayout() if baslik == "Efektler" else None
-            alanlar = list(alanlar)
-            if baslik == "Efektler":
-                alanlar += [(k, k[3:].capitalize() if k[3:] not in kb.EFEKTLER else kb.EFEKTLER[k[3:]][1])
-                            for k in kb.VARSAYILAN if k.startswith("fx_")]
             for ad, yazi in alanlar:
                 eski = kb.VARSAYILAN[ad]
                 if ad in ("rozet_yeri", "bicim"):
@@ -966,15 +852,9 @@ class Pencere(QMainWindow):
                     if ad == "discord_token":
                         g.setEchoMode(QLineEdit.Password)
                 self.ay[ad] = g
-                if izgara and ad.startswith("fx_"):  # onlarca kutu: uc sutun
-                    g.setText(yazi)
-                    n = izgara.count()
-                    izgara.addWidget(g, n // 3, n % 3)
-                else:
-                    f.addRow(yazi, g)
-            if izgara:
-                f.addRow(izgara)
+                f.addRow(yazi, g)
             sekmeler.addTab(self.kaydirmali(w), baslik)
+        sekmeler.addTab(self.kaydirmali(self.s_efektler(a)), "Efektler")
         marka = QWidget()
         mv = QVBoxLayout(marka)
         for ad, yazi in (("logo", "Logo yükle"), ("yazi", "Yazı tasarımı yükle")):
@@ -986,6 +866,47 @@ class Pencere(QMainWindow):
         ekle(v, sekmeler, esneme=1)
         ekle(v, satir(None, dugme("Discord bağlantısını sına", self.sina), dugme("Kaydet", self.ayar_formu_kaydet, "ana")))
         return s
+
+    def s_efektler(self, a):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setSpacing(12)
+
+        def cip(ad, yazi):
+            g = self.ay[ad] = Cip(yazi)
+            g.setChecked(a[ad])
+            return g
+
+        def grup(baslik, adlar):
+            kutular = [cip(ad, yazi) for ad, yazi in adlar]
+            say = etiket("", "soluk", False)
+            guncelle_say = lambda *_: say.setText(f"{sum(k.isChecked() for k in kutular)} / {len(kutular)} açık")
+            for k in kutular:
+                k.toggled.connect(guncelle_say)
+            guncelle_say()
+            izgara = QWidget()
+            gl = QGridLayout(izgara)
+            gl.setContentsMargins(0, 0, 0, 0)
+            for i, k in enumerate(kutular):
+                gl.addWidget(k, i // 4, i % 4)
+            for i in range(4):
+                gl.setColumnStretch(i, 1)
+            tumu = lambda x: [k.setChecked(x) for k in kutular]
+            ekle(v, kart(baslik, satir(say, None, dugme("Hepsini aç", lambda: tumu(True)),
+                                       dugme("Hepsini kapat", lambda: tumu(False))), izgara))
+
+        ana = QWidget()
+        h = satir(cip("efekt", "Efektler açık"), cip("kamera_zoom", "Yayıncıya yakınlaşma"), cip("yuz_tepkisi", "Yüz tepkisi"), None)
+        h.setContentsMargins(0, 0, 0, 0)
+        ana.setLayout(h)
+        ekle(v, kart("Genel", ana, etiket("Mor ve ✓ işaretli olanlar açık. Değişiklik 'Kaydet' ile geçerli olur.", "soluk")))
+        temel = [(k, TEMEL_EFEKTLER.get(k[3:], k[3:].capitalize())) for k in kb.VARSAYILAN
+                 if k.startswith("fx_") and k[3:] not in kb.EFEKTLER]
+        grup("Vuruş efektleri", temel)
+        for baslik, liste in kb.KATALOG.items():
+            grup(baslik, [("fx_" + e[0], e[1]) for e in liste])
+        v.addStretch(1)
+        return w
 
     def kaydirmali(self, w):
         k = QScrollArea()
@@ -1153,8 +1074,7 @@ class Pencere(QMainWindow):
         adimlar = [
             ("KlipBot'a hoş geldin", "KlipBot yayınlarını ve kliplerini izler, en iyi anları seçer, dikey kısa videolar hazırlar."),
             ("Nasıl çalışır", "1. Topla: Twitch ve Kick klipleri, geçmiş yayınlar, elle linkler.\n2. Anla: sesi dinler, kareleri ve sohbeti inceler.\n"
-                              "3. Kurgula: 3 farklı edit hazırlar.\n4. Canlı klip: yayındayken kısayolla son saniyeleri kaydeder.\n"
-                              "5. Teslim: Discord'a gönderir ya da masaüstündeki KlipBot klasörüne koyar."),
+                              "3. Kurgula: 3 farklı edit hazırlar.\n4. Teslim: Discord'a gönderir ya da masaüstündeki KlipBot klasörüne koyar."),
             ("Kanallar", "Twitch ve Kick kullanıcı adların."),
             ("İndirme", "Yapay zeka dosyaları büyüktür (birkaç GB). Arka planda iner; pencereyi kapatma."),
             ("Discord (isteğe bağlı)", "Editleri Discord'a göndermek istersen bot anahtarını Ayarlar > Discord'dan kendin gir."),
@@ -1223,7 +1143,6 @@ class Pencere(QMainWindow):
             self.w_indirme.setText(model)
         except (AttributeError, RuntimeError):
             pass
-        self.canli_tik()
         self.kaynak_tik()
         self.analiz_tik()
         if self.imza.get("aktif") and not aktif:  # is bitti: acik sayfa tazelensin
@@ -1236,7 +1155,6 @@ class Pencere(QMainWindow):
         if kb.DURUM["aktif"] and not self.sor("Bir iş sürüyor. Yine de kapatılsın mı?"):
             return olay.ignore()
         kb.DURUM["iptal"] = True
-        self.kayitci.durdur()
         olay.accept()
 
 

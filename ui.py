@@ -45,6 +45,11 @@ QComboBox QAbstractItemView { background: #171a27; border: 1px solid #2b3044; se
 QCheckBox { spacing: 8px; }
 QCheckBox::indicator { width: 34px; height: 18px; border-radius: 9px; background: #2b3044; }
 QCheckBox::indicator:checked { background: #3ddc97; }
+QCheckBox#cip { background: #161926; border: 1px solid #2b3044; border-radius: 9px; padding: 8px 12px; color: #9aa3b8; }
+QCheckBox#cip:hover { border-color: #7c5cff; }
+QCheckBox#cip:focus { border-color: #b9a8ff; }
+QCheckBox#cip:checked { background: #2a2350; border-color: #7c5cff; color: #eef0f8; }
+QCheckBox#cip::indicator { width: 0; height: 0; }
 QListWidget, QTableWidget, QTreeWidget { background: #141722; border: 1px solid #262b3d; border-radius: 10px; gridline-color: #232738; alternate-background-color: #171a27; }
 QListWidget::item, QTreeWidget::item { padding: 6px; }
 QListWidget::item:selected, QTableWidget::item:selected, QTreeWidget::item:selected { background: #2a2350; }
@@ -63,7 +68,6 @@ QToolTip { background: #171a27; border: 1px solid #2b3044; }
 """
 
 _IKONLAR = {
-    "canli": '<circle cx="12" cy="12" r="3"/><path d="M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16"/>',
     "panel": '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/>',
     "kaynak": '<path d="M12 3v11M7 10l5 5 5-5M4 17v3h16v-3"/>',
     "analiz": '<path d="M3 12h4l3-8 4 16 3-8h4"/>',

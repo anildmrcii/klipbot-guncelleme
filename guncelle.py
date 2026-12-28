@@ -4,7 +4,7 @@ from pathlib import Path
 
 # Bu dala yazabilen, programin calistirdigi kodu belirler.
 DEPO = "https://github.com/anildmrcii/klipbot-guncelleme/archive/refs/heads/studio.zip"
-DOSYALAR = ("app.py", "ui.py", "canli.py", "klipbot.py", "yz.py", "marka.py", "guncelle.py")
+DOSYALAR = ("app.py", "ui.py", "klipbot.py", "yz.py", "marka.py", "guncelle.py")
 HEDEF = Path(__file__).resolve().parent
 
 
