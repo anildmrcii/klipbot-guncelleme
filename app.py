@@ -183,34 +183,38 @@ class Pencere(QMainWindow):
         h.setSpacing(0)
         yan = QFrame()
         yan.setObjectName("yan")
-        yan.setFixedWidth(104)
+        yan.setFixedWidth(232)
         yv = QVBoxLayout(yan)
-        yv.setContentsMargins(8, 8, 8, 4)
+        yv.setContentsMargins(14, 14, 14, 12)
         yv.setSpacing(4)
         lg = QLabel()
         lg.setPixmap(logo(36))
-        yv.addWidget(lg, 0, Qt.AlignHCenter)
+        ad_yazisi = QLabel("KlipBot")
+        ad_yazisi.setStyleSheet("font-size:20px;font-weight:700")
+        bas = satir(lg, ad_yazisi, None, bosluk=12)
+        bas.setContentsMargins(8, 0, 0, 10)
+        yv.addLayout(bas)
         self.yigin = QStackedWidget()
         self.navlar = {}
         grup = QButtonGroup(self)
         for ad, baslik in SAYFALAR:
-            d = QToolButton()
-            d.setText(baslik)
+            if ad == "ayarlar":  # ayar sayfalari altta ayri grup
+                yv.addStretch(1)
+                cizgi = QFrame()
+                cizgi.setFixedHeight(1)
+                cizgi.setStyleSheet("background:#2b3044")
+                yv.addWidget(cizgi)
+            d = QPushButton("   " + baslik)
             d.setIcon(ikon(ad, "#b9a8ff"))
-            d.setIconSize(QSize(20, 20))
-            d.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+            d.setIconSize(QSize(24, 24))
             d.setCheckable(True)
             d.setCursor(Qt.PointingHandCursor)
-            d.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-            d.setMinimumHeight(44)  # kucuk pencerede sikisabilsin
-            d.setMaximumHeight(72)  # daha uzun olunca ikonla yazi kopuyor
             d.clicked.connect(lambda _=False, a=ad: self.git(a))
             grup.addButton(d)
-            yv.addWidget(d, 10)  # bos yer once dugmelere, kalani aralara
-            yv.addStretch(1)
+            yv.addWidget(d)
             self.navlar[ad] = d
-        yan.setStyleSheet("QToolButton{background:transparent;border:0;border-radius:10px;padding:2px;color:#9aa3b8}"
-                          "QToolButton:hover{background:#1d2132}QToolButton:checked{background:#2a2350;color:#eef0f8}")
+        yan.setStyleSheet("QPushButton{background:transparent;border:0;border-radius:12px;padding:0 14px;text-align:left;font-size:17px;font-weight:600;color:#c3c9da}"
+                          "QPushButton:hover{background:#1d2132}QPushButton:focus{border:2px solid #b9a8ff}QPushButton:checked{background:#2a2350;color:#ffffff}")
         h.addWidget(yan)
         sag = QVBoxLayout()
         sag.setSpacing(0)
@@ -1175,11 +1179,9 @@ class Pencere(QMainWindow):
         self.menu_olcekle()
 
     def menu_olcekle(self):
-        ikon_, yazi = (30, 14) if self.height() >= 720 else (18, 11)
+        boy = 52 if self.height() >= 640 else 38
         for d in getattr(self, "navlar", {}).values():
-            if d.iconSize().width() != ikon_ or not d.styleSheet():
-                d.setIconSize(QSize(ikon_, ikon_))
-                d.setStyleSheet(f"font-size:{yazi}px")
+            d.setFixedHeight(boy)
 
     def closeEvent(self, olay):
         if kb.DURUM["aktif"] and not self.sor("Bir iş sürüyor. Yine de kapatılsın mı?"):
