@@ -22,6 +22,38 @@ TARZLAR = [("Komik anlar", "Komik tepkileri ve gülmeleri öne al."), ("Aksiyon"
            ("Kısa ve hızlı", "Uzun bekleyişleri at, sadece vuruş anını al."), ("Sakin anları at", "Sessiz ve sıradan anlara düşük puan ver.")]
 
 
+AYLAR = "Oca Şub Mar Nis May Haz Tem Ağu Eyl Eki Kas Ara".split()
+GUNLER = "Pzt Sal Çar Per Cum Cmt Paz".split()
+
+
+def sure_yaz(sn):
+    sa, dk = divmod(int(sn) // 60, 60)
+    return f"{sa} sa {dk} dk" if sa else f"{dk} dk"
+
+
+def saat_(t):
+    return time.strftime("%H:%M", time.localtime(t))
+
+
+def yayin_hucreleri(y):
+    """Yayin satiri: tarih, saat araligi, sure, izlenme."""
+    t, tarih, aralik = y.get("tarih"), "", ""
+    if t:
+        z = time.localtime(t)
+        tarih = f"{z.tm_mday} {AYLAR[z.tm_mon - 1]} {GUNLER[z.tm_wday]}"
+        aralik = f"{saat_(t)} – {saat_(t + y['sure'])}"
+    izlenme = y.get("izlenme")
+    return [tarih, aralik, sure_yaz(y["sure"]), "" if izlenme is None else f"{izlenme:,}".replace(",", ".")]
+
+
+def saat_araligi(y, kat):
+    """Kategorinin yayinda oynandigi saatler; tarih yoksa bos."""
+    t = y.get("tarih")
+    if not t:
+        return ""
+    return ", ".join(f"{saat_(t + b)} – {saat_(t + s)}" for b, s in y.get("araliklar", {}).get(kat, []))
+
+
 def uyanik_tut(acik):
     if os.name == "nt":
         import ctypes
@@ -373,8 +405,9 @@ class Pencere(QMainWindow):
         self.k_oyunlar.setMinimumHeight(360)
         self.k_oyunlar.setIconSize(QSize(96, 54))
         self.k_yayinlar = QTreeWidget()
-        self.k_yayinlar.setHeaderLabels(["Yayın / kategori (çift tıkla işle)", "Süre"])
-        self.k_yayinlar.setColumnWidth(0, 500)
+        self.k_yayinlar.setHeaderLabels(["Yayın / kategori (çift tıkla işle)", "Tarih", "Saat aralığı", "Süre", "İzlenme"])
+        for i, en in enumerate((380, 140, 260, 140)):
+            self.k_yayinlar.setColumnWidth(i, en)
         self.k_yayinlar.setMinimumHeight(460)
         self.k_yayinlar.setIconSize(QSize(112, 63))
         self.k_yayinlar.itemDoubleClicked.connect(self.yayin_secildi)
@@ -415,10 +448,12 @@ class Pencere(QMainWindow):
             self.imza["yayin"] = yayinlar
             self.k_yayinlar.clear()
             for i, y in enumerate(yayinlar):
-                ust = QTreeWidgetItem([f"{y['kaynak']} · {y['baslik']}", f"{y['sure'] // 60} dk"])
+                ust = QTreeWidgetItem([f"{y['kaynak']} · {y['baslik']}"] + yayin_hucreleri(y))
                 for kat, sn in y["kategoriler"]:
-                    c = QTreeWidgetItem([kat, f"{sn // 60} dk"])
+                    pay = f" · %{round(100 * sn / y['sure'])}" if y["sure"] else ""
+                    c = QTreeWidgetItem([kat, "", saat_araligi(y, kat), sure_yaz(sn) + pay])
                     c.setData(0, Qt.UserRole, (i, kat))
+                    c.setToolTip(2, c.text(2))  # parcali yayinda araliklar sigmayabilir
                     ust.addChild(c)
                 self.k_yayinlar.addTopLevelItem(ust)
                 self.resim(ust, y["gorsel"])

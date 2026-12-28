@@ -1888,7 +1888,7 @@ def oyunlari_tara(saat=None, ne=None):
         TARAMA["oyunlar"] = oyunlar
     DURUM["tur"] = ne
     DURUM["yayinlar"] = [{**{k: y[k] for k in ("kaynak", "baslik", "sure", "gorsel")},
-                          "tarih": y.get("bilgi", {}).get("zaman"), "kategoriler": kategori_ozeti(y)} for y in yayinlar]
+                          "tarih": y.get("bilgi", {}).get("zaman"), "izlenme": y.get("izlenme"), "araliklar": y.get("kategoriler", {}), "kategoriler": kategori_ozeti(y)} for y in yayinlar]
     DURUM["oyunlar"] = sorted(([o, len(g["linkler"]) + len(g["dosyalar"]), g.get("gorseller", [])[:4],
                                 g.get("bilgi", []) + [{"gorsel": "", "baslik": d[3], "kim": "Discord", "izlenme": None} for d in g["dosyalar"]]]
                                for o, g in oyunlar.items()), key=lambda x: -x[1])
@@ -1909,7 +1909,7 @@ def yayinlari_listele(a, en_cok=8):
             liste = y.extract_info(f"https://www.twitch.tv/{a['twitch']}/videos?filter=archives&sort=time",
                                    download=False).get("entries") or []
         sonuc += [{"kaynak": "Twitch", "url": e["url"], "baslik": e.get("title") or "Yayın", "sure": int(e.get("duration") or 0),
-                   "gorsel": e.get("thumbnail") or ((e.get("thumbnails") or [{}])[-1].get("url")) or "", "kategori": ""} for e in list(liste)[:en_cok]]
+                   "gorsel": e.get("thumbnail") or ((e.get("thumbnails") or [{}])[-1].get("url")) or "", "kategori": "", "izlenme": e.get("view_count")} for e in list(liste)[:en_cok]]
     except Exception as h:
         log("Twitch yayin listesi alinamadi:", str(h)[:200])
     try:
@@ -1931,6 +1931,7 @@ def kick_yayinlari(veri, kanal):
         sonuc.append({"kaynak": "Kick", "url": f"https://kick.com/{kanal}/videos/{kimlik}",
                       "baslik": v.get("session_title") or "Yayın", "sure": int((v.get("duration") or 0) / 1000),
                       "gorsel": (v.get("thumbnail") or {}).get("src") or "",
+                      "izlenme": v.get("views", (v.get("video") or {}).get("views")),
                       "kategori": ((v.get("categories") or [{}])[0] or {}).get("name") or ""})
     return sonuc
 
