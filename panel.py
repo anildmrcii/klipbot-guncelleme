@@ -237,7 +237,7 @@ GOVDE = """
 <nav class="ray" aria-label="Araçlar"><button type="button" data-sekme="klip"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM10 9l5 3-5 3z"/></svg>Klipler</button><button type="button" data-sekme="efekt"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></svg>Efektler</button><button type="button" data-sekme="gecis"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h7v14H3zM14 5h7v14h-7zM8 12h8"/></svg>Geçişler</button><button type="button" data-sekme="yazi"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 6h14M12 6v13"/></svg>Yazı</button><button type="button" data-sekme="ses"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg>Sesler</button></nav>
 <aside aria-label="Kütüphane">
 <div class="sekme" id="t-klip"><h2>Klip havuzu</h2><textarea id="linkler" rows="3" aria-label="Klip linkleri" placeholder="Klip linkleri (her satıra bir tane)"></textarea>
-<span class="soluk">Linki yapıştırınca hemen başlar. Elle yazdıysan Enter'a bas.</span><ul id="havuz"></ul></div>
+<button type="button" class="ana" id="linkekle">Linkleri ekle</button><span class="soluk" id="linkdurum" role="status">Twitch ya da Kick klip linklerini yaz, "Linkleri ekle"ye bas.</span><ul id="havuz"></ul></div>
 <div class="sekme" id="t-efekt"><h2>Vuruş efektleri</h2><p class="soluk klipsiz">Bir edit açınca ve zaman çizgisinden klip seçince burası dolar.</p><div class="kliplik"><small class="soluk">Seçili klip için işaretle ya da zaman çizgisindeki klibin üstüne sürükle.</small>
 <input id="p-ara" type="search" placeholder="Efekt ara (ör. neon, oha, ayna)" aria-label="Efekt ara">
 <div id="p-vurus"><details open><summary>Temel</summary><div><label><input type="checkbox" value="tekrar">Yavaş çekim tekrar</label><label><input type="checkbox" value="kademe">Sert yakınlaşma</label><label><input type="checkbox" value="parazit">Parazit</label><label><input type="checkbox" value="sarsinti">Sarsıntı</label><label><input type="checkbox" value="buyutec">Büyüteç</label><label><input type="checkbox" value="donenyuz">Dönen yüz</label><label><input type="checkbox" value="emoji">Emoji</label><label><input type="checkbox" value="renkbar">Renk barları</label><label><input type="checkbox" value="negatif">Negatif flaş</label><label><input type="checkbox" value="ayna">Ayna</label><label><input type="checkbox" value="yavaszum">Yavaş zum</label><label><input type="checkbox" value="donme">Sallanan kamera</label><label><input type="checkbox" value="bulanik">Bulanık patlama</label><label><input type="checkbox" value="piksel">Pikselleşme</label><label><input type="checkbox" value="siyahbeyaz">Siyah beyaz an</label><label><input type="checkbox" value="kirmizi">Kırmızı ekran</label><label><input type="checkbox" value="vinyet">Kararan kenarlar</label><label><input type="checkbox" value="cizgi">Çizgi film kenarı</label><label><input type="checkbox" value="flas">Çakar flaş</label></div></details><!--efekt--></div></div></div>
@@ -735,12 +735,12 @@ $('ses-aktar').onclick = async () => {
 let bekleyen = false;  // is surerken eklenen link sirasini bekler
 function elleBaslat() {
   const l = $('linkler').value;
-  if (!/(twitch\.tv|kick\.com)\//i.test(l)) return;
+  if (!/(twitch\.tv|kick\.com)\//i.test(l)) { $('linkdurum').textContent = 'Twitch ya da Kick klip linki yaz.'; return; }
   bekleyen = $('olustur').disabled;
+  $('linkdurum').textContent = bekleyen ? 'Süren iş bitince eklenecek.' : 'Klipler indiriliyor…';
   if (!bekleyen) baslat(l);
 }
-$('linkler').onpaste = () => setTimeout(elleBaslat, 200);
-$('linkler').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); elleBaslat(); } };
+$('linkekle').onclick = elleBaslat;
 $('gonder').onclick = async () => { if (confirm(ad + ' Discord kanalına gönderilsin mi?')) await gonder('/gonder', {ad: ad + '.mp4'}); };
 $('haric').onclick = async () => { await gonder('/haric', {id: proje.parcalar[sec].klip.replace(/\.[^.]+$/, '')}); alert('Bu klip sonraki editlerde kullanılmayacak.'); };
 async function ayarYolla(yol) { const r = await gonder(yol, new URLSearchParams(new FormData($('ayar')))); await yukle(ad); return r; }
