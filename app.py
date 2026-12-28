@@ -348,10 +348,13 @@ class Pencere(QMainWindow):
     # ---------- kaynak ----------
     def s_kaynak(self):
         s, v = sayfa("Kaynak", "Kanalları tara, oyunu ya da yayın kategorisini seç; istersen link yapıştır.")
-        self.k_saat = QSpinBox()
-        self.k_saat.setRange(1, 720)
-        self.k_saat.setValue(kb.ayarlar()["saat"])
-        self.k_saat.setSuffix(" saat")
+        self.k_saat = QComboBox()
+        secenekler = {24: "Son 24 saat", 72: "Son 3 gün", 168: "Son 7 gün", 720: "Son 30 gün"}
+        kayitli = kb.ayarlar()["saat"]
+        secenekler.setdefault(kayitli, f"Son {kayitli} saat")  # Ayarlar'dan girilen ozel deger
+        for saat, yazi in sorted(secenekler.items()):
+            self.k_saat.addItem(yazi, saat)
+        self.k_saat.setCurrentIndex(self.k_saat.findData(kayitli))
         ekle(v, satir(etiket("Geriye dönük", "soluk", False), self.k_saat,
                       dugme("Klipleri tara", lambda: self.tara("klip"), "ana"),
                       dugme("Geçmiş yayınları tara", lambda: self.tara("yayin"), "ana"), None))
@@ -375,8 +378,8 @@ class Pencere(QMainWindow):
         return s
 
     def tara(self, ne):
-        self.ayar_yaz(saat=self.k_saat.value())
-        self.baslat(self.k_saat.value(), ne, is_=kb.oyunlari_tara, git=None)
+        self.ayar_yaz(saat=self.k_saat.currentData())
+        self.baslat(self.k_saat.currentData(), ne, is_=kb.oyunlari_tara, git=None)
 
     def link_isle(self):
         metin = self.k_link.toPlainText().strip()
