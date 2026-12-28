@@ -224,8 +224,9 @@ button.yayin:disabled{opacity:1}button.yayin img{width:192px;flex:none;aspect-ra
 #bulunanlar{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
 #bulunanlar img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}#bulunanlar span{display:block;padding:8px 10px;overflow:hidden}
 #bulunanlar .simdi{border-color:#4fd1b5}
-#liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
-#liste li{background:#1b2029;border:1px solid #2a303b;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+#liste,#bitenliste{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+#liste li,#bitenliste li{background:#1b2029;border:1px solid #2a303b;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+#bitenliste video{width:100%;height:380px;object-fit:contain;background:#000;border-radius:8px}
 #liste .kapak{width:100%;aspect-ratio:1;object-fit:cover;background:#000;border-radius:8px}
 .izgara{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;max-width:1200px;margin:auto;align-items:start}
 .izgara .genis{grid-column:1/-1}
@@ -243,6 +244,7 @@ pre{white-space:pre-wrap;font-size:11px;color:#9aa4b5;margin:0}
 
 GOVDE = """
 <header><span class="logo">Klip<b>Bot</b></span><nav class="ust" aria-label="Çalışma alanı"><a href="#kurgu">Kurgu</a><a href="#editler">Projeler</a>
+<a href="#bitenler">Biten editler</a>
 <a href="#islem">İşlem</a>
 <a href="#ayarlar">Ayarlar</a></nav><strong id="editad" class="soluk"></strong><span class="bos-yer"></span>
 <label class="yan" style="gap:8px">Aralık<select id="saat" style="width:130px"><option value="24">Son 24 saat</option>
@@ -317,6 +319,8 @@ GOVDE = """
 <div class="sayfa" id="s-editler" hidden><div class="dar"><h1>Projeler</h1>
 <p class="soluk">Her edit klipleri, sırası ve kesim noktalarıyla saklanır. Düzenleme yeni sürüm olur; eskisi silinmez.</p><ul id="liste"></ul></div></div>
 
+<div class="sayfa" id="s-bitenler" hidden><div class="dar"><h1>Biten editler</h1>
+<p class="soluk">En son biten en üstte. Oynatmak için videoya bas.</p><ul id="bitenliste"></ul></div></div>
 <div class="sayfa" id="s-ayarlar" hidden><form id="ayar" novalidate>
 <input type="hidden" name="kutular" value="hareketli_banner fragman efekt otomatik oto_gonder muzik gecis gecis_sesi vurus_sesi kamera_zoom yuz_tepkisi kanca_yazi sohbet_goster fx_tekrar fx_kademe fx_parazit fx_sarsinti fx_buyutec fx_donenyuz fx_emoji fx_renkbar fx_negatif fx_ayna fx_yavaszum fx_donme fx_bulanik fx_piksel fx_siyahbeyaz fx_kirmizi fx_vinyet fx_cizgi fx_flas <!--kutular-->">
 <nav aria-label="Ayar bölümleri"><button type="button" data-bolum="kanal" aria-pressed="false">Kanallar ve Discord<small>Twitch, Kick, bot</small></button><button type="button" data-bolum="video" aria-pressed="false">Video<small>Biçim, süre, kurgu</small></button><button type="button" data-bolum="marka" aria-pressed="false">Marka<small>Logo ve bannerlar</small></button><button type="button" data-bolum="ses" aria-pressed="false">Ses ve geçiş<small>Müzik, ses efekti</small></button><button type="button" data-bolum="efekt" aria-pressed="false">Efektler<small>Vuruş efektleri</small></button><button type="button" data-bolum="yz" aria-pressed="false">Yapay zekâ<small>Seçim kuralların</small></button></nav>
@@ -435,7 +439,7 @@ for (const olay of ['loadstart', 'loadedmetadata', 'canplay', 'playing', 'stalle
   gonder('/iz', {m: olay + ' hazir=' + v.readyState + ' ag=' + v.networkState + (v.error ? ' hata=' + v.error.code + ' ' + v.error.message : '') +
     ' h264=' + v.canPlayType('video/mp4; codecs="avc1.64002A, mp4a.40.2"')});
 });
-const SAYFALAR = ['kurgu', 'yayin', 'klip', 'islem', 'editler', 'ayarlar'];
+const SAYFALAR = ['kurgu', 'yayin', 'klip', 'islem', 'editler', 'bitenler', 'ayarlar'];
 function sekme(ad_) {
   for (const b of document.querySelectorAll('.ray button')) b.setAttribute('aria-pressed', b.dataset.sekme === ad_);
   for (const x of document.querySelectorAll('.sekme')) x.hidden = x.id !== 't-' + ad_;
@@ -445,6 +449,7 @@ function sayfaSec() {
   const s = SAYFALAR.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'kurgu';
   for (const x of SAYFALAR) $('s-' + x).hidden = x !== s;
   $('videoyap').hidden = s !== 'kurgu';
+  if (s !== 'bitenler') for (const v of $('bitenliste').querySelectorAll('video')) v.pause();
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('secili', a.hash === '#' + s));
 }
 addEventListener('hashchange', sayfaSec);
@@ -462,7 +467,7 @@ async function yukle(acilacak) {
   f.elements.discord_token.value = '';
   f.elements.discord_token.placeholder = veri.token_var ? 'kayıtlı (değiştirmek için yaz)' : 'Bot sekmesindeki Token';
   $('saat').value = [24, 168, 720].includes(veri.ayar.saat) ? veri.ayar.saat : 24;
-  markaCiz(); listeCiz();
+  markaCiz(); listeCiz(); bitenCiz();
   // acilista bos gelir; yalniz acik edit ya da bu oturumda yeni olusturulan yuklenir
   const hedef = veri.editler.find(x => x.ad === acilacak) || (oncekiler && veri.editler.find(x => !oncekiler.has(x.ad)));
   if (hedef) await ac(hedef.ad); else { ad = ''; proje = null; $('oynatici').removeAttribute('src'); $('oynatici').load(); videoGoster(); ciz(); }
@@ -504,11 +509,35 @@ function listeCiz() {
       await ac(x.ad); location.hash = 'kurgu'; }}));
     if (x.video) dugmeler.append(el('button', 'Bilgisayara kaydet', {onclick: async () => { const r = await gonder('/aktar', {ad: x.ad}); if (r.mesaj) alert(r.mesaj); }}));
     li.append(el('img', '', {src: '/kapak/' + encodeURIComponent(x.ad) + '?v=' + x.zaman, alt: '', loading: 'lazy', className: 'kapak'}),
-      el('strong', x.oyun || x.ad, {title: x.ad}), el('span', [new Date(x.zaman * 1000).toLocaleString('tr-TR', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'}),
+      el('strong', x.oyun || x.ad, {title: x.ad}), el('span', [tarih(x),
       x.sure ? x.sure + ' sn' : '', x.video ? '' : 'video henüz oluşturulmadı'].filter(Boolean).join(' · '), {className: 'soluk'}), dugmeler);
     return li;
   }));
   if (!veri.editler.length) $('liste').append(el('li', 'Henüz proje yok. Yayınları ya da klipleri tara.'));
+}
+const tarih = x => new Date(x.zaman * 1000).toLocaleString('tr-TR', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'});
+let bitenAnahtar;
+function bitenCiz() {
+  const bitenler = veri.editler.filter(x => x.video), anahtar = JSON.stringify(bitenler);
+  if (anahtar === bitenAnahtar) return;  // liste degismediyse oynayan video basa sarmasin
+  bitenAnahtar = anahtar;
+  $('bitenliste').replaceChildren(...bitenler.map(x => {
+    const li = el('li'), dugmeler = el('div', '', {className: 'arac'});
+    const v = el('video', '', {controls: true, preload: 'none', poster: '/kapak/' + encodeURIComponent(x.ad) + '?v=' + x.zaman,
+      src: '/edit/' + encodeURIComponent(x.ad + '.mp4') + '?v=' + x.zaman});
+    v.onplay = () => { for (const d of $('bitenliste').querySelectorAll('video')) if (d !== v) d.pause(); };
+    dugmeler.append(el('button', 'Bilgisayara kaydet', {className: 'ana', onclick: async () => { const r = await gonder('/aktar', {ad: x.ad}); if (r.mesaj) alert(r.mesaj); }}),
+      el('button', "Discord'a gönder", {onclick: async e => {
+        if (!confirm(x.ad + ' Discord kanalına gönderilsin mi?')) return;
+        const b = e.target;
+        b.disabled = true; b.textContent = 'Gönderiliyor…';
+        try { const r = await gonder('/gonder', {ad: x.ad + '.mp4'}); if (r.mesaj) alert(r.mesaj); }
+        finally { b.textContent = "Discord'a gönder"; b.disabled = false; }
+      }}));
+    li.append(v, el('strong', x.oyun || x.ad, {title: x.ad}), el('span', [tarih(x), x.sure ? x.sure + ' sn' : ''].filter(Boolean).join(' · '), {className: 'soluk'}), dugmeler);
+    return li;
+  }));
+  if (!bitenler.length) $('bitenliste').append(el('li', 'Henüz biten edit yok.'));
 }
 async function ac(yeni) {
   ad = yeni; sec = 0; gecmis = []; kirli = false;
