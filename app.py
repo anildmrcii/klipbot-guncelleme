@@ -1,5 +1,5 @@
 """KlipBot: yerel Windows penceresi (Qt). Motor klipbot.py'de."""
-import json, os, shutil, sys, threading, time, traceback
+import json, os, shutil, subprocess, sys, threading, time, traceback
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, QSize, Signal, QAbstractNativeEventFilter
@@ -932,6 +932,10 @@ class Pencere(QMainWindow):
         def bitti(yeni, hata):
             if hata:
                 self.u_durum.setText(f"Güncelleme alınamadı: {hata}")
+            elif yeni and not sessiz and not kb.DURUM["aktif"] and not getattr(self, "_iniyor", False):
+                self.u_durum.setText("Güncelleme indi, KlipBot yeniden açılıyor…")
+                self.yeniden = True
+                QTimer.singleShot(1200, self.close)
             elif yeni:
                 self.u_durum.setText("Güncelleme indi. Programı kapatıp açınca geçerli olur.")
                 self.uyar(self.u_durum.text())
@@ -1158,17 +1162,27 @@ class Pencere(QMainWindow):
         olay.accept()
 
 
+def yeniden_baslat(kilit):
+    """Tek kopya kilidini birakip programi yeniden acar."""
+    if kilit:
+        import ctypes
+        ctypes.windll.kernel32.CloseHandle(ctypes.c_void_p(kilit))
+    subprocess.Popen([sys.executable, str(Path(__file__).resolve())])
+
+
 def main():
     if sys.stdout is None:  # pythonw: kutuphanelerin yazdiklari patlamasin
         sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")
     uygulama = QApplication(sys.argv)
     uygulama.setStyle("Fusion")
     uygulama.setStyleSheet(STIL)
+    kilit = None
     if os.name == "nt":
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("KlipBot.Studyo")  # gorev cubugu ikonu
         k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        k32.CreateMutexW(None, False, "KlipBotTekKopya")
+        k32.CreateMutexW.restype = ctypes.c_void_p
+        kilit = k32.CreateMutexW(None, False, "KlipBotTekKopya")
         if ctypes.get_last_error() == 183:
             QMessageBox.information(None, "KlipBot", "KlipBot zaten açık.")
             return
@@ -1183,7 +1197,10 @@ def main():
         p.model_indir()
     if not kb.ayarlar().get("asistan_goruldu"):
         p.asistan()
-    sys.exit(uygulama.exec())
+    kod = uygulama.exec()
+    if getattr(p, "yeniden", False):
+        yeniden_baslat(kilit)
+    sys.exit(kod)
 
 
 if __name__ == "__main__":
