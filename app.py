@@ -159,6 +159,10 @@ TEMEL_EFEKTLER = {"sarsinti": "Sarsıntı", "bulanik": "Bulanık", "kirmizi": "K
                   "siyahbeyaz": "Siyah beyaz", "cizgi": "Çizgi film", "kademe": "Kademeli zum"}
 
 
+MENU_RENK = {"panel": "#b9a8ff", "kaynak": MAVI, "analiz": MINT, "kurgu": "#ff8a5c", "editler": "#ff6b9d",
+             "zeka": SARI, "ayarlar": "#b9a8ff", "gecmis": MAVI, "kurulum": MINT}
+
+
 class Cip(QCheckBox):
     """Ac/kapa cipi: acikken mor ve isaretli, her yerine tiklanir."""
 
@@ -234,19 +238,19 @@ class Pencere(QMainWindow):
                 yv.addStretch(1)
                 cizgi = QFrame()
                 cizgi.setFixedHeight(1)
-                cizgi.setStyleSheet("background:#2b3044")
+                cizgi.setStyleSheet("background:#3a3275")
                 yv.addWidget(cizgi)
             d = QPushButton("   " + baslik)
-            d.setIcon(ikon(ad, "#b9a8ff"))
-            d.setIconSize(QSize(24, 24))
+            d.setIcon(kutu_ikon(ad, MENU_RENK[ad]))
+            d.setIconSize(QSize(32, 32))
             d.setCheckable(True)
             d.setCursor(Qt.PointingHandCursor)
             d.clicked.connect(lambda _=False, a=ad: self.git(a))
             grup.addButton(d)
             yv.addWidget(d)
             self.navlar[ad] = d
-        yan.setStyleSheet("QPushButton{background:transparent;border:0;border-radius:12px;padding:0 14px;text-align:left;font-size:17px;font-weight:600;color:#c3c9da}"
-                          "QPushButton:hover{background:#1d2132}QPushButton:focus{border:2px solid #b9a8ff}QPushButton:checked{background:#2a2350;color:#ffffff}")
+        yan.setStyleSheet("QPushButton{background:transparent;border:0;border-radius:12px;padding:0 10px;text-align:left;font-size:17px;font-weight:600;color:#f4f2ff}"
+                          "QPushButton:hover{background:#231d4a}QPushButton:focus{border:2px solid #b9a8ff}QPushButton:checked{background:#3b2a8c;color:#ffffff}")
         h.addWidget(yan)
         sag = QVBoxLayout()
         sag.setSpacing(0)
@@ -350,10 +354,14 @@ class Pencere(QMainWindow):
     def s_panel(self):
         s, v = sayfa("Panel", "Tek tuşla: klipleri topla, en iyileri seç, 3 farklı edit hazırla.")
         self.p_sayilar = [etiket("0", "baslik") for _ in range(3)]
-        ekle(v, satir(*[kart("", n, etiket(a, "soluk")) for n, a in zip(self.p_sayilar,
-                    ("hazır video", "son işlenen klip", "yapay zeka kademesi (GB indirme)"))]))
+        kartlar = [kart("", n, etiket(a)) for n, a in zip(self.p_sayilar,
+                   ("hazır video", "son işlenen klip", "yapay zeka kademesi (GB indirme)"))]
+        for k, n, (r1, r2) in zip(kartlar, self.p_sayilar, (("#5b3be0", "#31215e"), ("#12735a", "#123f37"), ("#1f6fa8", "#24406b"))):
+            k.setStyleSheet(f"#kart{{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 {r1},stop:1 {r2});border:0}}")
+            n.setStyleSheet("font-size:36px;font-weight:800")
+        ekle(v, satir(*kartlar, bosluk=16))
         self.p_sonuc = etiket("", "bilgi")
-        self.p_otomatik = QCheckBox("Yayın bitince kendiliğinden edit hazırla")
+        self.p_otomatik = Anahtar("Yayın bitince kendiliğinden edit hazırla")
         self.p_otomatik.setChecked(kb.ayarlar()["otomatik"])
         self.p_otomatik.toggled.connect(lambda x: self.ayar_yaz(otomatik=x))
         ekle(v, kart("Hızlı başlat", satir(dugme("Otomatik başlat", self.otomatik_edit, "ana"),
@@ -365,8 +373,8 @@ class Pencere(QMainWindow):
 
     def klasor_dugmeleri(self):
         w = QWidget()
-        h = satir(*[dugme(f"📂  {ad}", lambda y=y: klasor_ac(y), ipucu=str(y)) for ad, y in
-                    (("Editler", kb.VIDEOLAR), ("Klipler", kb.KLIPLER), ("Tüm çıktılar", kb.CIKTI))], None)
+        h = satir(*[dugme(f"📂  {ad}", lambda y=y: klasor_ac(y), renk, str(y)) for ad, y, renk in
+                    (("Editler", kb.VIDEOLAR, "sari"), ("Klipler", kb.KLIPLER, "mint"), ("Tüm çıktılar", kb.CIKTI, "mavi"))], None)
         h.setContentsMargins(0, 0, 0, 0)
         w.setLayout(h)
         return w
@@ -525,7 +533,7 @@ class Pencere(QMainWindow):
     def analiz_tik(self):
         d = kb.DURUM
         for i, e in enumerate(self.a_adimlar):
-            renk = "#2a2350" if d["aktif"] and i == d["adim"] else "#17352c" if d["aktif"] and i < d["adim"] else "#232738"
+            renk = "#6d3fe0" if d["aktif"] and i == d["adim"] else "#0f7a55" if d["aktif"] and i < d["adim"] else "#272150"
             e.setStyleSheet(f"background:{renk}")
         self.a_bar.setValue(d["yuzde"])
         self.a_dur.setText("Devam et" if d.get("duraklat") else "Duraklat")
@@ -582,7 +590,7 @@ class Pencere(QMainWindow):
                 w.setMaxLength(60)
                 w.textEdited.connect(lambda x, a=ad: self.parca_yaz(a, x))
             elif tur == "kutu":
-                w = QCheckBox()
+                w = Anahtar()
                 w.toggled.connect(lambda x, a=ad: self.parca_yaz(a, x))
             else:
                 w = QComboBox()
@@ -888,7 +896,7 @@ class Pencere(QMainWindow):
                     g.addItems(list(kb.ROZET_YERLERI) if ad == "rozet_yeri" else ["dikey", "yatay"])
                     g.setCurrentText(a[ad])
                 elif isinstance(eski, bool):
-                    g = QCheckBox()
+                    g = Anahtar()
                     g.setChecked(a[ad])
                 elif isinstance(eski, int):
                     g = QSpinBox()
@@ -967,7 +975,7 @@ class Pencere(QMainWindow):
         v = QVBoxLayout(w)
         v.setContentsMargins(0, 16, 0, 0)
         v.setSpacing(12)
-        oto = QCheckBox("Açılışta güncellemeleri kendiliğinden al")
+        oto = Anahtar("Açılışta güncellemeleri kendiliğinden al")
         oto.setChecked(kb.ayarlar().get("oto_guncelle", True))
         oto.toggled.connect(lambda x: self.ayar_yaz(oto_guncelle=x))
         self.u_durum = etiket("Henüz denetlenmedi.", "bilgi")
