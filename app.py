@@ -12,6 +12,8 @@ import guncelle
 from ui import *
 
 KILIT = threading.Lock()
+# calisan kodun tarihi: guncelleme inse de yeniden acilana kadar degismez
+SURUM = time.strftime("%d.%m.%Y %H:%M", time.localtime(Path(__file__).stat().st_mtime))
 SAYFALAR = [("panel", "Panel"), ("kaynak", "Kaynak"), ("analiz", "Analiz"), ("kurgu", "Kurgu"),
             ("editler", "Editler"), ("zeka", "Zeka"), ("ayarlar", "Ayarlar"), ("gecmis", "Geçmiş"), ("kurulum", "Kurulum")]
 TARZLAR = [("Komik anlar", "Komik tepkileri ve gülmeleri öne al."), ("Aksiyon", "Çatışma ve gergin anları öne al."),
@@ -921,12 +923,16 @@ class Pencere(QMainWindow):
     def s_guncelleme(self):
         w = QWidget()
         v = QVBoxLayout(w)
+        v.setContentsMargins(0, 16, 0, 0)
+        v.setSpacing(12)
         oto = QCheckBox("Açılışta güncellemeleri kendiliğinden al")
         oto.setChecked(kb.ayarlar().get("oto_guncelle", True))
         oto.toggled.connect(lambda x: self.ayar_yaz(oto_guncelle=x))
         self.u_durum = etiket("Henüz denetlenmedi.", "bilgi")
-        ekle(v, etiket("KlipBot 2.0", "altbaslik"), oto,
-             satir(dugme("Güncellemeleri denetle", self.guncelleme_denetle, "ana"), None), self.u_durum, None)
+        k = kart("KlipBot 2.0", etiket(f"Açık olan sürüm: {SURUM}", "soluk", False), oto,
+                 satir(dugme("Güncellemeleri denetle", self.guncelleme_denetle, "ana"), None), self.u_durum)
+        k.setMaximumWidth(640)
+        ekle(v, k, None)
         return w
 
     def guncelleme_denetle(self, sessiz=False):
