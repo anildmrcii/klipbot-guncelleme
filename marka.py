@@ -33,8 +33,9 @@ def rozet(klasor):
 def kapanis(a, klasor, adresler=True):
     """1080x1920 kapanis karti: logo, yazi tasarimi, yayin adresleri.
 
-    adresler=False: alta Twitch/Kick bannerlari gelecek; ortada yalniz logo (yoksa kanal adi) kalir."""
-    s = Image.new("RGBA", (1080, 1920), (11, 13, 18, 255))
+    adresler=False: bannerli kapanis icin yalniz logo (yoksa kanal adi), seffaf zemin, icerige kirpili;
+    arka plani ve hareketi ffmpeg ekler."""
+    s = Image.new("RGBA", (1080, 1920), (11, 13, 18, 255 if adresler else 0))
     d = ImageDraw.Draw(s)
 
     def ortala(g, y):
@@ -55,4 +56,4 @@ def kapanis(a, klasor, adresler=True):
         d.text((540, 900), a["kanal_adi"][:24], font=yazi(72), fill=(241, 244, 255), anchor="mm")
     for y, metin in ((1450, f"twitch.tv/{a['twitch']}"), (1540, f"kick.com/{a['kick']}")) if adresler else ():
         d.text((540, y), metin, font=yazi(44), fill=(190, 198, 218), anchor="mm")
-    return s
+    return s if adresler else s.crop(s.getbbox())

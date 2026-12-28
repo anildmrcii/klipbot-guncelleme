@@ -1222,18 +1222,26 @@ def hareketli_banner(a):
 
 
 def kapanis_kur(a, cikti, kodek):
-    if all((cikti.parent / ad).exists() for ad in BANNERLAR):  # kartta adres yazilari yerine altta iki banner
+    if all((cikti.parent / ad).exists() for ad in BANNERLAR):  # hareketli kapanis: logo buyuyerek, bannerlar alttan gelir
         w, h = boyut(a)
         en = min(w - 80, 1000 if h > w else 700)
-        alt = h - en // 4 - round(h * 0.06)  # alttaki (Kick) bannerin ust kenari
+        alt = h - en // 4 - round(h * 0.06)  # alttaki (Kick) bannerin yeri
         gifler = [x for ad in BANNERLAR for x in ("-ignore_loop", "0", "-i", ad)]
-        return calistir(["ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", "60", "-t", "3", "-i", "kapanis.png",
-                         *gifler, "-f", "lavfi", "-t", "3", "-i", "anullsrc=r=48000:cl=stereo",
-                         "-filter_complex", f"[0:v]scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:0x0b0d12[z];"
-                         f"[1:v]scale={en}:-1[t];[2:v]scale={en}:-1[k];"
-                         f"[z][t]overlay=(W-w)/2:{alt - en // 4 - 25}:shortest=1[u];"
-                         f"[u][k]overlay=(W-w)/2:{alt}:shortest=1,fade=in:d=0.25,format=yuv420p,setsar=1[v]",
-                         "-map", "[v]", "-map", "3:a", *kodek, "-b:v", "8M", "-c:a", "aac", "-t", "3", cikti], cwd=cikti.parent)
+        x = "min(t/0.6,1)"  # yaylanarak buyur, sonra hafifce nefes alir
+        boy = f"{h / 1920:.4f}*(0.4+0.6*(1+2.7*pow({x}-1,3)+1.7*pow({x}-1,2))+0.025*sin(5*max(t-0.6,0)))"
+
+        def gel(hedef, an):  # alttan yerine kayar
+            return f"'{hedef}+({h}-{hedef})*pow(1-clip((t-{an})/0.5,0,1),3)'"
+
+        return calistir(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-t", "3.5", "-i", f"color=0x0b0d12:s={w}x{h}:r=60",
+                         "-loop", "1", "-framerate", "60", "-t", "3.5", "-i", "kapanis.png",
+                         *gifler, "-f", "lavfi", "-t", "3.5", "-i", "anullsrc=r=48000:cl=stereo", "-filter_complex",
+                         f"[1:v]format=rgba,scale=w='iw*{boy}':h='ih*{boy}':eval=frame,fade=in:d=0.35:alpha=1[l];"
+                         f"[2:v]scale={en}:-1[t];[3:v]scale={en}:-1[k];"
+                         f"[0:v][l]overlay=x='(W-w)/2':y='H*0.36-h/2':eval=frame[z];"
+                         f"[z][t]overlay=x=(W-w)/2:y={gel(alt - en // 4 - 25, 0.35)}:shortest=1[u];"
+                         f"[u][k]overlay=x=(W-w)/2:y={gel(alt, 0.55)}:shortest=1,format=yuv420p,setsar=1[v]",
+                         "-map", "[v]", "-map", "4:a", *kodek, "-b:v", "8M", "-c:a", "aac", "-t", "3.5", cikti], cwd=cikti.parent)
     calistir(["ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", "60", "-t", "2.5", "-i", "kapanis.png",
               "-f", "lavfi", "-t", "2.5", "-i", "anullsrc=r=48000:cl=stereo", "-vf",
               "scale={0}:{1}:force_original_aspect_ratio=decrease,pad={0}:{1}:(ow-iw)/2:(oh-ih)/2:0x07060d,".format(*boyut(a))
