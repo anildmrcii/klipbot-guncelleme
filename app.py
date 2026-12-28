@@ -12,6 +12,7 @@ import guncelle
 from ui import *
 
 KILIT = threading.Lock()
+BASLADI = time.time()
 # calisan kodun tarihi: guncelleme inse de yeniden acilana kadar degismez
 SURUM = time.strftime("%d.%m.%Y %H:%M", time.localtime(Path(__file__).stat().st_mtime))
 SAYFALAR = [("panel", "Panel"), ("kaynak", "Kaynak"), ("analiz", "Analiz"), ("kurgu", "Kurgu"),
@@ -939,6 +940,9 @@ class Pencere(QMainWindow):
         self.u_durum.setText("Denetleniyor…")
 
         def bitti(yeni, hata):
+            # acilista sessizce inmis surum de "bekliyor" sayilir: diskte yeni, calisan eski
+            yeni = yeni or [a for a in guncelle.DOSYALAR
+                            if (guncelle.HEDEF / a).is_file() and (guncelle.HEDEF / a).stat().st_mtime > BASLADI]
             if hata:
                 self.u_durum.setText(f"Güncelleme alınamadı: {hata}")
             elif yeni and not sessiz and not kb.DURUM["aktif"] and not getattr(self, "_iniyor", False):
