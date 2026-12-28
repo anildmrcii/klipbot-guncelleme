@@ -966,6 +966,22 @@ def ornek(alan, veri):
     ozel = KOK / str(veri) if str(veri).startswith("efektler/") else None
     iz = f"{alan}|{veri}|{ozel.stat().st_mtime if ozel else ''}"
     ad = hashlib.sha1(iz.encode()).hexdigest()[:12]
+    if alan in ("serit", "dalga"):  # zaman cizgisi: klibin saniye saniye kareleri / ses dalgasi
+        kaynak = KOK / "editler" / "klipler" / str(veri)
+        hedef = klasor / f"{ad}_{alan}.{'jpg' if alan == 'serit' else 'png'}"
+        if not hedef.exists():
+            sure, _, _, sesli = bilgi(kaynak)
+            n = max(1, round(sure))
+            if alan == "serit":
+                suzgec = ["-vf", f"fps=1,scale=80:45:force_original_aspect_ratio=increase,crop=80:45,tile={n}x1"]
+            elif sesli:
+                suzgec = ["-filter_complex", f"aformat=channel_layouts=mono,showwavespic=s={n * 20}x40:colors=0x8fe9c8:scale=sqrt"]
+            else:
+                raise ValueError("klipte ses yok")
+            gecici = hedef.with_name("tmp_" + hedef.name)
+            calistir(["ffmpeg", "-v", "error", "-y", "-i", kaynak, *suzgec, "-frames:v", "1", gecici])
+            gecici.replace(hedef)
+        return hedef
     if alan == "vses":
         if ozel:
             return ozel
@@ -1254,11 +1270,22 @@ def efekt_dagit(parcalar, a, havuz=None):
     return parcalar
 
 
-def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=1.0, filtre="", yazi="", vses="oto", yorumlar=(), stil=0):
+def vurus_ani(k, bas, son):
+    """Efektin kendiliginden basladigi an (parcanin basindan saniye)."""
+    return max(0.5, min(k.get("patlama", k["tepe"]) - bas, son - bas - 0.7))
+
+
+ELLE_ALANLARI = ("an", "ses_an", "yazi_bas", "yazi_sure")  # zaman cizgisinde suruklenen konumlar
+
+
+def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=1.0, filtre="", yazi="", vses="oto", yorumlar=(), stil=0, elle_an=None):
     """Tek klipten dikey parca: kurulum efektsiz, patlama aninda vurus, ardindan yuz tepkisi."""
     _, en, boy, sesli = bilgi(k["yol"])
     uz = son - bas
-    t = max(0.5, min(k.get("patlama", k["tepe"]) - bas, uz - 0.7))
+    elle_an = elle_an or {}
+    t = vurus_ani(k, bas, son)
+    if elle_an.get("an") is not None:
+        t = max(0.0, min(elle_an["an"], uz - 0.2))
     ses = "[0:a]" if sesli else "[1:a]"
     temel = "aresample=48000,aformat=channel_layouts=stereo"
     z1, z2 = t, min(uz, t + 1.2)
@@ -1477,11 +1504,15 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=
         metin.write_text(yazi, encoding="utf-8")
         sabit = elle or tur == "kanca"
         bitis = uz * 3 if sabit else z1 + 1.4
+        basla = 0 if sabit else z1
+        if elle_an.get("yazi_bas") is not None:
+            basla = elle_an["yazi_bas"]
+            bitis = basla + (elle_an.get("yazi_sure") or 1.4)
         renk_, cerceve, punto, y_dik, y_yatay = YAZI_STILLERI[stil]
         punto = min(punto, int(W * 0.92 / (0.66 * max(1, len(yazi)))))  # uzun yazi ekrandan tasmasin
         f += [f"[{son_g}]drawtext=fontfile=font.ttf:textfile={metin.name}:expansion=none:fontcolor={renk_}:fontsize={punto}:"
               f"{cerceve}:x=(w-tw)/2:y={y_yatay if genis else y_dik}:"
-              f"enable='between(t,{0 if sabit else z1:.3f},{bitis:.3f})'[gy]"]
+              f"enable='between(t,{basla:.3f},{bitis:.3f})'[gy]"]
         son_g = "gy"
     for i, (kim, mesaj) in enumerate(yorumlar):  # sohbet yorumlari patlamadan hemen sonra sirayla belirir
         satirlar = textwrap.wrap(mesaj, 34)
@@ -1514,14 +1545,15 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=
         n, v_son = n + 1, "vp"
     turler = (".mp3", ".wav", ".ogg", ".m4a")
     sesler = []
+    ses_an = z1 if elle_an.get("ses_an") is None else max(0.0, min(elle_an["ses_an"], uz - 0.1))
     if vses in ses_listesi("vurus"):  # klibe elle secilen ses, efekt olmasa da calar
-        sesler.append((["-i", KOK / vses], z1, 0.9))
+        sesler.append((["-i", KOK / vses], ses_an, 0.9))
     elif vses in GECIS_SESLERI:  # hazir seslerden elle secilen
-        sesler.append((["-f", "lavfi", "-i", GECIS_SESLERI[vses][2]], z1, 0.9))
+        sesler.append((["-f", "lavfi", "-i", GECIS_SESLERI[vses][2]], ses_an, 0.9))
     elif vses != "yok" and vurus != "sade" and a["vurus_sesi"]:
         ozel = rastgele(f"efektler/ses/{tur}", *turler) or rastgele("efektler/ses", *turler)
         sesler.append((["-t", "10", "-i", ozel] if ozel else
-                       ["-f", "lavfi", "-i", "aevalsrc=0.9*sin(2*PI*(45+90*exp(-9*t))*t)*exp(-4*t):s=48000:d=0.9"], z1, 0.9))
+                       ["-f", "lavfi", "-i", "aevalsrc=0.9*sin(2*PI*(45+90*exp(-9*t))*t)*exp(-4*t):s=48000:d=0.9"], ses_an, 0.9))
         if tepki:
             sesler.append((["-f", "lavfi", "-i", "anoisesrc=d=0.35:c=pink:r=48000:a=0.7,"
                             "afade=t=in:d=0.3,afade=t=out:st=0.3:d=0.05"], max(0.0, r1 - 0.3), 0.8))
@@ -1910,6 +1942,10 @@ def parcalari_dogrula(parcalar, havuz):
                       "yorum": yorum_numaralari(p.get("yorum"), len(k.get("sohbet", []))),
                       "stil": p.get("stil") if p.get("stil") in range(len(YAZI_STILLERI)) else 0,
                       "tepki": p.get("tepki") is True, "ses": max(0.0, min(ses, 150.0))})
+        for ad in ELLE_ALANLARI:
+            v = p.get(ad)
+            if isinstance(v, (int, float)) and 0 <= v < 3600:
+                sonuc[-1][ad] = round(float(v), 2)
     return sonuc
 
 
@@ -1969,7 +2005,7 @@ def render(ad, a, is_klasoru):
                 k, bas, son = sikistir(k, bas, son, is_klasoru / f"ara{i}.mp4", kodek)
             parca_kur(k, a, hedef, kodek, bas, son, p["tur"], p["vurus"], p["tepki"],
                       p.get("hiz", 1.0), p.get("filtre", ""), p.get("yazi", ""), p.get("vses", "oto"),
-                      [meta["sohbet"][n][1:] for n in p.get("yorum", [])], p.get("stil", 0))
+                      [meta["sohbet"][n][1:] for n in p.get("yorum", [])], p.get("stil", 0), p)
             ciktilar.append(hedef)
             secimler.append(p.get("gecis", "oto"))
             gsesler.append(p.get("gses", "oto"))

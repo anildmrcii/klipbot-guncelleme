@@ -2,8 +2,8 @@
 import json, os, shutil, subprocess, sys, threading, time, traceback
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer, QSize, Signal, QAbstractNativeEventFilter, QRectF
-from PySide6.QtGui import QAction, QIcon, QPixmap, QPainter, QPainterPath, QColor, QPen
+from PySide6.QtCore import Qt, QTimer, QSize, Signal, QAbstractNativeEventFilter, QRectF, QUrl
+from PySide6.QtGui import QShortcut, QKeySequence, QAction, QIcon, QPixmap, QPainter, QPainterPath, QColor, QPen
 from PySide6.QtWidgets import *
 
 import klipbot as kb
@@ -944,10 +944,57 @@ class Pencere(QMainWindow):
         v.addWidget(self.g_form)
         self.g_zaman = Zaman()
         self.g_zaman.secildi.connect(self.parca_sec)
-        ekle(v, kart("", self.g_zaman, satir(dugme("◀ Öne al", lambda: self.parca_tasi(-1)), dugme("Geriye al ▶", lambda: self.parca_tasi(1)),
-                                            dugme("Parçayı sil", self.parca_sil, "tehlike"),
-                                            dugme("♪ + Manuel ses efekti ekle", self.ses_ekle, "tehlike"), None,
-                                            etiket("Düzenlemek için zaman çizgisinde parçaya tıkla", "soluk", False))), None)
+        self.g_zaman.degisecek.connect(self.gecmise_yaz)
+        self.g_zaman.degisti.connect(lambda: self.parca_sec(self.secili))
+        self.g_zaman.konumlandi.connect(self.konuma_git)
+        self.g_zaman.gecis_secildi.connect(lambda i: (self.parca_sec(i), self.g_sekme.setCurrentIndex(1)))
+        self.g_zaman.menu.connect(self.zaman_menusu)
+        self.g_kaydirma = QScrollArea()
+        self.g_kaydirma.setWidget(self.g_zaman)
+        self.g_kaydirma.setWidgetResizable(True)
+        self.g_kaydirma.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.g_kaydirma.setFrameShape(QFrame.NoFrame)
+        self.g_kaydirma.viewport().setAutoFillBackground(False)
+        self.g_zaman.setAutoFillBackground(False)
+        self.g_kaydirma.setStyleSheet("QScrollArea { background: transparent }")
+        self.g_gecmis, self.g_ileri = [], []
+
+        def arac(yazi, is_, ipucu, kisayol=None):
+            d = dugme(yazi, is_, ipucu=ipucu + (f"  ({kisayol})" if kisayol else ""))
+            d.setStyleSheet("padding:5px 11px")
+            if kisayol:  # yalniz zaman cizgisi secili iken: yazi kutusunda tuslar normal calisir
+                e = QShortcut(QKeySequence(kisayol), self.g_zaman)
+                e.setContext(Qt.WidgetShortcut)
+                e.activated.connect(is_)
+            return d
+
+        self.g_oynat_tusu = arac("▶ Oynat", self.cizgi_oynat, "Zaman çizgisini oynat", "Space")
+        self.g_saat = etiket("00:00.0 / 00:00.0", "soluk", False)
+        self.g_olcek = QSlider(Qt.Horizontal)
+        self.g_olcek.setRange(6, 200)
+        self.g_olcek.setValue(int(self.g_zaman.px))
+        self.g_olcek.setFixedWidth(130)
+        self.g_olcek.setToolTip("Yakınlaştır  (Ctrl + fare tekeri)")
+        self.g_olcek.valueChanged.connect(self.g_zaman.yakinlastir)
+        for tus, is_ in (("Left", lambda: self.g_zaman.git(self.g_zaman.konum - 0.1)), ("Right", lambda: self.g_zaman.git(self.g_zaman.konum + 0.1)),
+                         ("Ctrl+Shift+Z", self.ileri_al)):
+            e = QShortcut(QKeySequence(tus), self.g_zaman)
+            e.setContext(Qt.WidgetShortcut)
+            e.activated.connect(is_)
+        cubuk = satir(arac("↶", self.geri_al, "Geri al", "Ctrl+Z"), arac("↷", self.ileri_al, "İleri al", "Ctrl+Y"),
+                      arac("✂ Böl", self.parca_bol, "Oynatma çizgisinden böl", "S"), arac("Çoğalt", self.parca_cogalt, "Seçili parçayı çoğalt", "Ctrl+D"),
+                      arac("Sil", self.parca_sil, "Seçili parçayı sil", "Delete"), arac("◀", lambda: self.parca_tasi(-1), "Parçayı öne al"),
+                      arac("▶", lambda: self.parca_tasi(1), "Parçayı geriye al"), arac("♪ Ses ekle", self.ses_ekle, "Kendi ses efektini ekle"),
+                      None, self.g_oynat_tusu, self.g_saat, None, etiket("Yakınlık", "soluk", False), self.g_olcek, bosluk=6)
+        ekle(v, kart("", cubuk, self.g_kaydirma), None)
+        self.g_oynat.cubuk.hide()  # konum zaman cizgisinden
+        self.g_oynat.zaman.hide()
+        self.g_oynat.tus.clicked.disconnect()
+        self.g_oynat.tus.clicked.connect(self.cizgi_oynat)
+        oynatici = self.g_oynat.oynat
+        oynatici.positionChanged.connect(self.kaynak_konumu)
+        oynatici.mediaStatusChanged.connect(self.kaynak_hazir)
+        self.g_bekleyen, self.g_calan = None, 0
         return s
 
     def istekle_edit(self):
@@ -979,6 +1026,9 @@ class Pencere(QMainWindow):
                 d.setChecked(d.veri == secili)
 
     def ornek_geldi(self, alan, veri, yol):
+        if alan in ("serit", "dalga"):
+            self.g_zaman.resimler[alan, veri] = QPixmap(yol)
+            return self.g_zaman.update()
         d = self.g_kutular.get((alan, veri))
         if not d:
             return
@@ -1026,12 +1076,23 @@ class Pencere(QMainWindow):
 
     def kurgu_ac(self, ad):
         self.kurgu_adi, self.secili = ad, 0
-        self.parcalar = [dict(p) for p in kb.proje_oku(ad)["parcalar"]]
+        proje = kb.proje_oku(ad)
+        self.parcalar = [dict(p) for p in proje["parcalar"]]
         self.g_edit.setCurrentText(ad)
-        video = kb.VIDEOLAR / f"{ad}.mp4"
         self.g_oynat.birak()
-        self.g_oynat.ac(video if video.exists() else None, basla=False)
+        self.g_bekleyen = None
+        self.g_gecmis.clear()
+        self.g_ileri.clear()
+        self.g_zaman.kaynak = proje.get("havuz", {})
+        self.g_zaman.konum = 0.0
+        for klip in {p.get("klip") for p in self.parcalar}:
+            if klip and (kb.KOK / "editler" / "klipler" / klip).is_file():
+                self.ornekci.iste("serit", klip, once=True)
+                self.ornekci.iste("dalga", klip, once=True)
         self.parca_sec(0)
+        en = self.g_kaydirma.viewport().width() - Zaman.SOL - 30  # proje cizgiye sigsin
+        self.g_olcek.setValue(int(en / max(1.0, self.g_zaman.toplam())))
+        self.konuma_git(0.0, cal=False)
 
     def secenekler(self, ad):
         hazir_ses = [(v[0], k) for k, v in kb.GECIS_SESLERI.items()]
@@ -1071,24 +1132,159 @@ class Pencere(QMainWindow):
                     w.setChecked(bool(deger))
                 w.blockSignals(False)
         self.g_zaman.doldur(self.parcalar, self.secili)
+        self.saati_yaz()
         self.doseme_doldur()
 
     def parca_yaz(self, ad, deger):
         if self.parcalar:
+            if self.parcalar[self.secili].get(ad) != deger:
+                self.gecmise_yaz((self.secili, ad) if ad == "yazi" else None)
             self.parcalar[self.secili][ad] = deger
-            if ad in ("bas", "son", "yazi", "vurus", "vses", "hiz"):
+            if ad in ("bas", "son", "yazi", "vurus", "vses", "hiz", "gecis"):
                 self.g_zaman.doldur(self.parcalar, self.secili)
+                self.saati_yaz()
+
+    # geri al / ileri al
+    def gecmise_yaz(self, anahtar=None):
+        if anahtar is not None and self.g_gecmis and self.g_gecmis[-1][2] == anahtar:
+            return  # yazi yazarken her harf ayri adim olmasin
+        self.g_gecmis.append((json.dumps(self.parcalar), self.secili, anahtar))
+        del self.g_gecmis[:-100]
+        self.g_ileri.clear()
+
+    def _gecmisten(self, al, koy):
+        if al:
+            koy.append((json.dumps(self.parcalar), self.secili, None))
+            veri, secili, _ = al.pop()
+            self.parcalar = json.loads(veri)
+            self.parca_sec(min(secili, len(self.parcalar) - 1))
+
+    def geri_al(self):
+        self._gecmisten(self.g_gecmis, self.g_ileri)
+
+    def ileri_al(self):
+        self._gecmisten(self.g_ileri, self.g_gecmis)
 
     def parca_tasi(self, yon):
         i, j = self.secili, self.secili + yon
         if 0 <= j < len(self.parcalar):
+            self.gecmise_yaz()
             self.parcalar[i], self.parcalar[j] = self.parcalar[j], self.parcalar[i]
             self.parca_sec(j)
 
     def parca_sil(self):
         if len(self.parcalar) > 1:
+            self.gecmise_yaz()
             del self.parcalar[self.secili]
             self.parca_sec(min(self.secili, len(self.parcalar) - 1))
+
+    def parca_cogalt(self):
+        if self.parcalar:
+            self.gecmise_yaz()
+            self.parcalar.insert(self.secili + 1, dict(self.parcalar[self.secili]))
+            self.parca_sec(self.secili + 1)
+
+    def parca_bol(self):
+        """Oynatma cizgisinin altindaki parcayi ikiye ayirir."""
+        if not self.parcalar:
+            return
+        i, ic = self.g_zaman.parca_at(self.g_zaman.konum)
+        p = self.parcalar[i]
+        kes = ic * p.get("hiz", 1.0)  # kaynak saniyesi
+        if not 0.5 <= kes <= p["son"] - p["bas"] - 0.5:
+            return self.uyar("Bölmek için turuncu çizgiyi bir parçanın ortasına getir (uçlardan en az yarım saniye içeri).")
+        self.gecmise_yaz()
+        an = self.g_zaman.an(p)
+        sol, sag = dict(p), dict(p)
+        sol["son"] = sag["bas"] = round(p["bas"] + kes, 2)
+        sag["gecis"], sag["yorum"] = "kes", []
+        # efekt, ses ve yazi hangi yarida basliyorsa orada kalir
+        for ad, bosalt, yer in (("vurus", "sade", an), ("vses", "oto", p.get("ses_an", an)), ("yazi", "", p.get("yazi_bas", 0.0))):
+            (sag if yer < kes else sol)[ad] = bosalt
+        for ad in ("an", "ses_an", "yazi_bas"):
+            if sag.get(ad) is not None:
+                sag[ad] = round(max(0.0, sag[ad] - kes), 2)
+        if p.get("vurus") not in (None, "", "sade") and an < kes:
+            sol["an"] = round(an, 2)
+        elif sag.get("vurus") != "sade":
+            sag["an"] = round(max(0.0, an - kes), 2)
+        self.parcalar[i:i + 1] = [sol, sag]
+        self.parca_sec(i + 1)
+
+    def zaman_menusu(self, yer):
+        m = QMenu(self)
+        for yazi, is_ in (("✂ Buradan böl", self.parca_bol), ("Çoğalt", self.parca_cogalt), ("Sil", self.parca_sil),
+                          ("Efekti kaldır", lambda: self.parca_yaz("vurus", "sade")), ("Yazıyı kaldır", lambda: (self.parca_yaz("yazi", ""), self.parca_sec(self.secili)))):
+            m.addAction(yazi, is_)
+        m.exec(yer)
+
+    # zaman cizgisini oynatma: kaynak klipler sirayla calar
+    def saati_yaz(self):
+        self.g_saat.setText(f"{zaman_kodu(self.g_zaman.konum)} / {zaman_kodu(self.g_zaman.toplam())}")
+
+    def konuma_git(self, sn, cal=None):
+        self.saati_yaz()
+        if not self.parcalar:
+            return
+        i, ic = self.g_zaman.parca_at(sn)
+        p, o = self.parcalar[i], self.g_oynat.oynat
+        cal = o.playbackState() == QMediaPlayer.PlayingState if cal is None else cal
+        self.g_calan = i
+        yol = kb.KOK / "editler" / "klipler" / p["klip"]
+        ms = int((p["bas"] + ic * p.get("hiz", 1.0)) * 1000)
+        o.setPlaybackRate(p.get("hiz", 1.0))
+        if o.source() != QUrl.fromLocalFile(str(yol)):
+            if not yol.exists():
+                return
+            self.g_bekleyen, self.g_oynat.yol = (ms, cal), str(yol)
+            o.setSource(QUrl.fromLocalFile(str(yol)))
+        elif self.g_bekleyen:  # klip hala yukleniyor: hazir olunca buraya sarilsin
+            self.g_bekleyen = (ms, cal)
+        else:
+            o.setPosition(ms)
+            (o.play if cal else o.pause)()
+        self.g_oynat_tusu.setText("❚❚ Durdur" if cal else "▶ Oynat")
+
+    def kaynak_hazir(self, durum):
+        if self.g_bekleyen and durum in (QMediaPlayer.LoadedMedia, QMediaPlayer.BufferedMedia):
+            (ms, cal), self.g_bekleyen = self.g_bekleyen, None
+            QTimer.singleShot(0, lambda: self.kaynakta_git(ms, cal))  # sinyalin icinden sarma yutuluyor
+
+    def kaynakta_git(self, ms, cal):
+        o = self.g_oynat.oynat
+        (o.play if cal else o.pause)()
+        o.setPosition(ms)
+
+    def cizgi_oynat(self):
+        o = self.g_oynat.oynat
+        if o.playbackState() == QMediaPlayer.PlayingState:
+            o.pause()
+            return self.g_oynat_tusu.setText("▶ Oynat")
+        z = self.g_zaman
+        if z.konum >= z.toplam() - 0.1:
+            z.konum = 0.0
+        self.g_ekran.setCurrentIndex(0)
+        self.konuma_git(z.konum, cal=True)
+
+    def kaynak_konumu(self, ms):
+        o, z = self.g_oynat.oynat, self.g_zaman
+        if o.playbackState() != QMediaPlayer.PlayingState or self.g_bekleyen or not 0 <= self.g_calan < len(self.parcalar):
+            return
+        p = self.parcalar[self.g_calan]
+        if ms / 1000 >= p["son"]:
+            if self.g_calan + 1 >= len(self.parcalar):
+                o.pause()
+                z.konum = z.toplam()
+                self.g_oynat_tusu.setText("▶ Oynat")
+            else:
+                z.konum = z.baslangic(self.g_calan + 1)
+                self.konuma_git(z.konum, cal=True)
+        else:
+            z.konum = z.baslangic(self.g_calan) + max(0.0, ms / 1000 - p["bas"]) / p.get("hiz", 1.0)
+        z.update()
+        self.saati_yaz()
+        x = int(z.x(z.konum))
+        self.g_kaydirma.ensureVisible(x, 0, 60, 0)
 
     def kurgu_kaydet(self, sessiz=False):
         if not self.kurgu_adi:
@@ -1127,6 +1323,7 @@ class Pencere(QMainWindow):
             goreli = kb.ses_ekle(Path(yol).read_bytes(), Path(yol).stem, "vurus", 0, sure, True)
         except (ValueError, OSError) as h:
             return self.uyar(str(h))
+        self.gecmise_yaz()
         self.parcalar[self.secili]["vses"] = goreli
         self.parca_sec(self.secili)
 
@@ -1733,10 +1930,12 @@ class Pencere(QMainWindow):
     def resizeEvent(self, olay):
         super().resizeEvent(olay)
         self.menu_olcekle()
-        for w in getattr(self, "g_paneller", ()):  # zaman cizgisi ekranda kalsin
-            w.setFixedHeight(max(360, min(470, self.height() - 470)))
+        kisa = self.height() < 900
         if hasattr(self, "g_zaman"):
-            self.g_zaman.boyla(28 if self.height() >= 800 else 20)
+            self.g_zaman.boyla(kisa)
+            self.g_kaydirma.setFixedHeight(self.g_zaman.height() + 14)
+        for w in getattr(self, "g_paneller", ()):  # zaman cizgisi ekranda kalsin
+            w.setFixedHeight(max(250, min(470, self.height() - (440 if kisa else 530))))
 
     def menu_olcekle(self):
         boy = max(38, min(84, (self.height() - 150) // len(SAYFALAR)))  # pencere buyudukce ikonlar buyur

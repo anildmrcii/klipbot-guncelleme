@@ -419,79 +419,332 @@ class Gosterge(QWidget):
         r.drawRoundedRect(QRectF(0, 21, 70 * (self.deger or 0) / 100, 4), 2, 2)
 
 
+def zaman_kodu(sn):
+    return f"{int(sn // 60):02d}:{int(sn % 60):02d}.{int(sn * 10) % 10}"
+
+
 class Zaman(QWidget):
-    """Kurgu zaman cizgisi: video, efekt, yazi, ses ve muzik katmanlari; parcaya tikla, sec."""
+    """Zaman cizgisi: saat cetveli, oynatma cizgisi, katmanlar; surukleyerek kirp, tasi, sirala."""
     secildi = Signal(int)
-    KATMAN = (("Video", "#3467bb"), ("Efekt", "#6b52d0"), ("Yazı", "#8f6119"), ("Ses FX", "#a3465a"), ("Müzik", "#1b7459"))
-    SOL, BOY = 66, 28
+    degisecek = Signal()      # surukleme bir seyi degistirmeden hemen once (geri al icin)
+    degisti = Signal()        # surukleme bitti
+    konumlandi = Signal(float)
+    gecis_secildi = Signal(int)
+    menu = Signal(object)     # sag tik: ekran konumu
+    KATMAN = (("yazi", "Yazı", "#8f6119"), ("efekt", "Efekt", "#6b52d0"), ("video", "Video", "#3467bb"),
+              ("ses", "Ses", "#1e5c4c"), ("fx", "Ses FX", "#a3465a"), ("muzik", "Müzik", "#1b7459"))
+    SOL, CETVEL = 66, 22
 
     def __init__(self):
         super().__init__()
         self.parcalar, self.secili, self.muzik, self.adlar = [], 0, "", {}
-        self.boyla(self.BOY)
-        self.setCursor(Qt.PointingHandCursor)
+        self.kaynak = {}   # klip adi -> {"sure":..., "patlama":..., "tepe":...}
+        self.resimler = {}  # (alan, klip) -> QPixmap
+        self.px, self.konum, self.cek, self.birak_x = 30.0, 0.0, None, None
+        self.setMouseTracking(True)
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.boyla(False)
 
-    def boyla(self, satir_boyu):
-        self.BOY = satir_boyu
-        self.setFixedHeight(len(self.KATMAN) * satir_boyu + 4)
+    def boyla(self, kisa):
+        self.boylar = [16, 16, 34, 18, 16, 12] if kisa else [22, 22, 48, 28, 22, 16]
+        self.setFixedHeight(self.CETVEL + sum(self.boylar) + 3 * len(self.boylar) + 4)
         self.update()
 
     def doldur(self, parcalar, secili):
         self.parcalar, self.secili = parcalar, secili
+        self.boyutla()
+
+    def boyutla(self):
+        self.setMinimumWidth(int(self.SOL + self.toplam() * self.px + 40))
         self.update()
 
-    def araliklar(self):
-        sureler = [max(0.2, (p["son"] - p["bas"]) / p.get("hiz", 1.0)) for p in self.parcalar]
-        x, en, toplam = self.SOL, self.width() - self.SOL, sum(sureler) or 1
-        for s in sureler:
-            g = en * s / toplam
-            yield x, g, s
-            x += g
+    def yakinlastir(self, px):
+        self.px = max(6.0, min(200.0, float(px)))
+        self.boyutla()
 
+    # ---- olcek ----
+    @staticmethod
+    def sure(p):
+        return max(0.2, (p["son"] - p["bas"]) / p.get("hiz", 1.0))
+
+    def toplam(self):
+        return sum(self.sure(p) for p in self.parcalar)
+
+    def baslangic(self, i):
+        return sum(self.sure(p) for p in self.parcalar[:i])
+
+    def parca_at(self, sn):
+        """(parca no, parcanin basindan saniye)"""
+        x = 0.0
+        for i, p in enumerate(self.parcalar):
+            d = self.sure(p)
+            if sn < x + d or i == len(self.parcalar) - 1:
+                return i, max(0.0, min(sn - x, d))
+            x += d
+        return 0, 0.0
+
+    def x(self, sn):
+        return self.SOL + sn * self.px
+
+    def y(self, ad):
+        y = self.CETVEL
+        for (k, _, _), boy in zip(self.KATMAN, self.boylar):
+            if k == ad:
+                return y, boy
+            y += boy + 3
+
+    # ---- parcanin ustundeki bloklar (kaynak saniyesi, parcanin basindan) ----
+    def an(self, p):
+        if p.get("an") is not None:
+            return p["an"]
+        k = self.kaynak.get(p.get("klip"))
+        return kb.vurus_ani(k, p["bas"], p["son"]) if k and ("tepe" in k or "patlama" in k) else 0.0
+
+    def bloklar(self, i):
+        """[(tur, bas, sure)] saniye olarak parcanin icinde."""
+        p, uz = self.parcalar[i], self.parcalar[i]["son"] - self.parcalar[i]["bas"]
+        h, sonuc = p.get("hiz", 1.0), []
+        if p.get("vurus") not in (None, "", "sade"):
+            an = min(self.an(p), uz)
+            sonuc.append(("efekt", an / h, max(0.3, min(1.2, uz - an)) / h))
+        if p.get("yazi"):
+            b = p.get("yazi_bas", 0.0) or 0.0
+            sonuc.append(("yazi", min(b, uz) / h, max(0.3, min(p.get("yazi_sure") or uz - b, uz - b)) / h))
+        if p.get("vses") not in (None, "", "oto", "yok"):
+            an = p["ses_an"] if p.get("ses_an") is not None else min(self.an(p), uz)
+            sonuc.append(("fx", min(an, uz) / h, max(0.3, min(0.9, uz - an)) / h))
+        return sonuc
+
+    def blok_kutusu(self, i, tur, bas, sure):
+        y, boy = self.y(tur)
+        return QRectF(self.x(self.baslangic(i) + bas), y, max(6, sure * self.px - 1), boy)
+
+    def video_kutusu(self, i):
+        y, boy = self.y("video")
+        return QRectF(self.x(self.baslangic(i)), y, max(4, self.sure(self.parcalar[i]) * self.px - 2), boy)
+
+    def vurulan(self, nokta):
+        """(tur, parca, kenar) kenar: -1 sol, 1 sag, 0 govde."""
+        for i in range(1, len(self.parcalar)):  # gecis isareti
+            y, boy = self.y("video")
+            if abs(nokta.x() - self.x(self.baslangic(i))) <= 7 and abs(nokta.y() - (y + boy / 2)) <= 9:
+                return "gecis", i, 0
+        for i in range(len(self.parcalar)):
+            for tur, bas, sure in self.bloklar(i):
+                k = self.blok_kutusu(i, tur, bas, sure)
+                if k.contains(nokta):
+                    kenar = -1 if nokta.x() - k.left() < 6 else 1 if k.right() - nokta.x() < 6 else 0
+                    return tur, i, kenar if tur == "yazi" else 0
+            k = self.video_kutusu(i)
+            yses, boyses = self.y("ses")
+            if k.left() <= nokta.x() <= k.right() and k.top() <= nokta.y() <= yses + boyses:
+                kenar = -1 if nokta.x() - k.left() < 7 else 1 if k.right() - nokta.x() < 7 else 0
+                return "video", i, kenar
+        return None, -1, 0
+
+    # ---- fare ----
     def mousePressEvent(self, olay):
-        for i, (x, g, _) in enumerate(self.araliklar()):
-            if x <= olay.position().x() < x + g:
-                return self.secildi.emit(i)
+        self.setFocus()
+        n = olay.position()
+        tur, i, kenar = self.vurulan(n)
+        if olay.button() == Qt.RightButton:
+            if i >= 0:
+                self.secildi.emit(i)
+            self.git((n.x() - self.SOL) / self.px)
+            return self.menu.emit(olay.globalPosition().toPoint())
+        if n.y() < self.CETVEL or tur is None:
+            self.cek = ("konum",)
+            return self.git((n.x() - self.SOL) / self.px)
+        if tur == "gecis":
+            return self.gecis_secildi.emit(i)
+        self.secildi.emit(i)
+        p = self.parcalar[i]
+        bas = dict((t, (b, s)) for t, b, s in self.bloklar(i))
+        self.cek = (tur, i, kenar, n.x(), dict(p), bas.get(tur), False)
+        if tur == "video" and not kenar:
+            self.git((n.x() - self.SOL) / self.px)
 
+    def git(self, sn):
+        self.konum = max(0.0, min(sn, self.toplam()))
+        self.update()
+        self.konumlandi.emit(self.konum)
+
+    def mouseMoveEvent(self, olay):
+        n = olay.position()
+        if not self.cek:
+            tur, _, kenar = self.vurulan(n)
+            self.setCursor(Qt.SizeHorCursor if kenar else Qt.PointingHandCursor if tur else Qt.ArrowCursor)
+            return
+        if self.cek[0] == "konum":
+            return self.git((n.x() - self.SOL) / self.px)
+        tur, i, kenar, x0, eski, blok, basladi = self.cek
+        if not basladi and abs(n.x() - x0) < 4:
+            return
+        if not basladi:
+            self.degisecek.emit()
+            self.cek = (tur, i, kenar, x0, eski, blok, True)
+        p = self.parcalar[i]
+        h = eski.get("hiz", 1.0)
+        fark = (n.x() - x0) / self.px * h  # kaynak saniyesi
+        uz = eski["son"] - eski["bas"]
+        if tur == "video" and kenar:
+            self.kirp(p, eski, kenar, fark)
+        elif tur == "video":
+            self.setCursor(Qt.ClosedHandCursor)
+            j = self.parca_at((n.x() - self.SOL) / self.px)[0]
+            self.birak_x = self.x(self.baslangic(j) + (self.sure(self.parcalar[j]) if j > i else 0)) if j != i else None
+            return self.update()
+        elif tur == "efekt":
+            p["an"] = round(max(0.0, min(blok[0] * h + fark, uz - 0.2)), 2)
+        elif tur == "fx":
+            p["ses_an"] = round(max(0.0, min(blok[0] * h + fark, uz - 0.1)), 2)
+        else:  # yazi: tasi ya da uzat
+            b, s = blok[0] * h, blok[1] * h
+            if kenar == -1:
+                d = max(-b, min(fark, s - 0.3))
+                b, s = b + d, s - d
+            elif kenar == 1:
+                s = max(0.3, min(s + fark, uz - b))
+            else:
+                b = max(0.0, min(b + fark, uz - s))
+            p["yazi_bas"], p["yazi_sure"] = round(b, 2), round(s, 2)
+        self.boyutla()
+
+    def kirp(self, p, eski, kenar, fark):
+        """Parcanin basini/sonunu kaynak klip sinirlari icinde degistirir; bloklar videodaki anda kalir."""
+        sinir = (self.kaynak.get(p.get("klip")) or {}).get("sure", eski["son"])
+        if kenar == 1:
+            p["son"] = round(max(eski["bas"] + 1, min(eski["son"] + fark, sinir)), 2)
+            return
+        p["bas"] = round(max(0.0, min(eski["bas"] + fark, eski["son"] - 1)), 2)
+        kayma = p["bas"] - eski["bas"]
+        for ad in ("an", "ses_an", "yazi_bas"):
+            if eski.get(ad) is not None:
+                p[ad] = round(max(0.0, eski[ad] - kayma), 2)
+
+    def mouseReleaseEvent(self, olay):
+        cek, self.cek = self.cek, None
+        self.birak_x = None
+        self.update()
+        self.setCursor(Qt.ArrowCursor)
+        if not cek or cek[0] == "konum":
+            return
+        tur, i, kenar = cek[0], cek[1], cek[2]
+        if tur == "video" and not kenar and cek[6]:  # surukleyip birak: siralama
+            sn = (olay.position().x() - self.SOL) / self.px
+            j = self.parca_at(sn)[0]
+            if j != i:
+                self.parcalar.insert(j, self.parcalar.pop(i))
+                self.secildi.emit(j)
+        if cek[6]:
+            self.degisti.emit()
+
+    def wheelEvent(self, olay):
+        if olay.modifiers() & Qt.ControlModifier:
+            self.yakinlastir(self.px * (1.2 if olay.angleDelta().y() > 0 else 1 / 1.2))
+            olay.accept()
+        else:
+            olay.ignore()
+
+    # ---- cizim ----
     def paintEvent(self, olay):
         r = QPainter(self)
-        r.setRenderHint(QPainter.Antialiasing)
-        for n, (ad, _) in enumerate(self.KATMAN):
+        r.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+        sol_kayma = self.visibleRegion().boundingRect().left()
+        f = QFont(self.font())
+        f.setPixelSize(10)
+        r.setFont(f)
+        adim = next((a for a in (0.5, 1, 2, 5, 10, 15, 30, 60, 120) if a * self.px >= 62), 300)
+        sn = 0.0
+        while self.x(sn) < self.width():  # cetvel
+            x = self.x(sn)
+            r.setPen(QColor("#4a5380"))
+            r.drawLine(QPointF(x, 14), QPointF(x, self.CETVEL - 2))
+            r.setPen(QColor("#a7adc4"))
+            r.drawText(QPointF(x + 3, 12), zaman_kodu(sn))
+            sn += adim
+        for (k, _, _), boy in zip(self.KATMAN, self.boylar):
+            y, _ = self.y(k)
             r.setPen(Qt.NoPen)
-            r.setBrush(QColor("#1e2336"))
-            r.drawRoundedRect(QRectF(self.SOL, n * self.BOY + 2, self.width() - self.SOL, self.BOY - 6), 5, 5)
-            r.setPen(QColor("#c3c9e6"))
-            r.drawText(QRectF(0, n * self.BOY, self.SOL, self.BOY - 2), Qt.AlignVCenter, ad)
+            r.setBrush(QColor("#171a2a"))
+            r.drawRoundedRect(QRectF(self.SOL, y, self.width() - self.SOL, boy), 4, 4)
+        f.setPixelSize(11)
+        f.setBold(True)
+        r.setFont(f)
 
-        def kutu(n, x, g, yazi):
-            k = QRectF(x + 1, n * self.BOY + 2, max(3, g - 3), self.BOY - 6)
+        def kutu(k, renk, yazi):
             r.setPen(Qt.NoPen)
-            r.setBrush(QColor(self.KATMAN[n][1]))
-            r.drawRoundedRect(k, 5, 5)
+            r.setBrush(QColor(renk))
+            r.drawRoundedRect(k, 4, 4)
             r.setPen(QColor("#ffffff"))
-            f = QFont(self.font())
-            f.setBold(True)
-            f.setPixelSize(11)
-            r.setFont(f)
-            r.drawText(k.adjusted(6, 0, -4, 0), Qt.AlignVCenter | Qt.AlignLeft,
-                       r.fontMetrics().elidedText(yazi, Qt.ElideRight, int(k.width() - 10)))
+            r.drawText(k.adjusted(5, 0, -3, 0), Qt.AlignVCenter | Qt.AlignLeft,
+                       r.fontMetrics().elidedText(yazi, Qt.ElideRight, int(max(0, k.width() - 8))))
 
+        renk = {k: c for k, _, c in self.KATMAN}
         ses_adi = lambda v: kb.GECIS_SESLERI[v][0] if v in kb.GECIS_SESLERI else Path(v).stem
-        for i, ((x, g, s), p) in enumerate(zip(self.araliklar(), self.parcalar)):
-            kutu(0, x, g, f"{i + 1} · {s:.0f} sn")
-            if p.get("vurus") not in (None, "", "sade"):
-                kutu(1, x, g, self.adlar.get(p["vurus"], p["vurus"]))
-            if p.get("yazi"):
-                kutu(2, x, g, p["yazi"])
-            if p.get("vses") not in (None, "", "oto", "yok"):
-                kutu(3, x, g, ses_adi(p["vses"]))
+        yses, boyses = self.y("ses")
+        for i, p in enumerate(self.parcalar):
+            k = self.video_kutusu(i)
+            r.save()
+            yol = QPainterPath()
+            yol.addRoundedRect(k, 4, 4)
+            r.setClipPath(yol, Qt.IntersectClip)
+            r.fillRect(k, QColor(renk["video"]))
+            serit = self.resimler.get(("serit", p.get("klip")))
+            if serit and not serit.isNull():
+                en = k.height() * 80 / 45
+                x = k.left()
+                while x < k.right():
+                    kaynak_sn = p["bas"] + (x - k.left()) / self.px * p.get("hiz", 1.0)
+                    n = min(max(0, int(kaynak_sn)), serit.width() // 80 - 1)
+                    r.drawPixmap(QRectF(x, k.top(), en, k.height()), serit, QRectF(n * 80, 0, 80, 45))
+                    x += en
+            r.restore()
+            etk = QRectF(k.left() + 3, k.top() + 3, min(70, k.width() - 6), 14)
+            if etk.width() > 16:
+                kutu(etk, "#c010121c", f"{i + 1} · {self.sure(p):.1f} sn")
+            s = QRectF(k.left(), yses, k.width(), boyses)
+            r.setPen(Qt.NoPen)
+            r.setBrush(QColor(renk["ses"]))
+            r.drawRoundedRect(s, 4, 4)
+            dalga = self.resimler.get(("dalga", p.get("klip")))
+            if dalga and not dalga.isNull():
+                r.drawPixmap(s, dalga, QRectF(p["bas"] * 20, 0, (p["son"] - p["bas"]) * 20, dalga.height()))
+            for tur, bas, sure in self.bloklar(i):
+                yazi = p["yazi"] if tur == "yazi" else ses_adi(p["vses"]) if tur == "fx" else " + ".join(
+                    self.adlar.get(v, v) for v in p["vurus"].split("+"))
+                kutu(self.blok_kutusu(i, tur, bas, sure), renk[tur], yazi)
+        y, boy = self.y("video")
+        for i in range(1, len(self.parcalar)):  # gecis isaretleri
+            m = QPointF(self.x(self.baslangic(i)) - 1, y + boy / 2)
+            r.setPen(QPen(QColor("#10121c"), 1.5))
+            r.setBrush(QColor("#ffffff" if self.parcalar[i].get("gecis", "oto") != "kes" else "#6b7295"))
+            r.drawPolygon([QPointF(m.x() - 7, m.y()), QPointF(m.x(), m.y() - 8), QPointF(m.x() + 7, m.y()), QPointF(m.x(), m.y() + 8)])
         if self.parcalar:
             if self.muzik:
-                kutu(4, self.SOL, self.width() - self.SOL, self.muzik)
-            x, g, _ = list(self.araliklar())[min(self.secili, len(self.parcalar) - 1)]
+                ym, bm = self.y("muzik")
+                kutu(QRectF(self.SOL, ym, self.toplam() * self.px, bm), renk["muzik"], self.muzik)
+            i = min(self.secili, len(self.parcalar) - 1)
+            k = self.video_kutusu(i)
             r.setPen(QPen(QColor("#ffffff"), 2))
             r.setBrush(Qt.NoBrush)
-            r.drawRoundedRect(QRectF(x, 1, g - 1, self.height() - 4), 6, 6)
+            r.drawRoundedRect(QRectF(k.left(), k.top() - 1, k.width(), yses + boyses - k.top() + 2), 5, 5)
+        if self.birak_x is not None:  # surukleme: parcanin birakilacagi yer
+            r.setPen(QPen(QColor("#4cc2ff"), 3))
+            r.drawLine(QPointF(self.birak_x, self.CETVEL), QPointF(self.birak_x, self.height()))
+        x = self.x(self.konum)  # oynatma cizgisi
+        r.setPen(QPen(QColor("#ff9f43"), 2))
+        r.drawLine(QPointF(x, 4), QPointF(x, self.height() - 2))
+        r.setPen(Qt.NoPen)
+        r.setBrush(QColor("#ff9f43"))
+        r.drawPolygon([QPointF(x - 6, 2), QPointF(x + 6, 2), QPointF(x, 11)])
+        # katman adlari kaydirmada yerinde kalir
+        r.setBrush(QColor("#1e2336"))
+        r.drawRect(QRectF(sol_kayma, self.CETVEL, self.SOL - 3, self.height()))
+        r.setPen(QColor("#c3c9e6"))
+        for (k, ad, _), boy in zip(self.KATMAN, self.boylar):
+            y, _ = self.y(k)
+            r.drawText(QRectF(sol_kayma, y, self.SOL - 6, boy), Qt.AlignVCenter, ad)
 
 
 def kapak(yol, an=1.0):
