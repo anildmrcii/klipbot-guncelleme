@@ -232,4 +232,15 @@ kb.TARAMA["yayinlar"] = ["eski"]
 kb.oyunlari_tara(24, "klip")
 assert kb.TARAMA["yayinlar"] == ["eski"] and kb.TARAMA["oyunlar"] == {}
 kb.yayinlari_listele, kb.kanallari_listele = _eski
+# hareketli banner: yalniz bu kanal icin iner, bozuk yanit kaydedilmez
+_eski = kb.KOK, requests.get
+kb.KOK = Path(tempfile.mkdtemp())
+_a = {"hareketli_banner": True, "twitch": "wpragnarr", "kick": "x"}
+_yanit = lambda b: lambda *x, **y: type("R", (), {"content": b, "raise_for_status": lambda s: None})()
+requests.get = _yanit(b"<html>")
+assert kb.hareketli_banner(_a) is None and not (kb.KOK / "marka/banner.gif").exists()
+requests.get = _yanit(b"GIF89a")
+assert kb.hareketli_banner({**_a, "twitch": "baska"}) is None
+assert kb.hareketli_banner(_a).read_bytes() == b"GIF89a"
+kb.KOK, requests.get = _eski
 print("Tum testler gecti")

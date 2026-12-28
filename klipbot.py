@@ -14,7 +14,7 @@ VARSAYILAN = {
     "kamera": "0.755,0.575,0.22,0.29",  # x,y,en,boy (oran); bos = kamera kutusu yok
     "discord_token": "", "kaynak_kanal": "", "hedef_kanal": "", "boyut_mb": 100,
     "otomatik": False,
-    "rozet_yeri": "sag-alt", "sohbet_goster": True, "fragman": True, "efekt": True, "oto_gonder": True, "kurallar": "",
+    "rozet_yeri": "sag-alt", "hareketli_banner": True, "sohbet_goster": True, "fragman": True, "efekt": True, "oto_gonder": True, "kurallar": "",
     "bicim": "dikey", "muzik": True, "muzik_ses": 30, "gecis": True, "gecis_sesi": True, "vurus_sesi": True,
     "kamera_zoom": True, "yuz_tepkisi": True, "kanca_yazi": True,
     "fx_tekrar": True, "fx_kademe": True, "fx_parazit": True, "fx_sarsinti": True,
@@ -1144,10 +1144,12 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=
     girdi = ["-ss", f"{bas:.3f}", "-t", f"{uz:.3f}", "-i", k["yol"],
              "-f", "lavfi", "-t", f"{uz:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
     n, v_son, s_son = 2, "vv", "s"
-    if (cikti.parent / "rozet.png").exists():
+    banner = (cikti.parent / "banner.gif").exists()  # hareketli banner, kose rozetinin yerine gecer
+    if banner or (cikti.parent / "rozet.png").exists():
         x, y = ROZET_YERLERI.get(a["rozet_yeri"], ROZET_YERLERI["sag-alt"])
-        girdi += ["-i", "rozet.png"]
-        f += [f"[{n}:v]format=rgba[r]", f"{giris}[r]overlay={x}:{y}[vv]"]
+        girdi += ["-ignore_loop", "0", "-i", "banner.gif"] if banner else ["-i", "rozet.png"]
+        f += [f"[{n}:v]format=rgba{',scale=640:-1' if banner else ''}[r]",
+              f"{giris}[r]overlay={x}:{y}{':shortest=1' if banner else ''}[vv]"]
         n += 1
     else:  # henuz tasarim yuklenmedi
         f += [f"{giris}null[vv]"]
@@ -1192,6 +1194,30 @@ ROZET_YERLERI = {"sag-alt": ("W-w-32", "H-h-48"), "sol-alt": ("32", "H-h-48"),
 
 def marka_klasoru():
     return KOK / "marka"  # yayincinin yukledigi logo.png ve yazi.png
+
+
+BANNER_ADRESI = "https://raw.githubusercontent.com/anildmrcii/klipbot-guncelleme/varlik/banner.gif"
+
+
+def hareketli_banner(a):
+    """WP Ragnar kanalinin Twitch+Kick GIF'i: ilk seferde iner; kapaliysa, baska kanalsa ya da inemezse None."""
+    if not a["hareketli_banner"] or (a["twitch"].lower() != "wpragnarr" and a["kick"].lower() != "wpragnar"):
+        return None
+    yol = marka_klasoru() / "banner.gif"
+    if not yol.exists():
+        try:
+            import requests
+            r = requests.get(BANNER_ADRESI, timeout=30)
+            r.raise_for_status()
+            if not r.content.startswith(b"GIF8"):
+                raise ValueError("gelen dosya GIF degil")
+            marka_klasoru().mkdir(exist_ok=True)
+            yol.with_suffix(".tmp").write_bytes(r.content)
+            yol.with_suffix(".tmp").replace(yol)
+        except Exception as h:
+            log("Hareketli banner indirilemedi:", str(h)[:200])
+            return None
+    return yol
 
 
 def kapanis_kur(a, cikti, kodek):
@@ -1456,6 +1482,9 @@ def render(ad, a, is_klasoru):
     r = marka.rozet(marka_klasoru())
     if r:
         r.save(is_klasoru / "rozet.png")
+    banner = hareketli_banner(a)
+    if banner:
+        shutil.copy(banner, is_klasoru / "banner.gif")
     marka.kapanis(a, marka_klasoru()).save(is_klasoru / "kapanis.png")
     proje = proje_oku(ad)
     kodek, ciktilar, secimler, gsesler = kodlayici(), [], [], []
