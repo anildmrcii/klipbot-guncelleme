@@ -285,7 +285,7 @@ GOVDE = """
 <p class="soluk">Her edit klipleri, sırası ve kesim noktalarıyla saklanır. Düzenleme yeni sürüm olur; eskisi silinmez.</p><ul id="liste"></ul></div></div>
 
 <div class="sayfa" id="s-ayarlar" hidden><form id="ayar" class="izgara">
-<input type="hidden" name="kutular" value="fragman efekt otomatik oto_gonder muzik gecis gecis_sesi vurus_sesi kamera_zoom yuz_tepkisi kanca_yazi sohbet_goster fx_tekrar fx_kademe fx_parazit fx_sarsinti fx_buyutec fx_donenyuz fx_emoji fx_renkbar fx_negatif fx_ayna fx_yavaszum fx_donme fx_bulanik fx_piksel fx_siyahbeyaz fx_kirmizi fx_vinyet fx_cizgi fx_flas <!--kutular-->">
+<input type="hidden" name="kutular" value="hareketli_banner fragman efekt otomatik oto_gonder muzik gecis gecis_sesi vurus_sesi kamera_zoom yuz_tepkisi kanca_yazi sohbet_goster fx_tekrar fx_kademe fx_parazit fx_sarsinti fx_buyutec fx_donenyuz fx_emoji fx_renkbar fx_negatif fx_ayna fx_yavaszum fx_donme fx_bulanik fx_piksel fx_siyahbeyaz fx_kirmizi fx_vinyet fx_cizgi fx_flas <!--kutular-->">
 <h1 class="genis">Ayarlar</h1>
 <section><h2>Kanallar</h2><label>Twitch kanalı<input name="twitch"></label><label>Kick kanalı<input name="kick"></label>
 <label>Discord klip kanalı ID<input name="kaynak_kanal"></label>
@@ -747,7 +747,13 @@ function elleBaslat() {
   if (!bekleyen) baslat(l);
 }
 $('linkekle').onclick = elleBaslat;
-$('gonder').onclick = async () => { if (confirm(ad + ' Discord kanalına gönderilsin mi?')) await gonder('/gonder', {ad: ad + '.mp4'}); };
+$('gonder').onclick = async () => {
+  if (!confirm(ad + ' Discord kanalına gönderilsin mi?')) return;
+  const b = $('gonder'), eski = b.textContent;
+  b.disabled = true; b.textContent = 'Gönderiliyor… (birkaç dakika sürebilir)';
+  try { const r = await gonder('/gonder', {ad: ad + '.mp4'}); if (r.mesaj) alert(r.mesaj); }
+  finally { b.textContent = eski; b.disabled = false; }
+};
 $('haric').onclick = async () => { await gonder('/haric', {id: proje.parcalar[sec].klip.replace(/\.[^.]+$/, '')}); alert('Bu klip sonraki editlerde kullanılmayacak.'); };
 async function ayarYolla(yol) { const r = await gonder(yol, new URLSearchParams(new FormData($('ayar')))); await yukle(ad); return r; }
 $('ayar').onsubmit = e => { e.preventDefault(); ayarYolla('/ayar'); };
@@ -1104,10 +1110,15 @@ class Istek(BaseHTTPRequestHandler):
                 kb.bitir(hata or "Ayarlar kaydedildi.")
         elif self.path == "/gonder":
             p = next((p for p in (kb.KOK / "editler").glob("*.mp4") if p.name == f.get("ad")), None)
-            if p and not kb.DURUM["aktif"]:
+            if not p:
+                sonuc["mesaj"] = "Video bulunamadı."
+            elif kb.DURUM["aktif"]:
+                sonuc["mesaj"] = "Gönderilmedi: süren iş bitince tekrar bas."
+            else:
                 tamam = kb.discorda_gonder(kb.ayarlar(), p, "Edit hazır")
-                kb.bitir("Discord'a gönderildi." if tamam else
-                         "Gönderilemedi: Ayarlar'da bot anahtarı ve hedef kanal ID'sini kontrol et.")
+                sonuc["mesaj"] = ("Discord'a gönderildi." if tamam else
+                                  "Gönderilemedi: bağlantıyı, bot anahtarını ve kanal ID'sini kontrol et (ayrıntı klipbot.log'da).")
+                kb.bitir(sonuc["mesaj"])
         self.json(sonuc)
 
     def ses_al(self, n):
