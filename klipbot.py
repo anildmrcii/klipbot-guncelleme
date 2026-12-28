@@ -25,7 +25,7 @@ VARSAYILAN = {
     "saat": 24, "en_uzun": 90, "klip_parca": 22,
     "kamera": "0.755,0.575,0.22,0.29",  # x,y,en,boy (oran); bos = kamera kutusu yok
     "discord_token": "", "kaynak_kanal": "", "hedef_kanal": "", "boyut_mb": 100,
-    "otomatik": False,
+    "otomatik": False, "seviye": "otomatik",
     "rozet_yeri": "sag-alt", "hareketli_banner": True, "sohbet_goster": True, "fragman": True, "efekt": True, "oto_gonder": True, "kurallar": "",
     "bicim": "dikey", "muzik": True, "muzik_ses": 30, "gecis": True, "gecis_sesi": True, "vurus_sesi": True,
     "kamera_zoom": True, "yuz_tepkisi": True, "kanca_yazi": True,
@@ -640,6 +640,7 @@ def model_indir(deneme=5):
     for i in range(deneme):
         try:
             araclar_kur()
+            yz.SEVIYE = ayarlar()["seviye"]
             yz.kur(KOK / "yapay_zeka", bildir)
             DURUM.update(model="")
             return True
@@ -728,6 +729,7 @@ def yapay_zeka(klipler, a):
     except Exception as h:  # indirilemezse secim eskisi gibi surer
         duyan = log("ses tanima calismadi:", str(h)[:200])
     try:
+        yz.SEVIYE = ayarlar()["seviye"]
         with yz.Sunucu(KOK / "yapay_zeka", bildir, BAYRAK) as model:
             log("yapay zeka modeli:", getattr(model, "model", "?"))
             for sira, k in enumerate(klipler):

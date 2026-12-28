@@ -43,6 +43,8 @@ VARSAYILAN = ("Qwen3.5-9B-GGUF", MODEL, 7)          # son sayi: indirilecek topl
 KALITELI = ("Qwen3.5-9B-GGUF", "Qwen3.5-9B-Q6_K.gguf", 9)
 BUYUK = ("Qwen3.6-35B-A3B-GGUF", "Qwen3.6-35B-A3B-UD-Q4_K_M.gguf", 23)  # uzman karisimi: islemciyle paylasinca da yurur
 EN_BUYUK = ("Qwen3.8-27B-GGUF", "Qwen3.8-27B-UD-Q4_K_M.gguf", 18)
+SEVIYELER = {"hafif": HAFIF, "dengeli": VARSAYILAN, "guclu": BUYUK}  # elle secim; "otomatik" burada yok
+SEVIYE = "otomatik"
 TUMLESIK = re.compile(r"Radeon(\(TM\))? (\d{3}M )?Graphics|Radeon \d{3}M|UHD|Iris|Arc\(TM\) (\d{3}[TV] )?(GPU|Graphics)$|llvmpipe", re.I)
 
 
@@ -136,7 +138,7 @@ def _kur(klasor, bildir, zorla=None):
             z.extractall(klasor)
         paket.unlink()
         exe = next(klasor.rglob("llama-server.exe"))
-    k = zorla or sec(exe, klasor)
+    k = zorla or SEVIYELER.get(SEVIYE) or sec(exe, klasor)
     try:
         model, goz, adresler = dosyalar(klasor, k)
         for url, hedef in zip(adresler, (model, goz)):

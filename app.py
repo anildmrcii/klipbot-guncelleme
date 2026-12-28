@@ -296,7 +296,8 @@ class Pencere(QMainWindow):
         h.setSpacing(0)
         yan = QFrame()
         yan.setObjectName("yan")
-        yan.setFixedWidth(86)
+        yan.setFixedWidth(104)
+        yan.setMinimumHeight(1)  # buyuk ikonlar pencerenin kucultulmesini engellemesin
         yv = QVBoxLayout(yan)
         yv.setContentsMargins(6, 10, 6, 8)
         yv.setSpacing(3)
@@ -316,18 +317,19 @@ class Pencere(QMainWindow):
             d.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
             d.setCheckable(True)
             d.setCursor(Qt.PointingHandCursor)
-            d.setFixedWidth(74)
+            d.setFixedWidth(92)
             r = QColor(MENU_RENK[ad])
             ton = f"rgba({r.red()},{r.green()},{r.blue()}"
             d.setStyleSheet("QToolButton{background:transparent;border:2px solid transparent;border-radius:12px;padding:2px 0;"
-                            "font-size:12px;font-weight:700;color:#dfe3f7}"
+                            "font-size:13px;font-weight:700;color:#eef0fb}"
                             f"QToolButton:hover{{background:{ton},45)}}QToolButton:focus{{border-color:{ton},140)}}"
                             f"QToolButton:checked{{background:{ton},70);border-color:{MENU_RENK[ad]};color:#ffffff}}")
             d.clicked.connect(lambda _=False, a=ad: self.git(a))
             grup.addButton(d)
+            if ad == "ayarlar":
+                yv.addStretch(1)
             yv.addWidget(d)
             self.navlar[ad] = d
-        yv.addStretch(1)
         h.addWidget(yan)
         sag = QVBoxLayout()
         sag.setSpacing(0)
@@ -1206,6 +1208,9 @@ class Pencere(QMainWindow):
 
     # ---------- zeka ----------
     def kademe(self):
+        secim = kb.ayarlar()["seviye"]
+        if secim in yz.SEVIYELER:
+            return yz.SEVIYELER[secim]
         if not hasattr(self, "_kademe"):
             vram = 0
             try:
@@ -1220,17 +1225,22 @@ class Pencere(QMainWindow):
 
     def s_zeka(self):
         s, v = sayfa("Zeka", "")
-        ram = yz.ram_gb()[0]
-        _, model, gb = self.kademe()[:3]
-        secili = 1 if self.kademe() == yz.HAFIF else 2 if self.kademe() == yz.VARSAYILAN else 3
         sira = satir(bosluk=10)
-        for i, (ad, alt) in enumerate((("Otomatik", "Bilgisayarına göre seçer"), ("Hafif", "Zayıf bilgisayarlar için"),
-                                       ("Dengeli", "8 GB ekran kartı"), ("Güçlü", "Yavaş ama daha isabetli"))):
-            k = kart("", etiket(ad, "altbaslik"), etiket(alt, "soluk"), etiket("✓ bu bilgisayarda" if i in (0, secili) else " ", "soluk"))
-            if i in (0, secili):
-                k.setStyleSheet("#kart{border:2px solid #7c5cff}")
-            sira.addWidget(k, 1)
-        ekle(v, kart("Performans seviyesi", etiket(f"Otomatik seçim: {model}, yaklaşık {gb} GB. Bilgisayar belleği {ram:.0f} GB.", "soluk"), sira))
+        self.z_kartlar, grup = {}, QButtonGroup(self)
+        for anahtar, ad, alt, renk in (("otomatik", "Otomatik", "Bilgisayarına göre seçer", MOR), ("hafif", "Hafif", "Zayıf bilgisayarlar için", MINT),
+                                       ("dengeli", "Dengeli", "8 GB ekran kartı", MAVI), ("guclu", "Güçlü", "Yavaş ama daha isabetli", SARI)):
+            gb = f"\n{yz.SEVIYELER[anahtar][2]} GB indirme" if anahtar in yz.SEVIYELER else "\nönerilen"
+            d = dugme(f"{ad}\n{alt}{gb}", lambda a=anahtar: self.seviye_sec(a))
+            d.setCheckable(True)
+            d.setMinimumHeight(92)
+            d.setStyleSheet(f"QPushButton{{text-align:left;padding:10px 14px;border:2px solid #3a4268;border-top:5px solid {renk};border-radius:12px}}"
+                            f"QPushButton:checked{{border-color:{renk};background:#2c2f55}}")
+            grup.addButton(d)
+            sira.addWidget(d, 1)
+            self.z_kartlar[anahtar] = d
+        self.z_secim = etiket("", "soluk")
+        ekle(v, kart("Model seç", self.z_secim, sira))
+        self.seviye_yaz()
         akis = satir(bosluk=10)
         for i, (ad, alt, renk) in enumerate((("Dinle", "Konuşma yazıya dökülür (Whisper)", MAVI), ("Duy", "Gülme ve bağırma bulunur (YAMNet)", SARI),
                                              ("İzle", "Kareler ve yüz tepkisi okunur", KIRMIZI), ("Karar ver", "Klipler karşılaştırılıp sıralanır", MOR),
@@ -1250,6 +1260,20 @@ class Pencere(QMainWindow):
         ekle(v, self.z_durum, self.z_bar, satir(dugme("Eksik dosyaları indir", self.model_indir, "ana"),
                                                dugme("Zevkini anlat", lambda: self.git("kurgu")), None), None)
         return s
+
+    def seviye_yaz(self):
+        secim = kb.ayarlar()["seviye"]
+        self.z_kartlar.get(secim, self.z_kartlar["otomatik"]).setChecked(True)
+        _, model, gb = self.kademe()[:3]
+        self.z_secim.setText(f"{'Otomatik seçilen' if secim not in yz.SEVIYELER else 'Senin seçtiğin'} model: {model}, yaklaşık {gb} GB. "
+                             "İnmemişse ilk editte ya da 'Eksik dosyaları indir' ile iner.")
+
+    def seviye_sec(self, anahtar):
+        k = yz.SEVIYELER.get(anahtar)
+        buyuk = k and k[2] > yz.VARSAYILAN[2] and not (kb.KOK / "yapay_zeka" / k[1]).exists()
+        if not buyuk or self.sor(f"Güçlü model yaklaşık {k[2]} GB indirir ve güçlü bir bilgisayar ister. Seçilsin mi?"):
+            self.ayar_yaz(seviye=anahtar)
+        self.seviye_yaz()
 
     def model_indir(self):
         if not getattr(self, "_iniyor", False):
@@ -1661,10 +1685,12 @@ class Pencere(QMainWindow):
             self.g_zaman.boyla(28 if self.height() >= 800 else 20)
 
     def menu_olcekle(self):
-        boy = 58 if self.height() >= 760 else 52 if self.height() >= 640 else 38
+        boy = max(38, min(84, (self.height() - 150) // len(SAYFALAR)))  # pencere buyudukce ikonlar buyur
         for d in getattr(self, "navlar", {}).values():
+            yazili = boy >= 50
             d.setFixedHeight(boy)
-            d.setToolButtonStyle(Qt.ToolButtonTextUnderIcon if boy >= 52 else Qt.ToolButtonIconOnly)
+            d.setIconSize(QSize(*[max(28, min(50, boy - (28 if yazili else 6)))] * 2))
+            d.setToolButtonStyle(Qt.ToolButtonTextUnderIcon if yazili else Qt.ToolButtonIconOnly)
             d.setToolTip(d.text())
 
     def closeEvent(self, olay):

@@ -21,6 +21,10 @@ kb.VIDEOLAR.mkdir(parents=True, exist_ok=True); (Path(T) / "editler").mkdir(exis
 (kb.VIDEOLAR / "e.mp4").write_bytes(b"0")
 (Path(T) / "editler" / "e.json").write_text(json.dumps({"parcalar": [{"klip": "a.mp4", "bas": 0, "son": 3, "vurus": "sade", "yazi": "", "puan": 8}]}))
 w = app.Pencere(); w.show()
+for boy in (1010, 660):  # buyuk pencereden kucuge donulebilmeli
+    w.resize(1280, boy); q.processEvents()
+    assert w.height() == boy, (boy, w.height())
+assert w.navlar["kurulum"].mapTo(w, __import__("PySide6").QtCore.QPoint(0, w.navlar["kurulum"].height())).y() <= w.height()
 assert app.edit_bilgisi(app.editler()[0]) == (8.0, 3.0, 1)
 
 w.git("kurgu")
@@ -44,5 +48,17 @@ w.ucunu_gonder()
 assert len(gonderilen) == 1
 w.edit_sil(kb.VIDEOLAR / "e.mp4")
 assert not w.edit_kartlari and not (kb.VIDEOLAR / "e.mp4").exists()
+# elle model secimi: kaydedilir, indirme de onu kullanir
+w.git("zeka")
+w.z_kartlar["hafif"].click()
+assert kb.ayarlar()["seviye"] == "hafif" and w.kademe() == app.yz.HAFIF
+w.sor = lambda *_: False
+w.z_kartlar["guclu"].click()
+assert kb.ayarlar()["seviye"] == "hafif" and w.z_kartlar["hafif"].isChecked(), "onaysiz buyuk model secildi"
+yz = app.yz
+(Path(T) / "yz" / "llama").mkdir(parents=True); (Path(T) / "yz" / "llama" / "llama-server.exe").write_bytes(b"")
+yz.indir = lambda *a: None
+yz.SEVIYE = "hafif"
+assert yz.kur(Path(T) / "yz", lambda *a: None)[3] == yz.HAFIF
 print("EKRAN TAMAM")
 os._exit(0)

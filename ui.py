@@ -103,17 +103,35 @@ def ikon(ad, renk=SOLUK, boy=44):
     return QIcon(p)
 
 
-def kutu_ikon(ad, renk, boy=64):
-    """Renkli yuvarlak kutu icinde koyu ikon (sol menu)."""
+def kutu_ikon(ad, renk, boy=160):
+    """Kabartmali (3 boyutlu gorunen) renkli ikon: yere golge, yan kalinlik, isikli ust yuz, parlama."""
     p = QPixmap(boy, boy)
     p.fill(Qt.transparent)
     r = QPainter(p)
     r.setRenderHint(QPainter.Antialiasing)
     r.setPen(Qt.NoPen)
-    r.setBrush(QColor(renk))
-    r.drawRoundedRect(QRectF(0, 0, boy, boy), boy * .28, boy * .28)
-    ic = int(boy * .64)
-    r.drawPixmap((boy - ic) // 2, (boy - ic) // 2, ikon(ad, "#090a11", ic).pixmap(ic, ic))
+    c, b = QColor(renk), boy / 100
+    yuz = QRectF(8 * b, 3 * b, 84 * b, 80 * b)
+    for i in range(6, 0, -1):  # yumusak golge
+        r.setBrush(QColor(0, 0, 0, 22))
+        r.drawRoundedRect(yuz.adjusted(-i * b * .7, 10 * b, i * b * .7, (10 + i) * b), 24 * b, 24 * b)
+    r.setBrush(c.darker(190))  # kalinlik (alt kenar)
+    r.drawRoundedRect(yuz.translated(0, 10 * b), 24 * b, 24 * b)
+    g = QLinearGradient(yuz.topLeft(), yuz.bottomRight())
+    g.setColorAt(0, c.lighter(135))
+    g.setColorAt(.5, c)
+    g.setColorAt(1, c.darker(135))
+    r.setBrush(g)
+    r.drawRoundedRect(yuz, 24 * b, 24 * b)
+    g = QLinearGradient(0, yuz.top(), 0, yuz.center().y())  # ust parlama
+    g.setColorAt(0, QColor(255, 255, 255, 140))
+    g.setColorAt(1, QColor(255, 255, 255, 0))
+    r.setBrush(g)
+    r.drawRoundedRect(yuz.adjusted(5 * b, 3 * b, -5 * b, -38 * b), 19 * b, 19 * b)
+    ic = int(52 * b)
+    x, y = int(yuz.center().x() - ic / 2), int(yuz.center().y() - ic / 2)
+    r.drawPixmap(x, int(y + 3.5 * b), ikon(ad, c.darker(230).name(), ic).pixmap(ic, ic))  # ikonun golgesi
+    r.drawPixmap(x, y, ikon(ad, "#ffffff", ic).pixmap(ic, ic))
     r.end()
     q = QIcon(p)
     q.addPixmap(p, QIcon.Normal, QIcon.On)
