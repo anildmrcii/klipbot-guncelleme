@@ -183,7 +183,7 @@ class Pencere(QMainWindow):
         yan.setFixedWidth(88)
         yv = QVBoxLayout(yan)
         yv.setContentsMargins(8, 8, 8, 4)
-        yv.setSpacing(0)
+        yv.setSpacing(6)
         lg = QLabel()
         lg.setPixmap(logo(36))
         yv.addWidget(lg, 0, Qt.AlignHCenter)
