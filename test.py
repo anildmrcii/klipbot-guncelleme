@@ -238,10 +238,10 @@ kb.KOK = Path(tempfile.mkdtemp())
 _a = {"hareketli_banner": True, "twitch": "wpragnarr", "kick": "x"}
 _yanit = lambda b: lambda *x, **y: type("R", (), {"content": b, "raise_for_status": lambda s: None})()
 requests.get = _yanit(b"<html>")
-assert kb.hareketli_banner(_a) is None and not (kb.KOK / "marka/banner.gif").exists()
+assert kb.hareketli_banner(_a) is None and not (kb.KOK / "marka/twitch.gif").exists()
 requests.get = _yanit(b"GIF89a")
 assert kb.hareketli_banner({**_a, "twitch": "baska"}) is None
-assert kb.hareketli_banner(_a).read_bytes() == b"GIF89a"
+assert [p.read_bytes() for p in kb.hareketli_banner(_a)] == [b"GIF89a"] * 2
 kb.KOK, requests.get = _eski
 # arayuz dis adresi beklemez: cevap vermeyen bir font sunucusu butun paneli dondurmustu
 import panel

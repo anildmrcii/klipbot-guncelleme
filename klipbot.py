@@ -1194,18 +1194,21 @@ def marka_klasoru():
     return KOK / "marka"  # yayincinin yukledigi logo.png ve yazi.png
 
 
-BANNER_ADRESI = "https://raw.githubusercontent.com/anildmrcii/klipbot-guncelleme/varlik/banner.gif"
+BANNER_ADRESI = "https://raw.githubusercontent.com/anildmrcii/klipbot-guncelleme/varlik/"
+BANNERLAR = ("twitch.gif", "kick.gif")  # her platform kendi renginde
 
 
 def hareketli_banner(a):
-    """WP Ragnar kanalinin Twitch+Kick GIF'i: ilk seferde iner; kapaliysa, baska kanalsa ya da inemezse None."""
+    """WP Ragnar'in Twitch ve Kick GIF'leri: ilk seferde iner; kapaliysa, baska kanalsa ya da inemezse None."""
     if not a["hareketli_banner"] or (a["twitch"].lower() != "wpragnarr" and a["kick"].lower() != "wpragnar"):
         return None
-    yol = marka_klasoru() / "banner.gif"
-    if not yol.exists():
+    yollar = [marka_klasoru() / ad for ad in BANNERLAR]
+    for yol in yollar:
+        if yol.exists():
+            continue
         try:
             import requests
-            r = requests.get(BANNER_ADRESI, timeout=30)
+            r = requests.get(BANNER_ADRESI + yol.name, timeout=30)
             r.raise_for_status()
             if not r.content.startswith(b"GIF8"):
                 raise ValueError("gelen dosya GIF degil")
@@ -1215,17 +1218,20 @@ def hareketli_banner(a):
         except Exception as h:
             log("Hareketli banner indirilemedi:", str(h)[:200])
             return None
-    return yol
+    return yollar
 
 
 def kapanis_kur(a, cikti, kodek):
-    if (cikti.parent / "banner.gif").exists():  # kapanis karti yerine ortada hareketli banner (adresler onda yazili)
+    if all((cikti.parent / ad).exists() for ad in BANNERLAR):  # kapanis karti yerine alt alta iki banner
         w, h = boyut(a)
+        en = min(w - 60, 1200)
+        gifler = [x for ad in BANNERLAR for x in ("-ignore_loop", "0", "-i", ad)]
         return calistir(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-t", "3", "-i", f"color=0x07060d:s={w}x{h}:r=60",
-                         "-ignore_loop", "0", "-i", "banner.gif", "-f", "lavfi", "-t", "3", "-i", "anullsrc=r=48000:cl=stereo",
-                         "-filter_complex", f"[1:v]scale={min(w - 60, 1200)}:-1[b];"
-                         "[0:v][b]overlay=(W-w)/2:(H-h)/2:shortest=1,fade=in:d=0.25,format=yuv420p,setsar=1[v]",
-                         "-map", "[v]", "-map", "2:a", *kodek, "-b:v", "8M", "-c:a", "aac", "-t", "3", cikti], cwd=cikti.parent)
+                         *gifler, "-f", "lavfi", "-t", "3", "-i", "anullsrc=r=48000:cl=stereo",
+                         "-filter_complex", f"[1:v]scale={en}:-1[t];[2:v]scale={en}:-1[k];"
+                         "[0:v][t]overlay=(W-w)/2:H/2-h-30:shortest=1[u];"
+                         "[u][k]overlay=(W-w)/2:H/2+30:shortest=1,fade=in:d=0.25,format=yuv420p,setsar=1[v]",
+                         "-map", "[v]", "-map", "3:a", *kodek, "-b:v", "8M", "-c:a", "aac", "-t", "3", cikti], cwd=cikti.parent)
     calistir(["ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", "60", "-t", "2.5", "-i", "kapanis.png",
               "-f", "lavfi", "-t", "2.5", "-i", "anullsrc=r=48000:cl=stereo", "-vf",
               "scale={0}:{1}:force_original_aspect_ratio=decrease,pad={0}:{1}:(ow-iw)/2:(oh-ih)/2:0x07060d,".format(*boyut(a))
@@ -1488,8 +1494,8 @@ def render(ad, a, is_klasoru):
     if r:
         r.save(is_klasoru / "rozet.png")
     banner = hareketli_banner(a)
-    if banner:
-        shutil.copy(banner, is_klasoru / "banner.gif")
+    for gif in banner or ():
+        shutil.copy(gif, is_klasoru / gif.name)
     marka.kapanis(a, marka_klasoru()).save(is_klasoru / "kapanis.png")
     proje = proje_oku(ad)
     kodek, ciktilar, secimler, gsesler = kodlayici(), [], [], []
