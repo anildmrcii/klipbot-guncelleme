@@ -1244,6 +1244,8 @@ def main():
     sunucu = sunucu_ac()
     adres = f"http://127.0.0.1:{PORT}"
     threading.Thread(target=otomatik_dongu, daemon=True).start()
+    # video sonu bannerlari acilista iner, ilk videoda beklenmez
+    threading.Thread(target=lambda: kb.hareketli_banner(kb.ayarlar()), daemon=True).start()
     if os.name == "nt":  # yapay zeka yoksa hemen inmeye baslar
         threading.Thread(target=kb.model_indir, daemon=True).start()
     threading.Thread(target=sunucu.serve_forever, daemon=True).start()
