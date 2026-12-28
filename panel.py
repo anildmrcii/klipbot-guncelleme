@@ -661,7 +661,7 @@ function klipGrubu([oyun, n, , klipler]) {
   const bolum = el('section'), bas = el('div', '', {className: 'arac'}), izgara = el('div', '', {className: 'klipizgara'});
   const kutular = klipler.map((k, i) => {
     const kart = el('label', '', {className: 'kart'}), c = el('input', '', {type: 'checkbox', checked: true, value: i}), alt = el('span', k.baslik);
-    alt.append(el('small', [k.kim, k.izlenme != null ? k.izlenme + ' izlenme' : ''].filter(Boolean).join(' · ')));
+    alt.append(el('small', oyun || 'kategori bilinmiyor'), el('small', [k.kim, k.izlenme != null ? k.izlenme + ' izlenme' : ''].filter(Boolean).join(' · ')));
     const satir = el('div'); satir.append(c, alt); kart.append(resimli(k.gorsel), satir); izgara.append(kart);
     return c;
   });
