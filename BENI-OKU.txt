@@ -1,0 +1,1 @@
+whisper-cli.exe: whisper.cpp v1.9.6 (MIT) resmi kaynagindan Vulkan acik, mingw ile derlendi. Lisans zip icinde.
