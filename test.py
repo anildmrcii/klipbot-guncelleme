@@ -243,4 +243,9 @@ requests.get = _yanit(b"GIF89a")
 assert kb.hareketli_banner({**_a, "twitch": "baska"}) is None
 assert kb.hareketli_banner(_a).read_bytes() == b"GIF89a"
 kb.KOK, requests.get = _eski
+# arayuz dis adresi beklemez: cevap vermeyen bir font sunucusu butun paneli dondurmustu
+import panel
+_s = panel.sayfa()
+assert "@import" not in _s and all('media="print"' in x for x in __import__("re").findall(r"<link[^>]*https?://[^>]*>", _s))
+assert "<script src=" not in _s
 print("Tum testler gecti")

@@ -112,7 +112,6 @@ def baglanti_sina(a):
 
 
 STIL = """
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap');
 *{box-sizing:border-box}body{margin:0;background:#101318;color:#e8ebf0;font:13px/1.45 Inter,"Segoe UI",sans-serif}
 button,input,select,textarea{font:inherit;color:inherit}[hidden]{display:none!important}
 button{min-height:36px;padding:0 14px;border-radius:8px;border:1px solid #353d4b;background:#222833;cursor:pointer;white-space:nowrap}
@@ -908,12 +907,17 @@ IZCI = """
 const iz = m => fetch('/iz', {method: 'POST', body: new URLSearchParams({jeton: JETON, m})});
 addEventListener('error', e => iz('HATA ' + e.message + ' satir ' + e.lineno + ':' + e.colno));
 addEventListener('unhandledrejection', e => iz('HATA (soz) ' + (e.reason && e.reason.stack || e.reason)));
-setTimeout(() => iz('arayuz betik=' + !!window.hazir + ' durum=' + document.readyState + ' ' + navigator.userAgent), 5000);
+setTimeout(() => window.hazir || iz('arayuz calismadi, durum=' + document.readyState + ' ' + navigator.userAgent), 5000);
 """
 
 
+# media=print: font sunucusu cevap vermese de sayfa ve betik beklemez (@import her seyi durduruyordu)
+YAZI_TIPI = ('<link rel="stylesheet" media="print" onload="this.media=\'all\'" href="https://fonts.googleapis.com/css2?'
+             'family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap">')
+
+
 def sayfa():
-    return (f'<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>KlipBot</title><style>{STIL}</style></head>'
+    return (f'<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>KlipBot</title><style>{STIL}</style>{YAZI_TIPI}</head>'
             f"<body>{GOVDE}<script>{IZCI.replace('JETON', json.dumps(JETON))}</script>"
             f"<script>const JETON = {json.dumps(JETON)};{BETIK}\nwindow.hazir = true;</script></body></html>")
 
