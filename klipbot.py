@@ -389,6 +389,65 @@ def nvidia_var():
     return Path(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "nvcuda.dll").exists()
 
 
+# AMD (ve diger Vulkan) kartlarda konusma analizi: resmi whisper.cpp kaynagindan derlendi, deponun "arac" dalinda
+VULKAN_PAKET = ("https://raw.githubusercontent.com/anildmrcii/klipbot-guncelleme/307f9439b2cc9a8c59c2874f30bcc384fecb9539/whisper-vulkan.zip",
+                "7971f331ee573108f14dcd1fa54e1b41dfc284b04a781582220a8c9f9999d373", "whisper-cli.exe")
+SES_MODELLERI = (
+    ("https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
+     "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2", "model.bin"),
+    ("https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin",
+     "29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf", "vad.bin"))
+
+
+def amd_var():
+    return os.name == "nt" and not nvidia_var() and Path(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "vulkan-1.dll").exists()
+
+
+def amd_kur():
+    """Program, ses modeli ve konusma ayiklayici (bir kere, ~590 MB); her dosyanin ozeti dogrulanir."""
+    import yz
+    klasor = KOK / "amd"
+    paket_ac(VULKAN_PAKET, klasor)
+    for url, ozet, ad in SES_MODELLERI:
+        hedef = klasor / ad
+        if hedef.exists():
+            continue
+        gecici = klasor / (ad + ".indi")
+        yz.indir(url, gecici, lambda _, var, toplam, ad=ad: DURUM.update(
+            model=f"Ses modeli indiriliyor (bir kere): {ad} · {var / 1e6:.0f} / {toplam / 1e6:.0f} MB",
+            model_yuzde=int(100 * var / (toplam or 1))))
+        with open(gecici, "rb") as d:
+            bulunan = hashlib.file_digest(d, "sha256").hexdigest()
+        if bulunan != ozet:
+            gecici.unlink()
+            raise RuntimeError(f"{ad} beklenenden farkli, kullanilmadi")
+        gecici.replace(hedef)
+    DURUM.update(model="")
+    return klasor
+
+
+def amd_dinle(klipler):
+    klasor = amd_kur()
+    for sira, k in enumerate(klipler):
+        ilerle(3, sira, len(klipler), k["baslik"])
+        isle(k, "konuşma dinleniyor (ekran kartı)")
+        sure, _, _, sesli = bilgi(k["yol"])
+        if not sesli:
+            k["cumleler"] = []
+            continue
+        # goreli adlar + cwd: Turkce karakterli kullanici klasoru programa hic gitmez
+        calistir(["ffmpeg", "-v", "error", "-y", "-i", k["yol"], "-vn", "-ac", "1", "-ar", "16000", klasor / "ses.wav"])
+        (klasor / "sonuc.json").unlink(missing_ok=True)
+        r = subprocess.run([str(klasor / "whisper-cli.exe"), "-m", "model.bin", "--vad", "-vm", "vad.bin", "-f", "ses.wav",
+                            "-l", "tr", "-t", str(yz.cekirdek()), "-oj", "-of", "sonuc"], cwd=klasor, capture_output=True,
+                           stdin=subprocess.DEVNULL, creationflags=BAYRAK, timeout=max(300, sure * 3))
+        kayit = r.stderr.decode("utf-8", "replace")
+        if r.returncode or "using Vulkan" not in kayit:  # kart yoksa program sessizce islemciye duser: cok yavas
+            raise RuntimeError(f"cikis {r.returncode}: {kayit[-200:]}")
+        veri = json.loads((klasor / "sonuc.json").read_text(encoding="utf-8", errors="replace"))
+        k["cumleler"] = [(c["offsets"]["from"] / 1000, c["offsets"]["to"] / 1000, c["text"].strip()) for c in veri["transcription"]]
+
+
 def araclar_kur():
     """Eksikse FFmpeg'i ve (NVIDIA kartta) konusma analizi kutuphanelerini indirir. Gelistirme kurulumunda bir sey yapmaz."""
     if os.name != "nt" or not EXE:
@@ -497,6 +556,12 @@ def ses_dizisi(yol):
 def yaziya_dok(klipler):
     """Whisper (Turkce). Metin ekrana yazilmaz, sadece secim icin."""
     import yz
+    araclar_kur()
+    if amd_var():
+        try:
+            return amd_dinle(klipler)
+        except Exception as h:
+            log("Konusma analizi AMD ekran kartinda calismadi, islemciyle devam ediliyor:", str(h)[-250:])
     try:
         from faster_whisper import WhisperModel
     except ImportError:
@@ -507,7 +572,10 @@ def yaziya_dok(klipler):
         for d in [KOK / "cuda"] * (KOK / "cuda").is_dir() + list((kutuphane / "Lib/site-packages/nvidia").glob("*/bin")):
             os.add_dll_directory(str(d))
             os.environ["PATH"] = str(d) + os.pathsep + os.environ["PATH"]
-    for cihaz, model, tip in (("cuda", "large-v3-turbo", "int8_float16"), ("cpu", "small", "int8")):
+    secenekler = (("cuda", "large-v3-turbo", "int8_float16"), ("cpu", "small", "int8"))
+    if os.name == "nt" and not nvidia_var():
+        secenekler = secenekler[1:]  # NVIDIA yokken CUDA denemek yalniz kafa karistiran hata yazdiriyor
+    for cihaz, model, tip in secenekler:
         try:
             ilerle(3, 0, 1, "model yükleniyor (ilk seferde indirilir, birkaç dakika sürebilir)")
             w = WhisperModel(model, device=cihaz, compute_type=tip, cpu_threads=yz.cekirdek())
@@ -521,7 +589,7 @@ def yaziya_dok(klipler):
                 k["cumleler"] = [(s.start, s.end, s.text.strip()) for s in seg]
             return
         except Exception as h:
-            log("Konusma analizi NVIDIA kartta calismadi, islemciyle devam ediliyor (AMD'de normal):" if cihaz == "cuda"
+            log("Konusma analizi NVIDIA kartta calismadi, islemciyle devam ediliyor (surucunu guncelle):" if cihaz == "cuda"
                 else "Konusma analizi calismadi:", str(h)[:200])
 
 
