@@ -238,14 +238,14 @@ GOVDE = """
 <aside aria-label="Kütüphane">
 <div class="sekme" id="t-klip"><h2>Klip havuzu</h2><textarea id="linkler" rows="3" aria-label="Klip linkleri" placeholder="Klip linkleri (her satıra bir tane)"></textarea>
 <button type="button" class="ana" id="linkekle">Linkleri ekle</button><span class="soluk" id="linkdurum" role="status">Twitch ya da Kick klip linklerini yaz, "Linkleri ekle"ye bas.</span><ul id="havuz"></ul></div>
-<div class="sekme" id="t-efekt"><h2>Vuruş efektleri</h2><p class="soluk klipsiz">Bir edit açınca ve zaman çizgisinden klip seçince burası dolar.</p><div class="kliplik"><small class="soluk">Seçili klip için işaretle ya da zaman çizgisindeki klibin üstüne sürükle.</small>
+<div class="sekme" id="t-efekt"><h2>Vuruş efektleri</h2><p class="soluk klipsiz">Uygulamak için Projeler'den bir edit aç ve zaman çizgisinden klip seç.</p><div class="kliplik"><small class="soluk">Seçili klip için işaretle ya da zaman çizgisindeki klibin üstüne sürükle.</small>
 <input id="p-ara" type="search" placeholder="Efekt ara (ör. neon, oha, ayna)" aria-label="Efekt ara">
 <div id="p-vurus"><details open><summary>Temel</summary><div><label><input type="checkbox" value="tekrar">Yavaş çekim tekrar</label><label><input type="checkbox" value="kademe">Sert yakınlaşma</label><label><input type="checkbox" value="parazit">Parazit</label><label><input type="checkbox" value="sarsinti">Sarsıntı</label><label><input type="checkbox" value="buyutec">Büyüteç</label><label><input type="checkbox" value="donenyuz">Dönen yüz</label><label><input type="checkbox" value="emoji">Emoji</label><label><input type="checkbox" value="renkbar">Renk barları</label><label><input type="checkbox" value="negatif">Negatif flaş</label><label><input type="checkbox" value="ayna">Ayna</label><label><input type="checkbox" value="yavaszum">Yavaş zum</label><label><input type="checkbox" value="donme">Sallanan kamera</label><label><input type="checkbox" value="bulanik">Bulanık patlama</label><label><input type="checkbox" value="piksel">Pikselleşme</label><label><input type="checkbox" value="siyahbeyaz">Siyah beyaz an</label><label><input type="checkbox" value="kirmizi">Kırmızı ekran</label><label><input type="checkbox" value="vinyet">Kararan kenarlar</label><label><input type="checkbox" value="cizgi">Çizgi film kenarı</label><label><input type="checkbox" value="flas">Çakar flaş</label></div></details><!--efekt--></div></div></div>
-<div class="sekme" id="t-gecis"><h2>Geçişler</h2><p class="soluk klipsiz">Bir edit açınca ve zaman çizgisinden klip seçince burası dolar.</p><div class="kliplik"><label>Bu klibe geçiş<select id="p-gecis"><option value="oto">Otomatik</option><option value="kes">Düz kesme</option><!--gecisler--></select></label>
+<div class="sekme" id="t-gecis"><h2>Geçişler</h2><p class="soluk klipsiz">Uygulamak için Projeler'den bir edit aç ve zaman çizgisinden klip seç.</p><div class="kliplik"><label>Bu klibe geçiş<select id="p-gecis"><option value="oto">Otomatik</option><option value="kes">Düz kesme</option><!--gecisler--></select></label>
 <label>Geçiş sesi<select id="p-gses"><option value="oto">Geçişe uygun (otomatik)</option><option value="yok">Sessiz</option><!--sesler--></select></label></div></div>
-<div class="sekme" id="t-yazi"><h2>Yazı ve sohbet</h2><p class="soluk klipsiz">Bir edit açınca ve zaman çizgisinden klip seçince burası dolar.</p><div class="kliplik"><label>Ekrana yazı<input id="p-yazi" maxlength="60" placeholder="boşsa otomatik"></label>
+<div class="sekme" id="t-yazi"><h2>Yazı ve sohbet</h2><p class="soluk klipsiz">Uygulamak için Projeler'den bir edit aç ve zaman çizgisinden klip seç.</p><div class="kliplik"><label>Ekrana yazı<input id="p-yazi" maxlength="60" placeholder="boşsa otomatik"></label>
 <div id="p-yorum"></div></div></div>
-<div class="sekme" id="t-ses"><h2>Sesler</h2><p class="soluk klipsiz">Bir edit açınca ve zaman çizgisinden klip seçince burası dolar.</p><div class="kliplik"><label>Vuruş sesi<select id="p-vses"><option value="oto">Otomatik</option><option value="yok">Sessiz</option></select></label></div>
+<div class="sekme" id="t-ses"><h2>Sesler</h2><p class="soluk klipsiz">Uygulamak için Projeler'den bir edit aç ve zaman çizgisinden klip seç.</p><div class="kliplik"><label>Vuruş sesi<select id="p-vses"><option value="oto">Otomatik</option><option value="yok">Sessiz</option></select></label></div>
 <button type="button" id="sesac">Kendi ses / efektini ekle…</button></div>
 </aside>
 <main class="orta"><div class="sahne"><video id="oynatici" controls preload="metadata"></video><img id="kare" alt="Seçili klipten kare" hidden></div>
@@ -502,7 +502,12 @@ function ciz() {
       sec = proje.parcalar.length - 1; })}));
     return li;
   }));
-  for (const x of document.querySelectorAll('.kliplik')) x.hidden = !s;
+  // kutuphane (efekt, gecis, yazi, ses) klip secili degilken de gorunur, yalnizca pasiftir; sagdaki klip ayari gizlenir
+  for (const x of document.querySelectorAll('.kliplik')) {
+    const kutuphane = !!x.closest('.sekme');
+    x.hidden = !kutuphane && !s;
+    if (kutuphane) for (const c of x.querySelectorAll('input:not(#p-ara),select')) c.disabled = !s;
+  }
   for (const x of document.querySelectorAll('.klipsiz')) x.hidden = !!s;
   if (s) {
     const m = proje.havuz[s.klip];
@@ -522,7 +527,7 @@ function ciz() {
     for (const c of $('p-vurus').querySelectorAll('input')) c.checked = s.vurus.split('+').includes(c.value);
   }
   $('sola').disabled = !s || sec === 0; $('saga').disabled = !s || sec === p.length - 1;
-  $('cikar').disabled = p.length < 2; $('gerial').disabled = !gecmis.length;
+  $('bol').disabled = $('cogalt').disabled = !s; $('cikar').disabled = p.length < 2; $('gerial').disabled = !gecmis.length;
   $('kaydet').disabled = !kirli; $('videoyap').disabled = $('dagit').disabled = !proje;
   $('aktar').disabled = $('oynatac').disabled = $('klasorac').disabled = !x || !x.video;
   $('gonder').disabled = !x || !x.video || kirli; $('izle').disabled = !x || !x.video;
