@@ -211,6 +211,7 @@ pre{white-space:pre-wrap;font-size:11px;color:#9aa4b5;margin:0}
 
 GOVDE = """
 <header><span class="logo">Klip<b>Bot</b></span><nav class="ust" aria-label="Çalışma alanı"><a href="#kurgu">Kurgu</a><a href="#editler">Projeler</a>
+<a href="#islem">İşlem</a>
 <a href="#ayarlar">Ayarlar</a></nav><strong id="editad" class="soluk"></strong><span class="bos-yer"></span>
 <label class="yan" style="gap:8px">Aralık<select id="saat" style="width:130px"><option value="24">Son 24 saat</option>
 <option value="168">Son 7 gün</option><option value="720">Son 30 gün</option></select></label>
