@@ -1612,6 +1612,7 @@ def discorda_gonder(a, yol, mesaj):
             "(413 ise Ayarlar'da boyut sinirini dusur)")
         return False
     log("Discord'a gonderildi:", Path(yol).name)
+    DURUM["gonderilen"] = Path(yol).name  # panel ayni videoyu yeniden sormasin
     return True
 
 

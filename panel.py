@@ -237,6 +237,8 @@ border:2px solid #4fd1b5;border-radius:12px;padding:14px 16px;box-shadow:0 8px 3
 #indirme .iz{height:18px;border-radius:9px;background:#2a303b;overflow:hidden}
 #ind-cubuk{height:100%;width:0;background:#4fd1b5}#indirme .bas{display:flex;justify-content:space-between;font-weight:600;font-size:15px}
 dialog{background:#171b22;color:inherit;border:1px solid #353d4b;border-radius:14px;width:min(440px,92vw);padding:18px}
+#sor-metin{white-space:pre-line;overflow-wrap:anywhere}#sor-adim{list-style:none;margin:0;padding:0}#sor-cubuk{width:100%;accent-color:#4fd1b5}
+.sor-dugme{display:flex;justify-content:flex-end;gap:10px}
 dialog::backdrop{background:#000a}dialog form{display:flex;flex-direction:column;gap:10px}
 #oyunlar{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto}
 pre{white-space:pre-wrap;font-size:11px;color:#9aa4b5;margin:0}
@@ -253,6 +255,9 @@ GOVDE = """
 <button class="ikincil" id="olustur" title="Yayın kayıtlarını ve kategorilerini listeler">Yayınları tara</button>
 <button class="ana" id="videoyap">Videoyu oluştur</button></header>
 
+<dialog id="sor" aria-labelledby="sor-metin"><form method="dialog"><strong id="sor-metin"></strong>
+<ul id="sor-adim" role="status"></ul><progress id="sor-cubuk" aria-label="Yükleme sürüyor"></progress>
+<div class="sor-dugme"><button value="">İptal</button><button class="ana" value="evet">Tamam</button></div></form></dialog>
 <dialog id="sesd" aria-labelledby="sesbaslik"><form method="dialog"><strong id="sesbaslik">Ses ya da efekt içe aktar</strong>
 <label>Dosya<input type="file" id="ses-dosya" accept="audio/*,video/mp4,video/quicktime,video/webm,image/gif,image/png,image/jpeg,.cube,.3dl"></label><audio id="ses-onizle" controls></audio>
 <label>Ne olarak eklensin<select id="ses-tur"><option value="gecis">Geçiş sesi (bu klibe girerken)</option><option value="vurus">Vuruş sesi (patlama anında)</option><option value="efekt">Görsel efekt (.cube, yeşil ekran, GIF, PNG)</option></select></label>
@@ -427,11 +432,43 @@ let veri, ad = '', proje = null, sec = 0, gecmis = [], kirli = false, calisiyord
 const el = (tip, metin, ek = {}) => Object.assign(document.createElement(tip), {textContent: metin ?? '', ...ek});
 const kare = (klip, t) => '/kare/' + encodeURIComponent(klip) + '?t=' + t;
 
+let sira = Promise.resolve();  // ayni anda tek pencere; ikincisi sirasini bekler
+function pencere(isle) { const p = sira.then(isle); sira = p.catch(() => {}); return p; }
+function sorAc(metin, evet, iptal) {
+  const d = $('sor'), [hayirB, evetB] = d.querySelectorAll('button');
+  $('sor-metin').textContent = metin; $('sor-adim').replaceChildren(); $('sor-cubuk').hidden = true;
+  hayirB.hidden = !iptal; evetB.hidden = false; evetB.textContent = evet;
+  d.returnValue = ''; d.showModal(); evetB.focus();
+  return new Promise(bitti => d.addEventListener('close', () => bitti(d.returnValue === 'evet'), {once: true}));
+}
+const sor = (metin, evet = 'Tamam') => pencere(() => sorAc(metin, evet, true));
+const bildir = metin => pencere(() => sorAc(metin, 'Tamam', false));
+// sor -> yukleniyor -> sonuc: uc asama da ayni pencerede gorunur
+const discordaGonder = (dosya, soru) => pencere(async () => {
+  if (!await sorAc(soru, "Discord'a gönder", true)) return;
+  const d = $('sor'), dugmeler = d.querySelectorAll('button'), tut = e => e.preventDefault();
+  const adimlar = (...a) => $('sor-adim').replaceChildren(...a.map(x => el('li', x)));
+  const basla = Date.now(), yaz = () => adimlar('✓ Video hazır', "● Discord'a yükleniyor… " + Math.round((Date.now() - basla) / 1000) + ' sn', '○ Gönderildi');
+  $('sor-metin').textContent = dosya; $('sor-cubuk').hidden = false; dugmeler.forEach(b => b.hidden = true); yaz();
+  d.addEventListener('cancel', tut); d.showModal();
+  const sayac = setInterval(yaz, 1000);
+  let mesaj = '';
+  try { mesaj = (await gonder('/gonder', {ad: dosya})).mesaj || ''; }
+  catch (e) { mesaj = 'Gönderilemedi: KlipBot yanıt vermedi.'; }
+  clearInterval(sayac);
+  const tamam = mesaj === "Discord'a gönderildi.";
+  adimlar('✓ Video hazır', (tamam ? '✓' : '✗') + " Discord'a yükleme", tamam ? '✓ Gönderildi' : '✗ Gönderilemedi');
+  $('sor-metin').textContent = mesaj; $('sor-cubuk').hidden = true; dugmeler[1].hidden = false; dugmeler[1].textContent = 'Kapat';
+  d.removeEventListener('cancel', tut);
+  if (!d.open) d.showModal();  // iki kez Esc pencereyi yine de kapatabilir; sira takilmasin
+  await new Promise(bitti => d.addEventListener('close', bitti, {once: true}));
+});
+
 async function gonder(yol, alanlar = {}) {
   const g = alanlar instanceof URLSearchParams ? alanlar : new URLSearchParams(alanlar);
   g.set('jeton', JETON);
   const r = await fetch(yol, {method: 'POST', body: g});
-  if (!r.ok) { alert('İşlem yapılamadı. KlipBot\'u kapatıp yeniden aç.'); return {}; }
+  if (!r.ok) { bildir('İşlem yapılamadı. KlipBot\'u kapatıp yeniden aç.'); return {}; }
   return r.json();
 }
 for (const olay of ['loadstart', 'loadedmetadata', 'canplay', 'playing', 'stalled', 'error']) $('oynatici').addEventListener(olay, () => {
@@ -480,7 +517,7 @@ function markaCiz() {
     dosya.onchange = async () => {
       if (!dosya.files[0]) return;
       const r = await fetch('/yukle/' + p, {method: 'POST', headers: {'X-Jeton': JETON}, body: dosya.files[0]});
-      if (r.ok) yukle(ad); else alert('Yüklenemedi: PNG, JPG ya da WEBP olmalı, en fazla 5 MB.');
+      if (r.ok) yukle(ad); else bildir('Yüklenemedi: PNG, JPG ya da WEBP olmalı, en fazla 5 MB.');
     };
     kutu.append(ornek, dosya);
     if (veri.marka[p]) kutu.append(el('button', 'Kaldır', {type: 'button', onclick: async () => { await gonder('/kaldir', {ad: p}); yukle(ad); }}));
@@ -505,9 +542,9 @@ function listeCiz() {
   $('liste').replaceChildren(...veri.editler.map(x => {
     const li = el('li'), dugmeler = el('div', '', {className: 'arac'});
     dugmeler.append(el('button', x.proje ? 'Aç' : 'İzle', {className: 'ana', onclick: async () => {
-      if (kirli && !confirm('Kaydedilmemiş değişiklik silinsin mi?')) return;
+      if (kirli && !await sor('Kaydedilmemiş değişiklik silinsin mi?')) return;
       await ac(x.ad); location.hash = 'kurgu'; }}));
-    if (x.video) dugmeler.append(el('button', 'Bilgisayara kaydet', {onclick: async () => { const r = await gonder('/aktar', {ad: x.ad}); if (r.mesaj) alert(r.mesaj); }}));
+    if (x.video) dugmeler.append(el('button', 'Bilgisayara kaydet', {onclick: async () => { const r = await gonder('/aktar', {ad: x.ad}); if (r.mesaj) bildir(r.mesaj); }}));
     li.append(el('img', '', {src: '/kapak/' + encodeURIComponent(x.ad) + '?v=' + x.zaman, alt: '', loading: 'lazy', className: 'kapak'}),
       el('strong', x.oyun || x.ad, {title: x.ad}), el('span', [tarih(x),
       x.sure ? x.sure + ' sn' : '', x.video ? '' : 'video henüz oluşturulmadı'].filter(Boolean).join(' · '), {className: 'soluk'}), dugmeler);
@@ -526,14 +563,8 @@ function bitenCiz() {
     const v = el('video', '', {controls: true, preload: 'none', poster: '/kapak/' + encodeURIComponent(x.ad) + '?v=' + x.zaman,
       src: '/edit/' + encodeURIComponent(x.ad + '.mp4') + '?v=' + x.zaman});
     v.onplay = () => { for (const d of $('bitenliste').querySelectorAll('video')) if (d !== v) d.pause(); };
-    dugmeler.append(el('button', 'Bilgisayara kaydet', {className: 'ana', onclick: async () => { const r = await gonder('/aktar', {ad: x.ad}); if (r.mesaj) alert(r.mesaj); }}),
-      el('button', "Discord'a gönder", {onclick: async e => {
-        if (!confirm(x.ad + ' Discord kanalına gönderilsin mi?')) return;
-        const b = e.target;
-        b.disabled = true; b.textContent = 'Gönderiliyor…';
-        try { const r = await gonder('/gonder', {ad: x.ad + '.mp4'}); if (r.mesaj) alert(r.mesaj); }
-        finally { b.textContent = "Discord'a gönder"; b.disabled = false; }
-      }}));
+    dugmeler.append(el('button', 'Bilgisayara kaydet', {className: 'ana', onclick: async () => { const r = await gonder('/aktar', {ad: x.ad}); if (r.mesaj) bildir(r.mesaj); }}),
+      el('button', "Discord'a gönder", {onclick: () => discordaGonder(x.ad + '.mp4', x.ad + ' Discord kanalına gönderilsin mi?')}));
     li.append(v, el('strong', x.oyun || x.ad, {title: x.ad}), el('span', [tarih(x), x.sure ? x.sure + ' sn' : ''].filter(Boolean).join(' · '), {className: 'soluk'}), dugmeler);
     return li;
   }));
@@ -674,15 +705,15 @@ $('p-vurus').onchange = () => degistir(() => {
 $('p-kes').oninput = () => { kareGoster(); $('kare').src = kare(proje.parcalar[sec].klip, Number($('p-kes').value)); };
 $('bol').onclick = () => {
   const s = proje.parcalar[sec], t = Number($('p-kes').value);
-  if (t - s.bas < 1 || s.son - t < 1) return alert('Her iki parça da en az 1 saniye olmalı.');
+  if (t - s.bas < 1 || s.son - t < 1) return bildir('Her iki parça da en az 1 saniye olmalı.');
   degistir(() => { proje.parcalar.splice(sec, 1, {...s, son: t}, {...s, bas: t, gecis: 'kes'}); });
 };
 $('cogalt').onclick = () => degistir(() => { proje.parcalar.splice(sec + 1, 0, {...proje.parcalar[sec]}); sec++; });
-const dosyaAc = async ne => { const r = await gonder('/ac', {ad, ne}); if (r.mesaj) alert(r.mesaj); };
+const dosyaAc = async ne => { const r = await gonder('/ac', {ad, ne}); if (r.mesaj) bildir(r.mesaj); };
 $('oynatac').onclick = () => dosyaAc('oynat'); $('klasorac').onclick = () => dosyaAc('klasor');
 $('dagit').onclick = async () => {
   const r = await gonder('/dagit', {ad, parcalar: JSON.stringify(proje.parcalar)});
-  if (r.parcalar) degistir(() => { proje.parcalar = r.parcalar; }); else alert(r.mesaj || 'Dağıtılamadı.');
+  if (r.parcalar) degistir(() => { proje.parcalar = r.parcalar; }); else bildir(r.mesaj || 'Dağıtılamadı.');
 };
 const tasi = yon => degistir(() => { const p = proje.parcalar; [p[sec], p[sec + yon]] = [p[sec + yon], p[sec]]; sec += yon; });
 $('sola').onclick = () => tasi(-1); $('saga').onclick = () => tasi(1);
@@ -713,18 +744,18 @@ $('klipizle').onclick = () => {
 async function kaydet() {
   if (!kirli) return ad;
   const r = await gonder('/kaydet', {ad, parcalar: JSON.stringify(proje.parcalar)});
-  if (!r.ad) { alert(r.mesaj || 'Kaydedilemedi.'); return ''; }
+  if (!r.ad) { bildir(r.mesaj || 'Kaydedilemedi.'); return ''; }
   kirli = false; await yukle(r.ad); return r.ad;
 }
 $('kaydet').onclick = kaydet;
 $('aktar').onclick = async () => {
-  if (kirli && !confirm('Kaydedilmemiş değişiklikler bu videoda yok. Son oluşturulan video kaydedilsin mi?')) return;
+  if (kirli && !await sor('Kaydedilmemiş değişiklikler bu videoda yok. Son oluşturulan video kaydedilsin mi?')) return;
   const r = await gonder('/aktar', {ad});
-  if (r.mesaj) alert(r.mesaj);
+  if (r.mesaj) bildir(r.mesaj);
 };
 $('videoyap').onclick = async () => { const yeni = await kaydet(); if (yeni) { await gonder('/olustur', {ad: yeni}); calisiyordu = true; } };
 async function baslat(linkler, oyun, yayin, secili) {
-  if (kirli && !confirm('Kaydedilmemiş değişiklik silinsin mi?')) return;
+  if (kirli && !await sor('Kaydedilmemiş değişiklik silinsin mi?')) return;
   $('olustur').disabled = $('kliptara').disabled = true; if (linkler) $('linkler').value = '';
   oncekiler = new Set(veri.editler.map(x => x.ad));
   await gonder('/calis', yayin ? {yayin: yayin.yayin, kategori: yayin.kategori} : oyun === undefined ? {saat: $('saat').value, linkler} : {saat: $('saat').value, oyun, ...(secili ? {secili} : {})});
@@ -732,7 +763,7 @@ async function baslat(linkler, oyun, yayin, secili) {
 }
 let bolumBekliyor = false, secimBekliyor = '', isleniyor = false;
 async function tara(ne) {
-  if ($('olustur').disabled) return alert('Süren bir iş var; bitmesini bekle ya da durdur.');
+  if ($('olustur').disabled) return bildir('Süren bir iş var; bitmesini bekle ya da durdur.');
   $('olustur').disabled = $('kliptara').disabled = true; secimBekliyor = ne; location.hash = ne;
   $(ne === 'klip' ? 'klipler' : 'yayinlar').replaceChildren();
   $(ne + '-durum').textContent = 'Taranıyor…';
@@ -774,7 +805,7 @@ function klipGrubu([oyun, n, , klipler]) {
   });
   const yap = el('button', 'Bu kliplerden edit yap', {className: 'ana', type: 'button', onclick: () => {
     const secili = kutular.filter(c => c.checked).map(c => c.value);
-    if (!secili.length) return alert('En az bir klip işaretle.');
+    if (!secili.length) return bildir('En az bir klip işaretle.');
     baslat('', oyun, undefined, secili.length < kutular.length ? secili.join(',') : '');
   }});
   bas.append(el('h2', (oyun || 'Oyunu bilinmeyen (Discord)') + ' · ' + n + ' klip'), el('span', '', {className: 'bos-yer'}), yap);
@@ -823,15 +854,15 @@ $('ses-dinle').onclick = () => {
 };
 $('ses-aktar').onclick = async () => {
   const d = $('ses-dosya').files[0];
-  if (!d) return alert('Önce bir ses dosyası seç.');
+  if (!d) return bildir('Önce bir ses dosyası seç.');
   $('ses-onizle').pause();
   const tur = $('ses-tur').value, efekt = tur === 'efekt';
-  const kalici = confirm('Kalıcı olarak kaydedilsin mi?\n\nTamam: kaydedilir' + (efekt ? ', efekt listende hep durur.' : ', otomatik kurguda da kullanılır.') + '\nİptal: program kapanınca silinir.');
+  const kalici = await sor('Kalıcı olarak kaydedilsin mi?\n\nTamam: kaydedilir' + (efekt ? ', efekt listende hep durur.' : ', otomatik kurguda da kullanılır.') + '\nİptal: program kapanınca silinir.');
   const q = new URLSearchParams({tur, bas: $('ses-bas').value, sure: $('ses-sure').value, kalici: kalici ? 1 : 0, ad: d.name.replace(/\.[^.]+$/, ''), uzanti: (d.name.match(/\.[^.]+$/) || [''])[0]});
   const r = await fetch('/ses?' + q, {method: 'POST', headers: {'X-Jeton': JETON}, body: d});
-  if (!r.ok) return alert('Eklenemedi: dosya en fazla 100 MB olmalı.');
+  if (!r.ok) return bildir('Eklenemedi: dosya en fazla 100 MB olmalı.');
   const c = await r.json();
-  if (!c.yol) return alert(c.mesaj);
+  if (!c.yol) return bildir(c.mesaj);
   veri = await (await fetch('/veri', {cache: 'no-store'})).json();
   $('sesd').close(); sesSecenek();
   const id = tur === 'gecis' ? 'p-gses' : 'p-vses';
@@ -848,14 +879,8 @@ function elleBaslat() {
   if (!bekleyen) baslat(l);
 }
 $('linkekle').onclick = elleBaslat;
-$('gonder').onclick = async () => {
-  if (!confirm(ad + ' Discord kanalına gönderilsin mi?')) return;
-  const b = $('gonder'), eski = b.textContent;
-  b.disabled = true; b.textContent = 'Gönderiliyor… (birkaç dakika sürebilir)';
-  try { const r = await gonder('/gonder', {ad: ad + '.mp4'}); if (r.mesaj) alert(r.mesaj); }
-  finally { b.textContent = eski; b.disabled = false; }
-};
-$('haric').onclick = async () => { await gonder('/haric', {id: proje.parcalar[sec].klip.replace(/\.[^.]+$/, '')}); alert('Bu klip sonraki editlerde kullanılmayacak.'); };
+$('gonder').onclick = () => discordaGonder(ad + '.mp4', ad + ' Discord kanalına gönderilsin mi?');
+$('haric').onclick = async () => { await gonder('/haric', {id: proje.parcalar[sec].klip.replace(/\.[^.]+$/, '')}); bildir('Bu klip sonraki editlerde kullanılmayacak.'); };
 async function ayarYolla(yol) { const r = await gonder(yol, new URLSearchParams(new FormData($('ayar')))); await yukle(ad); return r; }
 $('ayar').onsubmit = e => { e.preventDefault(); ayarYolla('/ayar'); };
 $('sina').onclick = async () => {
@@ -883,6 +908,8 @@ function canliCiz(d) {
     return li;
   }));
 }
+let videoOnce = null;  // is baslarken var olan videolar
+const videolar = () => veri.editler.filter(x => x.video);
 let kacan = 0;  // ust uste cevapsiz kalan yoklama
 async function yokla() {
   try {
@@ -899,6 +926,14 @@ async function yokla() {
     }
     $('gunluk').textContent = d.gunluk.join('\n');
     $('olustur').disabled = $('kliptara').disabled = d.aktif;
+    if (d.aktif && !videoOnce && veri) videoOnce = new Set(videolar().map(x => x.ad + x.zaman));
+    if (!d.aktif && videoOnce) {
+      const once = videoOnce; videoOnce = null;
+      veri.editler = (await (await fetch('/veri', {cache: 'no-store'})).json()).editler; bitenCiz();
+      const yeni = videolar().find(x => !once.has(x.ad + x.zaman));
+      if (yeni && !/^(HATA|Durdur)/.test(d.sonuc) && d.gonderilen !== yeni.ad + '.mp4')
+        discordaGonder(yeni.ad + '.mp4', 'Video hazır: ' + yeni.ad + "\nDiscord kanalına gönderilsin mi?");  // beklenmez: yoklama surer
+    }
     if (calisiyordu && !d.aktif && !kirli) {
       const once = $('oynatici').getAttribute('src');
       await yukle(ad);
