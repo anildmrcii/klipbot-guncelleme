@@ -1,6 +1,6 @@
 """KlipBot: gunun kliplerini toplar, en iyi anlari secer, dikey edit yapar."""
 from concurrent.futures import ThreadPoolExecutor
-import array, datetime, json, math, os, random, re, shutil, subprocess, sys, textwrap, time
+import array, datetime, json, math, os, random, re, shutil, subprocess, sys, textwrap, threading, time
 from pathlib import Path
 
 EXE = getattr(sys, "frozen", False)  # KlipBot.exe icinden mi calisiyoruz
@@ -1540,8 +1540,34 @@ def render(ad, a, is_klasoru):
         shutil.copy(cikti, VIDEOLAR / cikti.name)
     except OSError as h:
         log("Videolar klasorune kopyalanamadi:", h)
+    onizleme(cikti)
     proje_yaz(ad, {**proje, "sure": round(sure, 1)})
     return sure
+
+
+def onizleme(video):
+    """Program icinde oynatmak icin hafif kopya (960 px, 30 fps, ~1,2 Mbit); asil video degismez.
+
+    Bazi bilgisayarlarda panele baglanti basina 64 KB ulasiyor, 14 Mbit'lik video parca parca yetisemiyor."""
+    hedef = video.parent / "onizleme" / video.name
+    with ONIZLEME_KILIDI:
+        if hedef.exists() and hedef.stat().st_mtime >= video.stat().st_mtime:
+            return hedef
+        try:
+            hedef.parent.mkdir(exist_ok=True)
+            gecici = hedef.with_suffix(".tmp.mp4")
+            calistir(["ffmpeg", "-v", "error", "-y", "-i", video, "-vf",
+                      "scale=w='if(gt(iw,ih),960,-2)':h='if(gt(iw,ih),-2,960)',fps=30,format=yuv420p",
+                      *kodlayici(), "-b:v", "1200k", "-maxrate", "1500k", "-bufsize", "2M", "-g", "30",
+                      "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", gecici])
+            gecici.replace(hedef)
+            return hedef
+        except Exception as h:
+            log("Onizleme kopyasi yapilamadi:", str(h)[-200:])
+            return video
+
+
+ONIZLEME_KILIDI = threading.Lock()
 
 
 def edit_yap(klipler, a, cikti, is_klasoru, havuz=None, oyun=""):

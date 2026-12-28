@@ -980,7 +980,8 @@ class Istek(BaseHTTPRequestHandler):
             pass
 
     def json(self, veri):
-        self.yanit(200, json.dumps(veri).encode(), "application/json", Cache_Control="no-store")
+        # sikistirilmis: 64 KB'yi gecen yanit bazi bilgisayarlarda yarim kaliyor
+        self.yanit(200, gzip.compress(json.dumps(veri).encode()), "application/json", Content_Encoding="gzip", Cache_Control="no-store")
 
     def dosya(self, veri, tip):
         aralik = self.headers.get("Range", "")
@@ -1043,7 +1044,7 @@ class Istek(BaseHTTPRequestHandler):
         if yol.startswith("/edit/"):
             p = next((p for p in (kb.KOK / "editler").glob("*.mp4") if p.name == yol[6:]), None)
             if p:
-                return self.video(p)
+                return self.video(kb.onizleme(p))
         if yol.startswith("/klip/"):
             p = next((p for p in (kb.KOK / "editler" / "klipler").glob("*") if p.name == yol[6:]), None)
             if p:

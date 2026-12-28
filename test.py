@@ -248,4 +248,15 @@ import panel
 _s = panel.sayfa()
 assert "@import" not in _s and all('media="print"' in x for x in __import__("re").findall(r"<link[^>]*https?://[^>]*>", _s))
 assert "<script src=\"http" not in _s
+# program ici onizleme: hafif kopya bir kez uretilir, asil video degismez; uretilemezse asil oynar
+_eski = kb.calistir, kb.kodlayici
+_v = Path(tempfile.mkdtemp()) / "e.mp4"; _v.write_bytes(b"asil")
+_n = []
+kb.kodlayici = lambda: []
+kb.calistir = lambda arg, **kw: (_n.append(1), arg[-1].write_bytes(b"kucuk"))
+assert kb.onizleme(_v).read_bytes() == b"kucuk" and kb.onizleme(_v).read_bytes() == b"kucuk" and len(_n) == 1 and _v.read_bytes() == b"asil"
+_v2 = _v.with_name("f.mp4"); _v2.write_bytes(b"asil")
+kb.calistir = lambda arg, **kw: 1 / 0
+assert kb.onizleme(_v2) == _v2
+kb.calistir, kb.kodlayici = _eski
 print("Tum testler gecti")
