@@ -1254,7 +1254,7 @@ def efekt_dagit(parcalar, a, havuz=None):
     return parcalar
 
 
-def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=1.0, filtre="", yazi="", vses="oto", yorumlar=()):
+def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=1.0, filtre="", yazi="", vses="oto", yorumlar=(), stil=0):
     """Tek klipten dikey parca: kurulum efektsiz, patlama aninda vurus, ardindan yuz tepkisi."""
     _, en, boy, sesli = bilgi(k["yol"])
     uz = son - bas
@@ -1477,8 +1477,10 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=
         metin.write_text(yazi, encoding="utf-8")
         sabit = elle or tur == "kanca"
         bitis = uz * 3 if sabit else z1 + 1.4
-        f += [f"[{son_g}]drawtext=fontfile=font.ttf:textfile={metin.name}:fontcolor=white:fontsize=72:"
-              f"borderw=6:bordercolor=black:x=(w-tw)/2:y={860 if genis else 1500}:"
+        renk_, cerceve, punto, y_dik, y_yatay = YAZI_STILLERI[stil]
+        punto = min(punto, int(W * 0.92 / (0.66 * max(1, len(yazi)))))  # uzun yazi ekrandan tasmasin
+        f += [f"[{son_g}]drawtext=fontfile=font.ttf:textfile={metin.name}:expansion=none:fontcolor={renk_}:fontsize={punto}:"
+              f"{cerceve}:x=(w-tw)/2:y={y_yatay if genis else y_dik}:"
               f"enable='between(t,{0 if sabit else z1:.3f},{bitis:.3f})'[gy]"]
         son_g = "gy"
     for i, (kim, mesaj) in enumerate(yorumlar):  # sohbet yorumlari patlamadan hemen sonra sirayla belirir
@@ -1761,25 +1763,113 @@ VURUS_ADLARI = ("sade", "tekrar", "kademe", "parazit", "sarsinti", "buyutec", "d
                "yavaszum", "donme", "bulanik", "piksel", "siyahbeyaz", "kirmizi", "vinyet", "cizgi", "flas", *EFEKTLER)
 
 
-def plan_kur(klipler, a):
-    """Otomatik kurgu karari: hangi klipten hangi aralik, hangi vurus, yuz tepkisi var mi."""
-    parcalar, onceki, kullanilan = [], None, son_efektler()
+# ---------- edit kaliplari: 10 tarz x 10 ritim = 100 kalip ----------
+# yazi stili: (renk, cerceve/kutu, boyut, dikey_y, yatay_y)
+YAZI_STILLERI = (
+    ("white", "borderw=6:bordercolor=black", 72, 1500, 860),
+    ("yellow", "borderw=8:bordercolor=black", 84, 1500, 860),
+    ("white", "box=1:boxcolor=black@0.75:boxborderw=22", 64, 230, 90),
+    ("black", "box=1:boxcolor=yellow@0.95:boxborderw=22", 66, 1500, 860),
+    ("0x53E0FF", "borderw=8:bordercolor=0x10121C", 78, 230, 90),
+    ("white", "box=1:boxcolor=0xE0245E@0.92:boxborderw=22", 66, 1500, 860),
+    ("0xFF6BD6", "borderw=8:bordercolor=white", 80, 1500, 860),
+    ("0x7CFF6B", "borderw=8:bordercolor=black", 76, 230, 90),
+    ("white", "shadowx=5:shadowy=5:shadowcolor=black@0.8", 92, 1360, 800),
+    ("0xFFB020", "box=1:boxcolor=0x10121C@0.85:boxborderw=20", 68, 1500, 860),
+)
+# tarz: (ad, efektler, filtre, yazi stili, vurus sesi)
+TARZLAR_ = (
+    ("Klasik yayın", ("kademe", "sarsinti", "tekrar", "buyutec", "superyakin", "nabiz", "y_oha", "e_ates"), "", 0, "darbe"),
+    ("Meme", ("donenyuz", "emoji", "kizartma", "balikgozu", "y_yokartik", "y_noluyor", "e_palyaco", "e_sasi", "ters"), "canli", 1, "boing"),
+    ("Sinema", ("yavaszum", "sinema", "vinyet", "uzaklas", "karartma", "genis", "spot", "tekrar"), "sinematik", 2, "darbe"),
+    ("Oyun", ("hedef", "glitch", "isikizi", "hizbulanik", "teldiz", "patlak", "y_gg", "y_efsane", "kayit"), "", 4, "arcade"),
+    ("Neon", ("mor", "neon", "gokkusagi", "firildak", "hayalet", "dortlu", "piksel", "e_kalp"), "canli", 6, "lazer"),
+    ("Nostalji", ("eskitv", "sepya", "vintage", "tarama", "kayanekran", "solgun", "siyahbeyaz", "kayit"), "vhs", 9, "sarma"),
+    ("Korku", ("kirmizi", "gece", "negatif", "titrekisik", "alarm", "deprem", "y_eyvah", "e_korku", "mavi"), "soguk", 5, "ters"),
+    ("Spor tekrarı", ("tekrar", "kademe", "spot", "hedef", "y_helal", "e_kupa", "kontrast", "superyakin"), "canli", 3, "ding"),
+    ("Komik çizim", ("cizgi", "poster", "kabartma", "karakalem", "yagliboya", "e_gulme", "y_hayda", "ayna", "icbukey"), "sicak", 7, "pop"),
+    ("Bozuk yayın", ("parazit", "kayma", "karincali", "glitch", "renkbar", "donuk", "bulanik", "egik", "y_kacti"), "", 8, "glitch"),
+)
+# ritim: (ad, gecisler, gecis sesi, parca uzunlugu carpani, fragman efekti ("" = fragmansiz), vurus basi efekt, yuz tepkisi)
+RITIMLER = (
+    ("sert kesme", ("kes",), "yok", 0.7, "sarsinti", 1, True),
+    ("akıcı", ("fade", "dissolve", "fadefast"), "vuus", 1.0, "kademe", 1, True),
+    ("hızlı kayma", ("slideleft", "slideright", "smoothleft", "smoothup"), "hizli", 0.8, "parazit", 1, False),
+    ("zum patlaması", ("zoomin", "squeezeh", "squeezev"), "darbe", 0.85, "flas", 2, True),
+    ("parlama", ("fadewhite", "pixelize", "hblur"), "klik", 1.0, "negatif", 1, False),
+    ("şekilli", ("circleopen", "circlecrop", "radial", "vertopen", "horzopen"), "pop", 1.15, "", 1, True),
+    ("dilimli", ("hlslice", "vuslice", "hrwind", "vdwind"), "klik", 0.75, "tekrar", 1, False),
+    ("silerek", ("wipeleft", "wipeup", "diagtl", "diagbr", "wipetr"), "vuus", 1.0, "", 1, True),
+    ("örtmeli", ("coverleft", "coverup", "revealright", "revealdown"), "hizli", 0.9, "kademe", 2, False),
+    ("ağır hikâye", ("fadeblack", "fadeslow", "fadegrays", "distance"), "ters", 1.35, "", 1, True),
+)
+KALIP_SAYISI = len(TARZLAR_) * len(RITIMLER)
+
+
+def kalip_adi(n):
+    return f"{n + 1}. {TARZLAR_[n // len(RITIMLER)][0]} · {RITIMLER[n % len(RITIMLER)][0]}"
+
+
+def kalip_sec():
+    """Rastgele kalip: son 30 editte kullanilan gelmez, tarz ve ritim bir oncekinden farkli olur."""
+    son = []
+    for p in sorted((KOK / "editler").glob("*.json"), key=lambda p: p.stat().st_mtime):
+        try:
+            n = json.loads(p.read_text(encoding="utf-8"))["kalip"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if isinstance(n, int) and 0 <= n < KALIP_SAYISI and not p.stem.rsplit("_v", 1)[-1].isdigit():
+            son.append(n)
+    on = son[-1] if son else None
+    R = len(RITIMLER)
+    return random.choice([n for n in range(KALIP_SAYISI) if n not in son[-30:]
+                          and (on is None or (n // R != on // R and n % R != on % R))])
+
+
+def kalip_efekti(k, tur, havuz, adet, a, onceki, kullanilan):
+    """Kalibin efektlerinden secer; sakin anda efekt yok, kapattigin efekt gelmez."""
+    if "efektler" in k:
+        if not k["efektler"]:
+            return "sade"
+    elif tur == "siradan" or k.get("db", 99) < 6:
+        return "sade"
+    aday = [v for v in havuz if a.get("fx_" + v, True)]
+    secim = []
+    for _ in range(adet):
+        kalan = [v for v in aday if v not in secim]
+        if not kalan:
+            break
+        taze = [v for v in kalan if v not in kullanilan and v not in onceki.split("+")] or kalan
+        onerilen = [v for v in taze if v in k.get("efektler", ())]  # modelin onerisi kaliba uyuyorsa o
+        secim.append(random.choice(onerilen or taze))
+    return "+".join(secim) or "sade"
+
+
+def plan_kur(klipler, a, kalip=None):
+    """Otomatik kurgu karari: secilen kaliba gore kesim, efekt, gecis, filtre, yazi stili."""
+    kalip = kalip_sec() if kalip is None else kalip
+    _, havuz, filtre, stil, vses = TARZLAR_[kalip // len(RITIMLER)]
+    _, gecisler, gses, carpan, fragman, adet, tepkili_mi = RITIMLER[kalip % len(RITIMLER)]
+    parcalar, onceki, kullanilan = [], "sade", son_efektler()
     tepkili = random.choice([i for i, k in enumerate(klipler) if k.get("tur") == "komik"] or range(len(klipler)) or [0])
-    if a["fragman"]:
+    kendi_sesi = ses_listesi("vurus") or ses_listesi("gecis")  # kendi seslerini yuklediysen onlar calar
+    gecis = lambda: random.choice(gecisler) if a["gecis"] else "oto"
+    ortak = {"filtre": filtre, "stil": stil, "gses": "oto" if kendi_sesi or not a["gecis_sesi"] else gses}
+    if a["fragman"] and fragman:
         k = klipler[-1]
         p = k.get("patlama", k["tepe"])
-        parcalar.append({"klip": k["yol"].name, "bas": max(0.0, p - 1.0), "son": min(k["sure"], p + 1.5),
-                         "tur": "kanca",
-                         "vurus": random.choice([v for v in ("parazit", "sarsinti", "kademe", "negatif", "flas") if a["efekt"] and a["fx_" + v]] or ["sade"]), "tepki": False, "ses": 100})
+        parcalar.append({"klip": k["yol"].name, "bas": max(0.0, p - 1.0), "son": min(k["sure"], p + 1.5), "tur": "kanca",
+                         "vurus": fragman if a["efekt"] and a["fx_" + fragman] else "sade", "tepki": False, "ses": 100, **ortak})
     for i, k in enumerate(klipler):
-        bas, son = kesim(k, k["sure"], a["klip_parca"])
+        bas, son = kesim(k, k["sure"], max(8, a["klip_parca"] * carpan))
         tur = k.get("tur", "bilinmiyor")
-        vurus = efekt_sec(k, tur, onceki, a, kullanilan) if a["efekt"] else "sade"
+        vurus = kalip_efekti(k, tur, havuz, adet, a, onceki, kullanilan) if a["efekt"] else "sade"
         onceki = vurus
         kullanilan.update(vurus.split("+"))
-        parcalar.append({"klip": k["yol"].name, "bas": bas, "son": son, "tur": tur, "vurus": vurus,
+        parcalar.append({"klip": k["yol"].name, "bas": bas, "son": son, "tur": tur, "vurus": vurus, "gecis": gecis(),
+                         "vses": "oto" if kendi_sesi or not a["vurus_sesi"] or vurus == "sade" else vses,
                          "yorum": k.get("yorum", []) if a["sohbet_goster"] else [],
-                         "tepki": a["efekt"] and a["yuz_tepkisi"] and i == tepkili, "ses": 100})  # yuz tepkisi edit basina bir kez
+                         "tepki": tepkili_mi and a["efekt"] and a["yuz_tepkisi"] and i == tepkili, "ses": 100, **ortak})
     return parcalar
 
 
@@ -1818,6 +1908,7 @@ def parcalari_dogrula(parcalar, havuz):
                       "tur": "kanca" if p.get("tur") == "kanca" else k.get("tur", "bilinmiyor"),
                       "vurus": "+".join(dict.fromkeys(v for v in str(p.get("vurus")).split("+") if v in (*VURUS_ADLARI[1:], *efekt_listesi()))) or "sade",
                       "yorum": yorum_numaralari(p.get("yorum"), len(k.get("sohbet", []))),
+                      "stil": p.get("stil") if p.get("stil") in range(len(YAZI_STILLERI)) else 0,
                       "tepki": p.get("tepki") is True, "ses": max(0.0, min(ses, 150.0))})
     return sonuc
 
@@ -1878,7 +1969,7 @@ def render(ad, a, is_klasoru):
                 k, bas, son = sikistir(k, bas, son, is_klasoru / f"ara{i}.mp4", kodek)
             parca_kur(k, a, hedef, kodek, bas, son, p["tur"], p["vurus"], p["tepki"],
                       p.get("hiz", 1.0), p.get("filtre", ""), p.get("yazi", ""), p.get("vses", "oto"),
-                      [meta["sohbet"][n][1:] for n in p.get("yorum", [])])
+                      [meta["sohbet"][n][1:] for n in p.get("yorum", [])], p.get("stil", 0))
             ciktilar.append(hedef)
             secimler.append(p.get("gecis", "oto"))
             gsesler.append(p.get("gses", "oto"))
@@ -1931,7 +2022,9 @@ ONIZLEME_KILIDI = threading.Lock()
 
 
 def edit_yap(klipler, a, cikti, is_klasoru, havuz=None, oyun=""):
-    proje_yaz(cikti.stem, {"oyun": oyun, "parcalar": plan_kur(klipler, a), "havuz": klip_havuzu(havuz or klipler)})
+    kalip = kalip_sec()
+    log("edit kalıbı:", kalip_adi(kalip))
+    proje_yaz(cikti.stem, {"oyun": oyun, "kalip": kalip, "parcalar": plan_kur(klipler, a, kalip), "havuz": klip_havuzu(havuz or klipler)})
     return render(cikti.stem, a, is_klasoru)
 
 
