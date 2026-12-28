@@ -204,10 +204,19 @@ def twitch_klipleri(a, sinir):
 
 def kick_klipleri(a, sinir):
     import requests
-    r = requests.get(f"https://kick.com/api/v2/channels/{a['kick']}/clips?sort=date",
-                     headers={"Accept": "application/json", "User-Agent": "klipbot/1.0"}, timeout=20)
-    r.raise_for_status()
-    return kick_linkleri(r.json(), a["kick"], sinir)
+    linkler, imlec = [], None
+    for _ in range(30):  # sayfa basina ~9-20 klip; tarih sirali, pencere disina cikinca durur
+        r = requests.get(f"https://kick.com/api/v2/channels/{a['kick']}/clips",
+                         params={"sort": "date", **({"cursor": imlec} if imlec else {})},
+                         headers={"Accept": "application/json", "User-Agent": "klipbot/1.0"}, timeout=20)
+        r.raise_for_status()
+        veri = r.json()
+        yeni = kick_linkleri(veri, a["kick"], sinir)
+        linkler += yeni
+        imlec = veri.get("nextCursor")
+        if not imlec or not yeni:
+            break
+    return linkler
 
 
 def kick_linkleri(veri, kanal, sinir):
@@ -1852,9 +1861,7 @@ def oyunlari_tara(saat=None, ne=None):
     log(f"Tarama ({ne or 'yayin ve klip'}): son {a['saat']} saat")
     if ne != "klip":
         ilerle(0, detay="yayın kayıtlarına bakılıyor")
-        yayinlar = yayinlari_listele(a)
-        ilerle(0, detay="yayınların kategorileri okunuyor")
-        yayinlari_oku(yayinlar)
+        yayinlar = yayinlari_listele(a, sinir)
     if ne != "yayin":
         ilerle(0, detay="kanallar taranıyor")
         linkler, dosyalar, hatali = kanallari_listele(a, sinir)
@@ -1896,27 +1903,42 @@ def oyunlari_tara(saat=None, ne=None):
     DURUM["yuzde"] = 100
     bulunan = [f"{len(yayinlar)} yayın kaydı"] * (ne != "klip") + [f"klip bulunan {len(oyunlar)} oyun"] * (ne != "yayin")
     bitir((f"Tarama bitti: {', '.join(bulunan)}. Birini seç." if oyunlar or yayinlar
-           else f"Yeni klip yok: son {a['saat']} saatte işlenmemiş klip bulunamadı.") + not_)
+           else f"Son {a['saat']} saatte yayın kaydı bulunamadı." if ne == "yayin" else f"Yeni klip yok: son {a['saat']} saatte işlenmemiş klip bulunamadı.") + not_)
 
 
 # ---------- yayin kayitlari ----------
-def yayinlari_listele(a, en_cok=8):
-    """Iki kanalin son yayin kayitlari (yeniden eskiye)."""
+def pencere(liste, sinir, parti=8):
+    """Yeniden eskiye dizili kayitlardan sureye girenler; parti parti okur, ilk eski yayinda durur."""
+    sonuc = []
+    for i in range(0, len(liste), parti):
+        ilerle(0, detay=f"yayınların kategorileri okunuyor ({i + 1}. kayıttan itibaren)")
+        grup = liste[i:i + parti]
+        yayinlari_oku(grup)
+        for y in grup:
+            zaman = y.get("bilgi", {}).get("zaman")
+            if zaman and zaman + y["sure"] < sinir:
+                return sonuc
+            sonuc.append(y)
+    return sonuc
+
+
+def yayinlari_listele(a, sinir, en_cok=60):
+    """Iki kanalin secilen sure icindeki yayin kayitlari (yeniden eskiye)."""
     import requests, yt_dlp
     sonuc = []
     try:
         with yt_dlp.YoutubeDL({"extract_flat": True, "quiet": True, "playlistend": en_cok}) as y:
             liste = y.extract_info(f"https://www.twitch.tv/{a['twitch']}/videos?filter=archives&sort=time",
                                    download=False).get("entries") or []
-        sonuc += [{"kaynak": "Twitch", "url": e["url"], "baslik": e.get("title") or "Yayın", "sure": int(e.get("duration") or 0),
-                   "gorsel": e.get("thumbnail") or ((e.get("thumbnails") or [{}])[-1].get("url")) or "", "kategori": "", "izlenme": e.get("view_count")} for e in list(liste)[:en_cok]]
+        sonuc += pencere([{"kaynak": "Twitch", "url": e["url"], "baslik": e.get("title") or "Yayın", "sure": int(e.get("duration") or 0),
+                   "gorsel": e.get("thumbnail") or ((e.get("thumbnails") or [{}])[-1].get("url")) or "", "kategori": "", "izlenme": e.get("view_count")} for e in list(liste)[:en_cok]], sinir)
     except Exception as h:
         log("Twitch yayin listesi alinamadi:", str(h)[:200])
     try:
         r = requests.get(f"https://kick.com/api/v2/channels/{a['kick']}/videos",
                          headers={"Accept": "application/json", "User-Agent": "klipbot/1.0"}, timeout=20)
         r.raise_for_status()
-        sonuc += kick_yayinlari(r.json(), a["kick"])[:en_cok]
+        sonuc += pencere(kick_yayinlari(r.json(), a["kick"])[:en_cok], sinir)
     except Exception as h:
         log("Kick yayin listesi alinamadi:", str(h)[:200])
     return sonuc
@@ -1926,7 +1948,7 @@ def kick_yayinlari(veri, kanal):
     sonuc = []
     for v in veri or []:
         kimlik = (v.get("video") or {}).get("uuid")
-        if not re.fullmatch(r"[0-9a-f-]{36}", str(kimlik)):
+        if v.get("is_live") or not re.fullmatch(r"[0-9a-f-]{36}", str(kimlik)):
             continue
         sonuc.append({"kaynak": "Kick", "url": f"https://kick.com/{kanal}/videos/{kimlik}",
                       "baslik": v.get("session_title") or "Yayın", "sure": int((v.get("duration") or 0) / 1000),
