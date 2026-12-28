@@ -1247,10 +1247,12 @@ class Pencere(QMainWindow):
 
     def kaynak_hazir(self, durum):
         if self.g_bekleyen and durum in (QMediaPlayer.LoadedMedia, QMediaPlayer.BufferedMedia):
-            (ms, cal), self.g_bekleyen = self.g_bekleyen, None
-            QTimer.singleShot(0, lambda: self.kaynakta_git(ms, cal))  # sinyalin icinden sarma yutuluyor
+            QTimer.singleShot(0, self.kaynakta_git)  # sinyalin icinden sarma yutuluyor
 
-    def kaynakta_git(self, ms, cal):
+    def kaynakta_git(self):
+        if not self.g_bekleyen:
+            return
+        (ms, cal), self.g_bekleyen = self.g_bekleyen, None  # arada gelen yeni istek kazanir
         o = self.g_oynat.oynat
         (o.play if cal else o.pause)()
         o.setPosition(ms)
