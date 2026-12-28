@@ -1236,7 +1236,8 @@ def kapanis_kur(a, cikti, kodek):
         return calistir(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-t", "3.5", "-i", f"color=0x0b0d12:s={w}x{h}:r=60",
                          "-loop", "1", "-framerate", "60", "-t", "3.5", "-i", "kapanis.png",
                          *gifler, "-f", "lavfi", "-t", "3.5", "-i", "anullsrc=r=48000:cl=stereo", "-filter_complex",
-                         f"[1:v]format=rgba,scale=w='iw*{boy}':h='ih*{boy}':eval=frame,fade=in:d=0.35:alpha=1[l];"
+                         # fade olcekten ONCE: ffmpeg 8+ boyutu kare kare degisen goruntuyu fade'e sokunca duruyor
+                         f"[1:v]format=rgba,fade=in:d=0.35:alpha=1,scale=w='iw*{boy}':h='ih*{boy}':eval=frame[l];"
                          f"[2:v]scale={en}:-1[t];[3:v]scale={en}:-1[k];"
                          f"[0:v][l]overlay=x='(W-w)/2':y='H*0.36-h/2':eval=frame[z];"
                          f"[z][t]overlay=x=(W-w)/2:y={gel(alt - en // 4 - 25, 0.35)}:shortest=1[u];"

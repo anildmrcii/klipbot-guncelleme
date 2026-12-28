@@ -259,4 +259,13 @@ _v2 = _v.with_name("f.mp4"); _v2.write_bytes(b"asil")
 kb.calistir = lambda arg, **kw: 1 / 0
 assert kb.onizleme(_v2) == _v2
 kb.calistir, kb.kodlayici = _eski
+# hareketli kapanis gercekten uretilir (ffmpeg 8+ boyutu degisen goruntude fade'e takiliyordu)
+kb.calistir, kb.kodlayici = _eski
+if __import__("shutil").which("ffmpeg"):
+    _d = Path(tempfile.mkdtemp())
+    for _ad in kb.BANNERLAR:
+        kb.calistir(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=red:s=200x50:d=0.2", _d / _ad])
+    kb.calistir(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=white:s=300x300", "-frames:v", "1", _d / "kapanis.png"])
+    kb.kapanis_kur(dict(kb.VARSAYILAN), _d / "son.mp4", ["-c:v", "libx264", "-preset", "ultrafast"])
+    assert kb.bilgi(_d / "son.mp4")[1:3] == (1080, 1920)
 print("Tum testler gecti")
