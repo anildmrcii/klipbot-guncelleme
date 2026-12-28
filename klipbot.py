@@ -427,6 +427,7 @@ def amd_kur():
 
 
 def amd_dinle(klipler):
+    import yz
     klasor = amd_kur()
     for sira, k in enumerate(klipler):
         ilerle(3, sira, len(klipler), k["baslik"])
