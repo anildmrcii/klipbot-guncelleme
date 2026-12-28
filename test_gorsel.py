@@ -13,6 +13,6 @@ app.kb.DURUM["yayinlar"]=[{"kaynak":"Twitch","baslik":"Sohbet + Gaming Plus","su
 app.kb.DURUM["oyunlar"]=[["VALORANT",1,["https://x/a.jpg"],[{"gorsel":"https://x/a.jpg","baslik":"klip","kim":"a","izlenme":3}]]]
 for _ in range(40): q.processEvents(); time.sleep(0.05)
 assert "https://x/320x180.jpg" in istenen, istenen
-assert not w.yayin_kartlari[0].gorsel.pixmap().isNull()
-assert not w.k_oyunlar.topLevelItem(0).icon(0).isNull()
+assert not w.yayin_kartlari[0].gorsel.resim.isNull()
+assert not w.klip_kartlari[0].resim.resim.isNull() and w.klip_kartlari[0].klip['oyun'] == 'VALORANT'
 w.grab().save("/tmp/build/ekran/kaynak2.png"); print("TAMAM"); os._exit(0)

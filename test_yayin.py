@@ -42,5 +42,6 @@ requests.get = lambda *a, **k: R()
 assert [u[-6:] for u in kb.kick_klipleri({"kick": "k"}, simdi - 30 * 86400)] == ["clip_1", "clip_2"]
 w.git("kurgu"); q.processEvents()
 assert w.g_bos.isVisible() and not w.g_form.isEnabled()
-assert w.g_zaman.mapTo(w, app.QPoint(0, 0)).y() < w.g_oynat.mapTo(w, app.QPoint(0, 0)).y()
+w.resize(1920, 1010); q.processEvents()
+assert w.g_zaman.mapTo(w, app.QPoint(0, w.g_zaman.height())).y() <= w.height(), "zaman cizgisi ekrana sigmiyor"
 print("YAYIN TAMAM"); os._exit(0)

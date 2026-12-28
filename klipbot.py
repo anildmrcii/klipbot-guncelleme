@@ -2220,6 +2220,15 @@ def calis(saat=None, ek_linkler="", gonder=None, oyun=None, yayin=None, secili=N
         yayin = {"bilgi": y["bilgi"], "araliklar": y["kategoriler"][oyun], "kategori": oyun, "kaynak": y["kaynak"],
                  "kimlik": re.sub(r"\W", "", y["url"].rstrip("/").split("/")[-1])[:36]}
         secim, sinir = {"linkler": [], "dosyalar": []}, 0
+    elif isinstance(secili, dict):  # Kaynak ekranindaki kartlar: {oyun: {sira}}, birden cok oyundan olabilir
+        secim, sinir = {"linkler": [], "dosyalar": []}, 0
+        for ad_, siralar in secili.items():
+            g = TARAMA.get("oyunlar", {}).get(ad_)
+            if not g:
+                return bitir("Tarama listesi artık yok; yeniden Tara'ya bas.")
+            n = len(g["linkler"])
+            secim["linkler"] += [u for i, u in enumerate(g["linkler"]) if i in siralar]
+            secim["dosyalar"] += [d for i, d in enumerate(g["dosyalar"]) if n + i in siralar]
     elif oyun is not None:
         secim = TARAMA.get("oyunlar", {}).get(oyun)
         if not secim:
@@ -2230,7 +2239,7 @@ def calis(saat=None, ek_linkler="", gonder=None, oyun=None, yayin=None, secili=N
             secim = {"linkler": [u for i, u in enumerate(secim["linkler"]) if i in secili],
                      "dosyalar": [d for i, d in enumerate(secim["dosyalar"]) if n + i in secili]}
     tara = secim is None and not ek_linkler.strip()  # elle link verildiyse yalniz onlar islenir
-    ne = f"secilen oyun: {oyun or 'bilinmiyor'}" if secim else f"son {a['saat']} saat taraniyor" if tara else "elle eklenen linkler"
+    ne = f"secilen oyun: {oyun or 'bilinmiyor'}" if secim and not isinstance(secili, dict) else "secilen klipler" if secim else f"son {a['saat']} saat taraniyor" if tara else "elle eklenen linkler"
     ilerle(0, detay=ne)
     log("Basladi:", ne)
     linkler, d_dosya, hatali = [], [], []
