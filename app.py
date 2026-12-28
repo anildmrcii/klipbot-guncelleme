@@ -296,7 +296,7 @@ class Pencere(QMainWindow):
         h.setSpacing(0)
         yan = QFrame()
         yan.setObjectName("yan")
-        yan.setFixedWidth(70)
+        yan.setFixedWidth(86)
         yv = QVBoxLayout(yan)
         yv.setContentsMargins(6, 10, 6, 8)
         yv.setSpacing(3)
@@ -311,21 +311,23 @@ class Pencere(QMainWindow):
         for ad, baslik in SAYFALAR:
             d = QToolButton()
             d.setText(baslik)
-            simge = ikon(ad, "#9aa0b5")
-            simge.addPixmap(ikon(ad, "#ffffff").pixmap(44, 44), QIcon.Normal, QIcon.On)
-            d.setIcon(simge)
-            d.setIconSize(QSize(22, 22))
+            d.setIcon(kutu_ikon(ad, MENU_RENK[ad]))
+            d.setIconSize(QSize(28, 28))
             d.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
             d.setCheckable(True)
             d.setCursor(Qt.PointingHandCursor)
-            d.setFixedWidth(58)
+            d.setFixedWidth(74)
+            r = QColor(MENU_RENK[ad])
+            ton = f"rgba({r.red()},{r.green()},{r.blue()}"
+            d.setStyleSheet("QToolButton{background:transparent;border:2px solid transparent;border-radius:12px;padding:2px 0;"
+                            "font-size:12px;font-weight:700;color:#dfe3f7}"
+                            f"QToolButton:hover{{background:{ton},45)}}QToolButton:focus{{border-color:{ton},140)}}"
+                            f"QToolButton:checked{{background:{ton},70);border-color:{MENU_RENK[ad]};color:#ffffff}}")
             d.clicked.connect(lambda _=False, a=ad: self.git(a))
             grup.addButton(d)
             yv.addWidget(d)
             self.navlar[ad] = d
         yv.addStretch(1)
-        yan.setStyleSheet("QToolButton{background:transparent;border:0;border-radius:10px;padding:4px 0;font-size:11px;font-weight:700;color:#9aa0b5}"
-                          "QToolButton:hover{background:#1b1f2c}QToolButton:focus{border:1px solid #7c5cff}QToolButton:checked{background:#2c2556;color:#ffffff}")
         h.addWidget(yan)
         sag = QVBoxLayout()
         sag.setSpacing(0)
@@ -351,6 +353,7 @@ class Pencere(QMainWindow):
         self.navlar[ad].setChecked(True)
         self.u_baslik.setText(dict(SAYFALAR)[ad])
         self.u_alt.setText(ALT[ad])
+        self.u_ikon.setPixmap(kutu_ikon(ad, MENU_RENK[ad]).pixmap(36, 36))
         self.yigin.setCurrentIndex([a for a, _ in SAYFALAR].index(ad))
         yenile = getattr(self, "y_" + ad, None)
         if yenile:
@@ -359,9 +362,10 @@ class Pencere(QMainWindow):
     def ust_cubuk(self):
         u = QFrame()
         u.setObjectName("ust")
+        self.u_ikon = QLabel()
         self.u_baslik = etiket("", "altbaslik", False)
         self.u_alt = etiket("", "soluk", False)
-        self.asama = etiket("Hazır", "rozet", False)
+        self.asama = etiket("", "", False)
         self.detay = etiket("", "soluk", False)
         self.detay.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.detay.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
@@ -373,6 +377,7 @@ class Pencere(QMainWindow):
         h = QHBoxLayout(u)
         h.setContentsMargins(20, 8, 16, 8)
         h.setSpacing(12)
+        h.addWidget(self.u_ikon)
         sol = QVBoxLayout()
         sol.setSpacing(0)
         ekle(sol, self.u_baslik, self.u_alt)
@@ -464,9 +469,10 @@ class Pencere(QMainWindow):
         kutu = QLabel()
         kutu.setPixmap(kutu_ikon(simge, renk, 32).pixmap(32, 32))
         sayi, alt = etiket("0", "", False), etiket("", "soluk", False)
-        sayi.setStyleSheet("font-size:28px;font-weight:800")
+        sayi.setStyleSheet(f"font-size:30px;font-weight:800;color:{renk}")
         k = kart("", satir(kutu, etiket(ad, "soluk", False), None), sayi, alt)
         k.sayi, k.alt = sayi, alt
+        k.setStyleSheet(f"#kart{{border:1px solid {renk};border-top:4px solid {renk}}}")
         return k
 
     def s_panel(self):
@@ -482,9 +488,13 @@ class Pencere(QMainWindow):
         gece = satir()
         gece.addLayout(metin, 1)
         gece.addWidget(self.p_gece)
-        ekle(v, kart("", gece))
+        gk = kart("", gece)
+        gk.setStyleSheet("#kart{background:#10281f;border:1px solid #3ddc97}")
+        baslik.setStyleSheet("color:#3ddc97")
+        ekle(v, gk)
         akis = satir(bosluk=8)
         self.p_akis = []
+        ADIM_RENK = (MAVI, "#b9a8ff", "#ff8a5c", SARI, "#ff6b9d", "#7c5cff", MINT, MAVI)
         for ad in ADIM_KISA:
             cubuk, yazi = QFrame(), etiket(ad, "soluk", False)
             cubuk.setFixedHeight(5)
@@ -492,7 +502,7 @@ class Pencere(QMainWindow):
             sutun = QVBoxLayout()
             ekle(sutun, cubuk, yazi)
             akis.addLayout(sutun, 1)
-            self.p_akis.append((cubuk, yazi))
+            self.p_akis.append((cubuk, yazi, ADIM_RENK[len(self.p_akis)]))
         ekle(v, kart("İş akışı", akis))
         self.p_sonuc = etiket("", "bilgi")
         ekle(v, kart("Hızlı başlat", satir(dugme("Otomatik başlat", self.otomatik_edit, "ana"),
@@ -514,10 +524,11 @@ class Pencere(QMainWindow):
         if durum == self.imza.get("akis"):
             return
         self.imza["akis"] = durum
-        for i, (cubuk, yazi) in enumerate(self.p_akis):
-            renk = "#262b3a" if not d["aktif"] or i > d["adim"] else "#7c5cff" if i == d["adim"] else "#3ddc97"
-            cubuk.setStyleSheet(f"background:{renk};border-radius:2px")
-            yazi.setStyleSheet(f"color:{renk if renk != '#262b3a' else '#9aa0b5'};font-weight:700")
+        for i, (cubuk, yazi, renk) in enumerate(self.p_akis):
+            r = QColor(renk)
+            sonuk = d["aktif"] and i > d["adim"]  # is surerken siradaki adimlar soluk
+            cubuk.setStyleSheet(f"background:rgba({r.red()},{r.green()},{r.blue()},{70 if sonuk else 255});border-radius:2px")
+            yazi.setStyleSheet(f"color:{'#c3c9e6' if sonuk else renk};font-weight:{900 if d['aktif'] and i == d['adim'] else 700}")
 
     def klasor_dugmeleri(self):
         w = QWidget()
@@ -657,7 +668,7 @@ class Pencere(QMainWindow):
         secili = w.klip["id"] in self.secilen
         w.resim.sol = "Seçili" if secili else ""
         w.resim.update()
-        w.setStyleSheet("#kart{border:2px solid " + ("#3ddc97" if secili else "#262b3a") + "}")
+        w.setStyleSheet("#kart{border:2px solid " + ("#3ddc97" if secili else "#3a4268") + "}")
 
     def klip_sec(self, w):
         self.secilen ^= {w.klip["id"]}
@@ -1227,8 +1238,11 @@ class Pencere(QMainWindow):
             no = etiket(str(i + 1), "", False)
             no.setFixedSize(28, 28)
             no.setAlignment(Qt.AlignCenter)
-            no.setStyleSheet(f"background:{renk};color:#0c0d11;border-radius:14px;font-weight:800")
-            k = kart("", satir(no, None), etiket(ad, "altbaslik"), etiket(alt, "soluk"), None)
+            no.setStyleSheet(f"background:{renk};color:#090a11;border-radius:14px;font-weight:800")
+            adi = etiket(ad, "altbaslik")
+            adi.setStyleSheet(f"color:{renk}")
+            k = kart("", satir(no, None), adi, etiket(alt, "soluk"), None)
+            k.setStyleSheet(f"#kart{{border:1px solid {renk};border-top:4px solid {renk}}}")
             akis.addWidget(k, 1)
         ekle(v, kart("Modeller birlikte nasıl çalışıyor", akis))
         self.z_durum = etiket("", "bilgi")
@@ -1580,7 +1594,7 @@ class Pencere(QMainWindow):
             yigin.setCurrentIndex(max(0, i))
             for n, e in enumerate(adim_yazilari):
                 e.setStyleSheet("padding:9px 12px;border-radius:9px;font-weight:700;"
-                                + ("background:#2c2556;color:#ffffff" if n == yigin.currentIndex() else "color:#9aa0b5"))
+                                + ("background:#2c2556;color:#ffffff" if n == yigin.currentIndex() else "color:#c3c9e6"))
             say.setText(f"{yigin.currentIndex() + 1} / {yigin.count()}")
             ileri.setText("Bitir" if yigin.currentIndex() == yigin.count() - 1 else "İleri →")
         ileri = dugme("İleri →", lambda: git(1), "ana")
@@ -1606,7 +1620,16 @@ class Pencere(QMainWindow):
         self.isci.dagit()
         d = kb.DURUM
         aktif = d["aktif"]
-        self.asama.setText(("Duraklatıldı" if d.get("duraklat") else kb.ADIMLAR[d["adim"]][0]) if aktif else "Hazır")
+        if not aktif:
+            durum, renk = "●  Boşta", "#3ddc97"
+        elif d.get("duraklat"):
+            durum, renk = "●  Duraklatıldı", "#ff8a5c"
+        else:
+            durum, renk = f"●  Çalışıyor: {kb.ADIMLAR[d['adim']][0]}", "#ffcf4d"
+        if durum != self.asama.text():
+            self.asama.setText(durum)
+            self.asama.setStyleSheet(f"color:{renk};font-weight:800")
+            self.asama.setToolTip("Programın şu an ne yaptığını gösterir; tıklanacak bir düğme değildir.")
         self.detay.setText(d["detay"] if aktif else d.get("sonuc") or d.get("model", ""))
         self.ilerleme.setValue(d["yuzde"])
         for w in (self.ilerleme, self.dur_tusu, self.iptal_tusu):
@@ -1638,10 +1661,10 @@ class Pencere(QMainWindow):
             self.g_zaman.boyla(28 if self.height() >= 800 else 20)
 
     def menu_olcekle(self):
-        boy = 54 if self.height() >= 700 else 44 if self.height() >= 580 else 38
+        boy = 58 if self.height() >= 760 else 52 if self.height() >= 640 else 38
         for d in getattr(self, "navlar", {}).values():
             d.setFixedHeight(boy)
-            d.setToolButtonStyle(Qt.ToolButtonTextUnderIcon if boy >= 44 else Qt.ToolButtonIconOnly)
+            d.setToolButtonStyle(Qt.ToolButtonTextUnderIcon if boy >= 52 else Qt.ToolButtonIconOnly)
             d.setToolTip(d.text())
 
     def closeEvent(self, olay):

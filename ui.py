@@ -13,28 +13,28 @@ from PySide6.QtMultimediaWidgets import QVideoWidget
 
 import klipbot as kb
 
-MOR, MINT, SARI, MAVI, KIRMIZI, SOLUK = "#7c5cff", "#3ddc97", "#ffcf4d", "#53c7ff", "#ff5a6e", "#9aa0b5"
+MOR, MINT, SARI, MAVI, KIRMIZI, SOLUK = "#7c5cff", "#3ddc97", "#ffcf4d", "#53c7ff", "#ff5a6e", "#c3c9e6"
 
 STIL = """
-* { font-family: "Segoe UI", "Inter", sans-serif; font-size: 13px; color: #eef0f8; outline: 0; }
-QMainWindow, QDialog, QScrollArea, #sayfa { background: #0c0d11; border: 0; }
-QMenuBar { background: #11131a; border-bottom: 1px solid #262b3a; padding: 2px; }
+* { font-family: "Segoe UI", "Inter", sans-serif; font-size: 14px; color: #f4f5fc; outline: 0; }
+QMainWindow, QDialog, QScrollArea, #sayfa { background: #090a11; border: 0; }
+QMenuBar { background: #171b2f; border-bottom: 1px solid #3a4268; padding: 2px; }
 QMenuBar::item { padding: 5px 11px; border-radius: 6px; background: transparent; }
-QMenuBar::item:selected, QMenu::item:selected { background: #2b3042; }
-QMenu { background: #151822; border: 1px solid #2b3042; padding: 6px; }
+QMenuBar::item:selected, QMenu::item:selected { background: #48517f; }
+QMenu { background: #1b2036; border: 1px solid #48517f; padding: 6px; }
 QMenu::item { padding: 7px 28px 7px 14px; border-radius: 6px; }
-#yan { background: #11131a; border-right: 1px solid #262b3a; }
-#yan QPushButton { background: transparent; border: 0; border-radius: 12px; padding: 7px 2px; font-size: 11px; color: #9aa0b5; }
-#yan QPushButton:hover { background: #1b1f2c; }
+#yan { background: #171b2f; border-right: 1px solid #3a4268; }
+#yan QPushButton { background: transparent; border: 0; border-radius: 12px; padding: 7px 2px; font-size: 11px; color: #c3c9e6; }
+#yan QPushButton:hover { background: #232a47; }
 #yan QPushButton:checked { background: #2c2556; color: #eef0f8; }
-#ust { background: #11131a; border-bottom: 1px solid #262b3a; }
-#kart { background: #151822; border: 1px solid #262b3a; border-radius: 14px; }
+#ust { background: #171b2f; border-bottom: 1px solid #3a4268; }
+#kart { background: #1b2036; border: 1px solid #3a4268; border-radius: 14px; }
 #baslik { font-size: 24px; font-weight: 700; }
-#altbaslik { font-size: 15px; font-weight: 600; }
-#soluk { color: #9aa0b5; }
+#altbaslik { font-size: 16px; font-weight: 700; color: #ffffff; }
+#soluk { color: #c3c9e6; }
 #bilgi { background: #151d30; border: 1px solid #24406b; border-radius: 10px; padding: 10px 12px; color: #c3c9db; }
-#rozet { background: #202433; border-radius: 10px; padding: 4px 10px; font-weight: 600; }
-QPushButton { background: #1a1e2a; border: 1px solid #2b3042; border-radius: 10px; padding: 9px 16px; font-weight: 700; }
+#rozet { background: #2a3150; border-radius: 10px; padding: 4px 10px; font-weight: 600; }
+QPushButton { background: #262d4c; border: 1px solid #48517f; border-radius: 10px; padding: 9px 16px; font-weight: 700; }
 QPushButton:hover { border-color: #7c5cff; background: #212636; }
 QPushButton#ana { background: #7c5cff; border-color: #7c5cff; color: #ffffff; }
 QPushButton#ana:hover { background: #8f73ff; }
@@ -42,37 +42,37 @@ QPushButton#mint { background: #3ddc97; border-color: #3ddc97; color: #05261a; }
 QPushButton#sari { background: #ffcf4d; border-color: #ffcf4d; color: #241a00; }
 QPushButton#mavi { background: #53c7ff; border-color: #53c7ff; color: #04202f; }
 QPushButton#tehlike { background: #ff6b7a; border-color: #ff6b7a; color: #2b0509; }
-QPushButton:disabled { color: #5d6377; background: #141720; border-color: #222634; }
+QPushButton:disabled { color: #7a82a6; background: #141720; border-color: #222634; }
 QPushButton#cip { border-radius: 15px; padding: 6px 13px; }
 QPushButton#cip:checked { background: #2c2556; border-color: #7c5cff; }
-QPushButton#sekme { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: #9aa0b5; padding: 8px 12px; }
+QPushButton#sekme { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: #c3c9e6; padding: 8px 12px; }
 QPushButton#sekme:checked { color: #ffffff; border-bottom-color: #7c5cff; }
 QPushButton#yanliste { background: transparent; border: 0; text-align: left; padding: 10px 14px; }
 QPushButton#yanliste:checked { background: #2c2556; }
-#satir { background: #151822; border: 1px solid #262b3a; border-radius: 12px; }
-QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QPlainTextEdit { background: #0c0d11; border: 1px solid #2b3042; border-radius: 8px; padding: 6px 9px; selection-background-color: #7c5cff; }
+#satir { background: #1b2036; border: 1px solid #3a4268; border-radius: 12px; }
+QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QPlainTextEdit { background: #090a11; border: 1px solid #48517f; border-radius: 8px; padding: 6px 9px; selection-background-color: #7c5cff; }
 QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QPlainTextEdit:focus { border-color: #7c5cff; }
-QComboBox QAbstractItemView { background: #151822; border: 1px solid #2b3042; selection-background-color: #2c2556; }
-QCheckBox#cip { background: #11131a; border: 2px solid #4a4580; border-radius: 12px; padding: 9px 12px; color: #9a97b8; }
+QComboBox QAbstractItemView { background: #1b2036; border: 1px solid #48517f; selection-background-color: #2c2556; }
+QCheckBox#cip { background: #171b2f; border: 2px solid #4a4580; border-radius: 12px; padding: 9px 12px; color: #9a97b8; }
 QCheckBox#cip:hover { border-color: #b9a8ff; }
 QCheckBox#cip:focus { border-color: #ffcf4d; }
 QCheckBox#cip:checked { background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #6d3fe0,stop:1 #b0348a); border-color: #b9a8ff; color: #ffffff; font-weight: 700; }
 QCheckBox#cip::indicator { width: 0; height: 0; }
-QListWidget, QTableWidget, QTreeWidget { background: #11131a; border: 1px solid #262b3a; border-radius: 10px; gridline-color: #202433; alternate-background-color: #151822; }
+QListWidget, QTableWidget, QTreeWidget { background: #171b2f; border: 1px solid #3a4268; border-radius: 10px; gridline-color: #2a3150; alternate-background-color: #1b2036; }
 QListWidget::item, QTreeWidget::item { padding: 6px; }
 QListWidget::item:selected, QTableWidget::item:selected, QTreeWidget::item:selected { background: #2c2556; }
-QHeaderView::section { background: #11131a; color: #9aa0b5; border: 0; border-bottom: 1px solid #262b3a; padding: 7px; }
+QHeaderView::section { background: #171b2f; color: #c3c9e6; border: 0; border-bottom: 1px solid #3a4268; padding: 7px; }
 QTabWidget::pane { border: 0; }
-QTabBar::tab { background: #151822; border-radius: 12px; padding: 9px 18px; margin-right: 8px; margin-bottom: 8px; color: #9aa0b5; font-weight: 700; }
+QTabBar::tab { background: #1b2036; border-radius: 12px; padding: 9px 18px; margin-right: 8px; margin-bottom: 8px; color: #c3c9e6; font-weight: 700; }
 QTabBar::tab:selected { color: #ffffff; background: #6d3fe0; }
-QProgressBar { background: #202433; border: 0; border-radius: 5px; max-height: 10px; text-align: center; color: transparent; }
+QProgressBar { background: #2a3150; border: 0; border-radius: 5px; max-height: 10px; text-align: center; color: transparent; }
 QProgressBar::chunk { background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #53c7ff,stop:1 #d6336c); border-radius: 5px; }
-QSlider::groove:horizontal { height: 4px; background: #2b3042; border-radius: 2px; }
+QSlider::groove:horizontal { height: 4px; background: #48517f; border-radius: 2px; }
 QSlider::handle:horizontal { width: 14px; margin: -5px 0; border-radius: 7px; background: #b9a8ff; }
 QScrollBar:vertical { background: transparent; width: 10px; }
-QScrollBar::handle:vertical { background: #2b3042; border-radius: 5px; min-height: 30px; }
+QScrollBar::handle:vertical { background: #48517f; border-radius: 5px; min-height: 30px; }
 QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
-QToolTip { background: #151822; border: 1px solid #2b3042; }
+QToolTip { background: #1b2036; border: 1px solid #48517f; }
 """
 
 _IKONLAR = {
@@ -113,7 +113,7 @@ def kutu_ikon(ad, renk, boy=64):
     r.setBrush(QColor(renk))
     r.drawRoundedRect(QRectF(0, 0, boy, boy), boy * .28, boy * .28)
     ic = int(boy * .64)
-    r.drawPixmap((boy - ic) // 2, (boy - ic) // 2, ikon(ad, "#0c0d11", ic).pixmap(ic, ic))
+    r.drawPixmap((boy - ic) // 2, (boy - ic) // 2, ikon(ad, "#090a11", ic).pixmap(ic, ic))
     r.end()
     q = QIcon(p)
     q.addPixmap(p, QIcon.Normal, QIcon.On)
@@ -301,6 +301,9 @@ class Resim(QWidget):
             r.drawPolygon([QPointF(m.x() - 7, m.y() - 10), QPointF(m.x() - 7, m.y() + 10), QPointF(m.x() + 11, m.y())])
 
 
+SEKME_RENK = ("#53c7ff", "#ffcf4d", "#b9a8ff", "#ff6b9d", "#3ddc97", "#ff8a5c", "#7fd8d0")
+
+
 class Sekmeler(QWidget):
     """Sekme dugmeleri ustte (yatay) ya da solda (yan menu)."""
 
@@ -332,6 +335,13 @@ class Sekmeler(QWidget):
     def addTab(self, w, ad):
         d = dugme(ad, ad="yanliste" if self.yan else "sekme")
         d.setCheckable(True)
+        renk = SEKME_RENK[len(self.dugmeler) % len(SEKME_RENK)]
+        if self.yan:
+            d.setStyleSheet(f"QPushButton{{text-align:left;border:0;border-left:5px solid {renk};border-radius:8px;background:transparent;padding:11px 12px}}"
+                            f"QPushButton:hover{{background:#232a47}}QPushButton:checked{{background:{renk};color:#090a11}}")
+        else:
+            d.setStyleSheet(f"QPushButton{{background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;color:{renk};padding:8px 14px}}"
+                            f"QPushButton:checked{{border-bottom-color:{renk};background:#232a47}}")
         i = len(self.dugmeler)
         d.clicked.connect(lambda _=False: self.setCurrentIndex(i))
         self.grup.addButton(d)
@@ -393,11 +403,11 @@ class Gosterge(QWidget):
         f = QFont(self.font())
         f.setPixelSize(11)
         r.setFont(f)
-        r.setPen(QColor("#9aa0b5"))
+        r.setPen(QColor("#c3c9e6"))
         r.drawText(QRectF(0, 2, 70, 16), Qt.AlignLeft, self.ad)
         r.drawText(QRectF(0, 2, 70, 16), Qt.AlignRight, f"%{self.deger}")
         r.setPen(Qt.NoPen)
-        r.setBrush(QColor("#262b3a"))
+        r.setBrush(QColor("#3a4268"))
         r.drawRoundedRect(QRectF(0, 21, 70, 4), 2, 2)
         r.setBrush(QColor(self.renk))
         r.drawRoundedRect(QRectF(0, 21, 70 * (self.deger or 0) / 100, 4), 2, 2)
@@ -442,9 +452,9 @@ class Zaman(QWidget):
         r.setRenderHint(QPainter.Antialiasing)
         for n, (ad, _) in enumerate(self.KATMAN):
             r.setPen(Qt.NoPen)
-            r.setBrush(QColor("#11131a"))
+            r.setBrush(QColor("#171b2f"))
             r.drawRoundedRect(QRectF(self.SOL, n * self.BOY + 2, self.width() - self.SOL, self.BOY - 6), 5, 5)
-            r.setPen(QColor("#9aa0b5"))
+            r.setPen(QColor("#c3c9e6"))
             r.drawText(QRectF(0, n * self.BOY, self.SOL, self.BOY - 2), Qt.AlignVCenter, ad)
 
         def kutu(n, x, g, yazi):
@@ -452,7 +462,7 @@ class Zaman(QWidget):
             r.setPen(Qt.NoPen)
             r.setBrush(QColor(self.KATMAN[n][1]))
             r.drawRoundedRect(k, 5, 5)
-            r.setPen(QColor("#0c0d11"))
+            r.setPen(QColor("#090a11"))
             f = QFont(self.font())
             f.setBold(True)
             f.setPixelSize(11)
