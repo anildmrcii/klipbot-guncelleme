@@ -5,7 +5,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QByteArray, QUrl, QSize
 from PySide6.QtGui import QIcon, QPixmap, QPainter
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import (QFrame, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QWidget, QSlider, QScrollArea, QStyle)
+from PySide6.QtWidgets import (QFrame, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QWidget, QSlider, QScrollArea, QStyle, QSizePolicy)
 from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
 from PySide6.QtMultimediaWidgets import QVideoWidget
 
@@ -185,13 +185,13 @@ def kapak(yol, an=1.0):
 class Oynatici(QWidget):
     """Video + oynat/duraklat + zaman cubugu."""
 
-    def __init__(self, boy=380, sessiz=False):
+    def __init__(self, boy=380):
         super().__init__()
         self.ekran = QVideoWidget()
         self.ekran.setMinimumHeight(boy)
+        self.ekran.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Expanding)  # 1080p video sayfayi yana tasirmasin
         self.oynat = QMediaPlayer(self)
         self.ses = QAudioOutput(self)
-        self.ses.setMuted(sessiz)
         self.oynat.setAudioOutput(self.ses)
         self.oynat.setVideoOutput(self.ekran)
         self.cubuk = QSlider(Qt.Horizontal)
@@ -202,7 +202,11 @@ class Oynatici(QWidget):
         v = QVBoxLayout(self)
         v.setContentsMargins(0, 0, 0, 0)
         ekle(v, self.ekran, esneme=1)
-        ekle(v, satir(self.tus, self.cubuk, self.zaman))
+        self.ses_tusu = dugme("", lambda: self.ses.setMuted(not self.ses.isMuted()), ipucu="Sesi aç / kapat")
+        self.ses_tusu.setIcon(self.style().standardIcon(QStyle.SP_MediaVolume))
+        self.ses.mutedChanged.connect(lambda k: self.ses_tusu.setIcon(self.style().standardIcon(
+            QStyle.SP_MediaVolumeMuted if k else QStyle.SP_MediaVolume)))
+        ekle(v, satir(self.tus, self.cubuk, self.zaman, self.ses_tusu))
         self.cubuk.sliderMoved.connect(self.oynat.setPosition)
         self.oynat.durationChanged.connect(lambda s: self.cubuk.setRange(0, s))
         self.oynat.positionChanged.connect(self._konum)

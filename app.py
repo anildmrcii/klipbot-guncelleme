@@ -568,7 +568,7 @@ class Pencere(QMainWindow):
         ekle(v, satir(*self.a_adimlar, bosluk=6), self.a_bar,
              satir(self.a_dur, dugme("İptal et", self.iptal, "tehlike"), dugme("Yeniden başlat", self.otomatik_edit), None),
              etiket("Duraklatma adımlar arasında devreye girer: o an işlenen klip bitince bekler.", "soluk"))
-        self.a_oynat = Oynatici(300, sessiz=True)
+        self.a_oynat = Oynatici(300)
         self.a_liste = QTableWidget(0, 3)
         self.a_liste.setHorizontalHeaderLabels(["Klip", "Kaynak", "Durum"])
         self.a_liste.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
