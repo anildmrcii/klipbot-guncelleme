@@ -328,8 +328,8 @@ class Pencere(QMainWindow):
         for ad, baslik in SAYFALAR:
             d = QToolButton()
             d.setText(baslik)
-            d.setIcon(kutu_ikon(ad, MENU_RENK[ad]))
-            d.setIconSize(QSize(28, 28))
+            d.setIcon(menu_ikonu(ad, MENU_RENK[ad]))
+            d.setIconSize(QSize(30, 30))
             d.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
             d.setCheckable(True)
             d.setCursor(Qt.PointingHandCursor)
@@ -339,7 +339,7 @@ class Pencere(QMainWindow):
             d.setStyleSheet("QToolButton{background:transparent;border:2px solid transparent;border-radius:12px;padding:2px 0;"
                             "font-size:13px;font-weight:700;color:#eef0fb}"
                             f"QToolButton:hover{{background:{ton},45)}}QToolButton:focus{{border-color:{ton},140)}}"
-                            f"QToolButton:checked{{background:{ton},70);border-color:{MENU_RENK[ad]};color:#ffffff}}")
+                            f"QToolButton:checked{{background:{ton},70);color:#ffffff}}")
             d.clicked.connect(lambda _=False, a=ad: self.git(a))
             grup.addButton(d)
             if ad == "ayarlar":
@@ -371,7 +371,7 @@ class Pencere(QMainWindow):
         self.navlar[ad].setChecked(True)
         self.u_baslik.setText(dict(SAYFALAR)[ad])
         self.u_alt.setText(ALT[ad])
-        self.u_ikon.setPixmap(kutu_ikon(ad, MENU_RENK[ad]).pixmap(36, 36))
+        self.u_ikon.setPixmap(ikon(ad, MENU_RENK[ad], 72).pixmap(32, 32))
         self.yigin.setCurrentIndex([a for a, _ in SAYFALAR].index(ad))
         yenile = getattr(self, "y_" + ad, None)
         if yenile:
@@ -485,7 +485,7 @@ class Pencere(QMainWindow):
     # ---------- panel ----------
     def sayac_karti(self, ad, renk, simge):
         kutu = QLabel()
-        kutu.setPixmap(kutu_ikon(simge, renk, 32).pixmap(32, 32))
+        kutu.setPixmap(ikon(simge, renk, 64).pixmap(28, 28))
         sayi, alt = etiket("0", "", False), etiket("", "soluk", False)
         sayi.setStyleSheet(f"font-size:30px;font-weight:800;color:{renk}")
         k = kart("", satir(kutu, etiket(ad, "soluk", False), None), sayi, alt)

@@ -76,67 +76,54 @@ QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
 QToolTip { background: #1e2336; border: 1px solid #3a4166; }
 """
 
+# Menu ikonlari Tabler Icons (MIT, Copyright (c) 2020-2026 Pawel Kuna)
 _IKONLAR = {
     "oynat": '<path d="M7 4l13 8-13 8z"/>',
     "duraklat": '<path d="M8 5v14M16 5v14"/>',
     "ses": '<path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>',
     "sessiz": '<path d="M4 9v6h4l5 4V5L8 9zM16 9l6 6M22 9l-6 6"/>',
-    "panel": '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/>',
-    "kaynak": '<path d="M12 3v11M7 10l5 5 5-5M4 17v3h16v-3"/>',
-    "analiz": '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
-    "kurgu": '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.5 8 20 19M8.5 16 20 5"/>',
-    "editler": '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>',
-    "zeka": '<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path d="M19 17v4M17 19h4"/>',
-    "ayarlar": '<path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
-    "gecmis": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>',
-    "kurulum": '<path d="M14 4a5 5 0 0 0-6 6l-5 7 4 4 7-5a5 5 0 0 0 6-6l-3 3-4-4z"/>',
+    "panel": '<path d="M5 4h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1" /><path d="M5 16h4a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1" /><path d="M15 12h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1" /><path d="M15 4h4a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1" />',
+    "kaynak": '<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" /><path d="M7 11l5 5l5 -5" /><path d="M12 4l0 12" />',
+    "analiz": '<path d="M3 12h4l3 8l4 -16l3 8h4" />',
+    "kurgu": '<path d="M3 7a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" /><path d="M3 17a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" /><path d="M8.6 8.6l10.4 10.4" /><path d="M8.6 15.4l10.4 -10.4" />',
+    "editler": '<path d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12" /><path d="M8 4l0 16" /><path d="M16 4l0 16" /><path d="M4 8l4 0" /><path d="M4 16l4 0" /><path d="M4 12l16 0" /><path d="M16 8l4 0" /><path d="M16 16l4 0" />',
+    "zeka": '<path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2m-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6" />',
+    "ayarlar": '<path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065" /><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" />',
+    "gecmis": '<path d="M12 7v5l3 3" /><path d="M13 20.94a9 9 0 1 0 -4.087 -.49" /><path d="M4 21h5v-5" />',
+    "kurulum": '<path d="M7 10h3v-3l-3.5 -3.5a6 6 0 0 1 8 8l6 6a2 2 0 0 1 -3 3l-6 -6a6 6 0 0 1 -8 -8l3.5 3.5" />',
 }
 
 
-def ikon(ad, renk=SOLUK, boy=44):
-    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{renk}" '
-           f'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{_IKONLAR[ad]}</svg>')
+# secili menude dolu hali (olmayanlar cizgi kalir)
+_DOLU = {
+    "panel": '<path d="M9 3a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2zm0 12a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-2a2 2 0 0 1 2 -2zm10 -4a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-6a2 2 0 0 1 2 -2zm0 -8a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-2a2 2 0 0 1 2 -2z" />',
+    "kaynak": '<path d="M20 16a1 1 0 0 1 1 1v2a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-2a1 1 0 0 1 2 0v2a1 1 0 0 0 1 1h12a1 1 0 0 0 1 -1v-2a1 1 0 0 1 1 -1m-8 -13a1 1 0 0 1 1 1v9.585l3.293 -3.292a1 1 0 0 1 1.414 1.414l-5 5a1 1 0 0 1 -.09 .08l.09 -.08a1 1 0 0 1 -.674 .292l-.033 .001h-.032l-.054 -.004l.086 .004a1 1 0 0 1 -.617 -.213a1 1 0 0 1 -.09 -.08l-5 -5a1 1 0 0 1 1.414 -1.414l3.293 3.292v-9.585a1 1 0 0 1 1 -1" />',
+    "editler": '<path d="M3 6a3 3 0 0 1 3 -3h1v4h-4v-1zm4 3v2h-4v-2h4zm0 4v2h-4v-2h4zm0 4v4h-1a3 3 0 0 1 -3 -3v-1h4zm2 -14h6v8h-6v-8zm6 10v8h-6v-8h6zm2 -10h1a3 3 0 0 1 3 3v1h-4v-4zm4 6v2h-4v-2h4zm0 4v2h-4v-2h4zm0 4v1a3 3 0 0 1 -3 3h-1v-4h4z" />',
+    "zeka": '<path d="M16 19a1 1 0 0 1 0 -2a1 1 0 0 0 1 -1c0 -1.333 2 -1.333 2 0a1 1 0 0 0 1 1c1.333 0 1.333 2 0 2a1 1 0 0 0 -1 1c0 1.333 -2 1.333 -2 0a1 1 0 0 0 -1 -1" /><path d="M3 11a5 5 0 0 0 5 -5c0 -1.333 2 -1.333 2 0a5 5 0 0 0 5 5c1.333 0 1.333 2 0 2a5 5 0 0 0 -5 5a1 1 0 0 1 -2 0a5 5 0 0 0 -5 -5c-1.333 0 -1.333 -2 0 -2" /><path d="M16 7a1 1 0 0 1 0 -2a1 1 0 0 0 1 -1c0 -1.333 2 -1.333 2 0a1 1 0 0 0 1 1c1.333 0 1.333 2 0 2a1 1 0 0 0 -1 1c0 1.333 -2 1.333 -2 0a1 1 0 0 0 -1 -1" />',
+    "ayarlar": '<path d="M14.647 4.081a.724 .724 0 0 0 1.08 .448c2.439 -1.485 5.23 1.305 3.745 3.744a.724 .724 0 0 0 .447 1.08c2.775 .673 2.775 4.62 0 5.294a.724 .724 0 0 0 -.448 1.08c1.485 2.439 -1.305 5.23 -3.744 3.745a.724 .724 0 0 0 -1.08 .447c-.673 2.775 -4.62 2.775 -5.294 0a.724 .724 0 0 0 -1.08 -.448c-2.439 1.485 -5.23 -1.305 -3.745 -3.744a.724 .724 0 0 0 -.447 -1.08c-2.775 -.673 -2.775 -4.62 0 -5.294a.724 .724 0 0 0 .448 -1.08c-1.485 -2.439 1.305 -5.23 3.744 -3.745a.722 .722 0 0 0 1.08 -.447c.673 -2.775 4.62 -2.775 5.294 0zm-2.647 4.919a3 3 0 1 0 0 6a3 3 0 0 0 0 -6" />',
+    "kurulum": '<path d="M7.414 9h1.586v-1.586l-3.207 -3.207a1 1 0 0 1 .276 -1.609a7 7 0 0 1 9.61 8.667l5.528 5.528a3.121 3.121 0 0 1 -4.414 4.414l-5.528 -5.528a6.998 6.998 0 0 1 -8.667 -9.61a1 1 0 0 1 1.609 -.276l3.207 3.207z" />',
+}
+
+
+def ikon_resmi(ad, renk=SOLUK, boy=44, dolu=False):
+    boya = f'fill="{renk}"' if dolu and ad in _DOLU else f'fill="none" stroke="{renk}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"'
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" {boya}>{(_DOLU if dolu and ad in _DOLU else _IKONLAR)[ad]}</svg>'
     p = QPixmap(boy, boy)
     p.fill(Qt.transparent)
     r = QPainter(p)
     QSvgRenderer(QByteArray(svg.encode())).render(r)
     r.end()
-    return QIcon(p)
+    return p
 
 
-def kutu_ikon(ad, renk, boy=160):
-    """Kabartmali (3 boyutlu gorunen) renkli ikon: yere golge, yan kalinlik, isikli ust yuz, parlama."""
-    p = QPixmap(boy, boy)
-    p.fill(Qt.transparent)
-    r = QPainter(p)
-    r.setRenderHint(QPainter.Antialiasing)
-    r.setPen(Qt.NoPen)
-    c, b = QColor(renk), boy / 100
-    yuz = QRectF(8 * b, 3 * b, 84 * b, 80 * b)
-    for i in range(6, 0, -1):  # yumusak golge
-        r.setBrush(QColor(0, 0, 0, 22))
-        r.drawRoundedRect(yuz.adjusted(-i * b * .7, 10 * b, i * b * .7, (10 + i) * b), 24 * b, 24 * b)
-    r.setBrush(c.darker(190))  # kalinlik (alt kenar)
-    r.drawRoundedRect(yuz.translated(0, 10 * b), 24 * b, 24 * b)
-    g = QLinearGradient(yuz.topLeft(), yuz.bottomRight())
-    g.setColorAt(0, c.lighter(135))
-    g.setColorAt(.5, c)
-    g.setColorAt(1, c.darker(135))
-    r.setBrush(g)
-    r.drawRoundedRect(yuz, 24 * b, 24 * b)
-    g = QLinearGradient(0, yuz.top(), 0, yuz.center().y())  # ust parlama
-    g.setColorAt(0, QColor(255, 255, 255, 140))
-    g.setColorAt(1, QColor(255, 255, 255, 0))
-    r.setBrush(g)
-    r.drawRoundedRect(yuz.adjusted(5 * b, 3 * b, -5 * b, -38 * b), 19 * b, 19 * b)
-    ic = int(52 * b)
-    x, y = int(yuz.center().x() - ic / 2), int(yuz.center().y() - ic / 2)
-    r.drawPixmap(x, int(y + 3.5 * b), ikon(ad, c.darker(230).name(), ic).pixmap(ic, ic))  # ikonun golgesi
-    r.drawPixmap(x, y, ikon(ad, "#ffffff", ic).pixmap(ic, ic))
-    r.end()
-    q = QIcon(p)
-    q.addPixmap(p, QIcon.Normal, QIcon.On)
-    return q
+def ikon(ad, renk=SOLUK, boy=44):
+    return QIcon(ikon_resmi(ad, renk, boy))
+
+
+def menu_ikonu(ad, renk):
+    i = QIcon(ikon_resmi(ad, renk, 96))
+    i.addPixmap(ikon_resmi(ad, renk, 96, True), QIcon.Normal, QIcon.On)
+    return i
 
 
 class Anahtar(QCheckBox):
