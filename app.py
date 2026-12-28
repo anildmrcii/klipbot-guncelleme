@@ -183,10 +183,10 @@ class Pencere(QMainWindow):
         h.setSpacing(0)
         yan = QFrame()
         yan.setObjectName("yan")
-        yan.setFixedWidth(88)
+        yan.setFixedWidth(104)
         yv = QVBoxLayout(yan)
         yv.setContentsMargins(8, 8, 8, 4)
-        yv.setSpacing(6)
+        yv.setSpacing(4)
         lg = QLabel()
         lg.setPixmap(logo(36))
         yv.addWidget(lg, 0, Qt.AlignHCenter)
@@ -201,13 +201,15 @@ class Pencere(QMainWindow):
             d.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
             d.setCheckable(True)
             d.setCursor(Qt.PointingHandCursor)
-            d.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+            d.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+            d.setMinimumHeight(44)  # kucuk pencerede sikisabilsin
+            d.setMaximumHeight(72)  # daha uzun olunca ikonla yazi kopuyor
             d.clicked.connect(lambda _=False, a=ad: self.git(a))
             grup.addButton(d)
-            yv.addWidget(d)
+            yv.addWidget(d, 10)  # bos yer once dugmelere, kalani aralara
+            yv.addStretch(1)
             self.navlar[ad] = d
-        yv.addStretch(1)
-        yan.setStyleSheet("QToolButton{background:transparent;border:0;border-radius:10px;padding:2px;font-size:11px;color:#9aa3b8}"
+        yan.setStyleSheet("QToolButton{background:transparent;border:0;border-radius:10px;padding:2px;color:#9aa3b8}"
                           "QToolButton:hover{background:#1d2132}QToolButton:checked{background:#2a2350;color:#eef0f8}")
         h.addWidget(yan)
         sag = QVBoxLayout()
@@ -1167,6 +1169,17 @@ class Pencere(QMainWindow):
             if yenile:
                 yenile()
         self.imza["aktif"] = aktif
+
+    def resizeEvent(self, olay):
+        super().resizeEvent(olay)
+        self.menu_olcekle()
+
+    def menu_olcekle(self):
+        ikon_, yazi = (30, 14) if self.height() >= 720 else (18, 11)
+        for d in getattr(self, "navlar", {}).values():
+            if d.iconSize().width() != ikon_ or not d.styleSheet():
+                d.setIconSize(QSize(ikon_, ikon_))
+                d.setStyleSheet(f"font-size:{yazi}px")
 
     def closeEvent(self, olay):
         if kb.DURUM["aktif"] and not self.sor("Bir iş sürüyor. Yine de kapatılsın mı?"):
