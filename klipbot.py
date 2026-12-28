@@ -1222,15 +1222,17 @@ def hareketli_banner(a):
 
 
 def kapanis_kur(a, cikti, kodek):
-    if all((cikti.parent / ad).exists() for ad in BANNERLAR):  # kapanis karti yerine alt alta iki banner
+    if all((cikti.parent / ad).exists() for ad in BANNERLAR):  # kartta adres yazilari yerine altta iki banner
         w, h = boyut(a)
-        en = min(w - 60, 1200)
+        en = min(w - 80, 1000 if h > w else 700)
+        alt = h - en // 4 - round(h * 0.06)  # alttaki (Kick) bannerin ust kenari
         gifler = [x for ad in BANNERLAR for x in ("-ignore_loop", "0", "-i", ad)]
-        return calistir(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-t", "3", "-i", f"color=0x07060d:s={w}x{h}:r=60",
+        return calistir(["ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", "60", "-t", "3", "-i", "kapanis.png",
                          *gifler, "-f", "lavfi", "-t", "3", "-i", "anullsrc=r=48000:cl=stereo",
-                         "-filter_complex", f"[1:v]scale={en}:-1[t];[2:v]scale={en}:-1[k];"
-                         "[0:v][t]overlay=(W-w)/2:H/2-h-30:shortest=1[u];"
-                         "[u][k]overlay=(W-w)/2:H/2+30:shortest=1,fade=in:d=0.25,format=yuv420p,setsar=1[v]",
+                         "-filter_complex", f"[0:v]scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:0x0b0d12[z];"
+                         f"[1:v]scale={en}:-1[t];[2:v]scale={en}:-1[k];"
+                         f"[z][t]overlay=(W-w)/2:{alt - en // 4 - 25}:shortest=1[u];"
+                         f"[u][k]overlay=(W-w)/2:{alt}:shortest=1,fade=in:d=0.25,format=yuv420p,setsar=1[v]",
                          "-map", "[v]", "-map", "3:a", *kodek, "-b:v", "8M", "-c:a", "aac", "-t", "3", cikti], cwd=cikti.parent)
     calistir(["ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", "60", "-t", "2.5", "-i", "kapanis.png",
               "-f", "lavfi", "-t", "2.5", "-i", "anullsrc=r=48000:cl=stereo", "-vf",
@@ -1496,7 +1498,7 @@ def render(ad, a, is_klasoru):
     banner = hareketli_banner(a)
     for gif in banner or ():
         shutil.copy(gif, is_klasoru / gif.name)
-    marka.kapanis(a, marka_klasoru()).save(is_klasoru / "kapanis.png")
+    marka.kapanis(a, marka_klasoru(), adresler=not banner).save(is_klasoru / "kapanis.png")
     proje = proje_oku(ad)
     kodek, ciktilar, secimler, gsesler = kodlayici(), [], [], []
     for i, p in enumerate(proje["parcalar"]):

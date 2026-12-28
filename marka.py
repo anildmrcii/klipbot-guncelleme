@@ -30,8 +30,10 @@ def rozet(klasor):
     return s
 
 
-def kapanis(a, klasor):
-    """1080x1920 kapanis karti: logo, yazi tasarimi, yayin adresleri."""
+def kapanis(a, klasor, adresler=True):
+    """1080x1920 kapanis karti: logo, yazi tasarimi, yayin adresleri.
+
+    adresler=False: alta Twitch/Kick bannerlari gelecek; ortada yalniz logo (yoksa kanal adi) kalir."""
     s = Image.new("RGBA", (1080, 1920), (11, 13, 18, 255))
     d = ImageDraw.Draw(s)
 
@@ -44,13 +46,13 @@ def kapanis(a, klasor):
                 return ImageFont.truetype(f, boy)
         return ImageFont.load_default(boy)
 
-    logo, isim = yukle(klasor, "logo", 600, 600), yukle(klasor, "yazi", 900, 280)
+    logo, isim = yukle(klasor, "logo", 600, 600), yukle(klasor, "yazi", 900, 280) if adresler else None
     if logo:
-        ortala(logo, 700 if isim else 850)
+        ortala(logo, 700 if isim or not adresler else 850)
     if isim:
         ortala(isim, 1180 if logo else 900)
     elif not logo:  # hicbir sey yuklenmediyse kart bos kalmasin
         d.text((540, 900), a["kanal_adi"][:24], font=yazi(72), fill=(241, 244, 255), anchor="mm")
-    for y, metin in ((1450, f"twitch.tv/{a['twitch']}"), (1540, f"kick.com/{a['kick']}")):
+    for y, metin in ((1450, f"twitch.tv/{a['twitch']}"), (1540, f"kick.com/{a['kick']}")) if adresler else ():
         d.text((540, y), metin, font=yazi(44), fill=(190, 198, 218), anchor="mm")
     return s
