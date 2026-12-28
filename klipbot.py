@@ -1144,12 +1144,10 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=
     girdi = ["-ss", f"{bas:.3f}", "-t", f"{uz:.3f}", "-i", k["yol"],
              "-f", "lavfi", "-t", f"{uz:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
     n, v_son, s_son = 2, "vv", "s"
-    banner = (cikti.parent / "banner.gif").exists()  # hareketli banner, kose rozetinin yerine gecer
-    if banner or (cikti.parent / "rozet.png").exists():
+    if (cikti.parent / "rozet.png").exists():
         x, y = ROZET_YERLERI.get(a["rozet_yeri"], ROZET_YERLERI["sag-alt"])
-        girdi += ["-ignore_loop", "0", "-i", "banner.gif"] if banner else ["-i", "rozet.png"]
-        f += [f"[{n}:v]format=rgba{',scale=640:-1' if banner else ''}[r]",
-              f"{giris}[r]overlay={x}:{y}{':shortest=1' if banner else ''}[vv]"]
+        girdi += ["-i", "rozet.png"]
+        f += [f"[{n}:v]format=rgba[r]", f"{giris}[r]overlay={x}:{y}[vv]"]
         n += 1
     else:  # henuz tasarim yuklenmedi
         f += [f"{giris}null[vv]"]
@@ -1221,6 +1219,13 @@ def hareketli_banner(a):
 
 
 def kapanis_kur(a, cikti, kodek):
+    if (cikti.parent / "banner.gif").exists():  # kapanis karti yerine ortada hareketli banner (adresler onda yazili)
+        w, h = boyut(a)
+        return calistir(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-t", "3", "-i", f"color=0x07060d:s={w}x{h}:r=60",
+                         "-ignore_loop", "0", "-i", "banner.gif", "-f", "lavfi", "-t", "3", "-i", "anullsrc=r=48000:cl=stereo",
+                         "-filter_complex", f"[1:v]scale={min(w - 60, 1200)}:-1[b];"
+                         "[0:v][b]overlay=(W-w)/2:(H-h)/2:shortest=1,fade=in:d=0.25,format=yuv420p,setsar=1[v]",
+                         "-map", "[v]", "-map", "2:a", *kodek, "-b:v", "8M", "-c:a", "aac", "-t", "3", cikti], cwd=cikti.parent)
     calistir(["ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", "60", "-t", "2.5", "-i", "kapanis.png",
               "-f", "lavfi", "-t", "2.5", "-i", "anullsrc=r=48000:cl=stereo", "-vf",
               "scale={0}:{1}:force_original_aspect_ratio=decrease,pad={0}:{1}:(ow-iw)/2:(oh-ih)/2:0x07060d,".format(*boyut(a))

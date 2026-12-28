@@ -300,7 +300,7 @@ GOVDE = """
 <label>Kamera yeri (x,y,en,boy)<input name="kamera"></label><label>Dosya sınırı (MB)<input name="boyut_mb" type="number"></label></section>
 <section><h2>Marka</h2><div id="marka"></div><label>Videoda köşe yeri<select name="rozet_yeri"><option value="sag-alt">Sağ alt</option>
 <option value="sol-alt">Sol alt</option><option value="sag-ust">Sağ üst</option><option value="sol-ust">Sol üst</option></select></label>
-<label class="yan">Hareketli Twitch+Kick banner (yalnız wpragnarr)<input type="checkbox" name="hareketli_banner"></label></section>
+<label class="yan">Video sonunda hareketli Twitch+Kick banner (yalnız wpragnarr)<input type="checkbox" name="hareketli_banner"></label></section>
 <section><h2>Discord</h2><label>Bot anahtarı<input name="discord_token" type="password" autocomplete="new-password"></label>
 <label>Editlerin gideceği kanal ID<input name="hedef_kanal"></label>
 <label class="yan">Yayın sonu editi Discord'a gönder<input type="checkbox" name="oto_gonder"></label>
