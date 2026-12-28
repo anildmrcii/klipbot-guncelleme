@@ -140,7 +140,13 @@ ADIMLAR = [("Klipleri ara", 0), ("İndir", 5), ("Ses analizi", 30), ("Konuşmay�
 DURUM = {"aktif": False, "adim": 0, "yuzde": 0, "detay": "", "sonuc": ""}
 
 
+class Iptal(BaseException):
+    """Panelden "Durdur": genel "except Exception" bloklari yutmasin diye BaseException."""
+
+
 def ilerle(adim, sira=0, toplam=1, detay=""):
+    if DURUM.get("iptal"):
+        raise Iptal
     bas = ADIMLAR[adim][1]
     son = ADIMLAR[adim + 1][1] if adim + 1 < len(ADIMLAR) else 100
     DURUM.update(adim=adim, detay=detay, yuzde=round(bas + (son - bas) * sira / max(1, toplam)))
@@ -1561,10 +1567,11 @@ def kanallari_listele(a, sinir):
 
 def klip_oyunu(y, url):
     info = y.extract_info(url, download=False)
-    return oyun_adi(info), info.get("timestamp"), info.get("thumbnail")
+    return (oyun_adi(info), info.get("timestamp"), info.get("thumbnail"), info.get("title"),
+            info.get("creator") or info.get("uploader"), info.get("view_count"))
 
 
-def oyunlari_tara(saat=None):
+def oyunlari_tara(saat=None, ne=None):
     """Indirmeden listeler ve oyunlara ayirir; hangisinin edit olacagini kullanici secer."""
     import yt_dlp
     a = ayarlar()
@@ -1572,13 +1579,16 @@ def oyunlari_tara(saat=None):
         a["saat"] = saat
     sinir = time.time() - a["saat"] * 3600
     DURUM.update(aktif=True, sonuc="", bulunan=[], oyunlar=None, yayinlar=None, bolumler=None)
-    ilerle(0, detay="yayın kayıtlarına bakılıyor")
-    yayinlar = yayinlari_listele(a)
-    ilerle(0, detay="yayınların kategorileri okunuyor")
-    yayinlari_oku(yayinlar)
-    ilerle(0, detay="kanallar taranıyor")
-    log(f"Tarama: son {a['saat']} saat")
-    linkler, dosyalar, hatali = kanallari_listele(a, sinir)
+    yayinlar, linkler, dosyalar, hatali = [], [], [], []
+    log(f"Tarama ({ne or 'yayin ve klip'}): son {a['saat']} saat")
+    if ne != "klip":
+        ilerle(0, detay="yayın kayıtlarına bakılıyor")
+        yayinlar = yayinlari_listele(a)
+        ilerle(0, detay="yayınların kategorileri okunuyor")
+        yayinlari_oku(yayinlar)
+    if ne != "yayin":
+        ilerle(0, detay="kanallar taranıyor")
+        linkler, dosyalar, hatali = kanallari_listele(a, sinir)
     gorulen, haric = gorulenler(), set(haric_listesi())
     linkler = [u for u in dict.fromkeys(linkler) if klip_kimligi(u) not in gorulen]
     oyunlar = {}
@@ -1586,27 +1596,37 @@ def oyunlari_tara(saat=None):
         for sira, url in enumerate(linkler):
             ilerle(0, sira, len(linkler), f"oyunlara bakılıyor {sira + 1}/{len(linkler)}")
             try:
-                oyun, zaman, *gorsel = klip_oyunu(y, url)
+                oyun, zaman, *ek = klip_oyunu(y, url)
             except Exception as h:
                 log("klip bilgisi alinamadi:", url, str(h)[:150])
                 continue
             if klip_kimligi(url) not in haric and (not zaman or zaman >= sinir):
                 g = oyunlar.setdefault(oyun, {"linkler": [], "dosyalar": []})
                 g["linkler"].append(url)
-                if gorsel and str(gorsel[0]).startswith("https://"):
-                    g.setdefault("gorseller", []).append(gorsel[0])
+                gorsel, baslik, kim, izlenme = (ek + [None] * 4)[:4]
+                gorsel = gorsel if str(gorsel).startswith("https://") else ""
+                if gorsel:
+                    g.setdefault("gorseller", []).append(gorsel)
+                g.setdefault("bilgi", []).append({"gorsel": gorsel, "baslik": str(baslik or "Klip")[:80],
+                                                  "kim": str(kim or "")[:40], "izlenme": izlenme})
     for d in dosyalar:  # Discord'a yuklenen videoda oyun bilgisi yok
         if d[0] not in gorulen:
             oyunlar.setdefault("", {"linkler": [], "dosyalar": []})["dosyalar"].append(d)
-    TARAMA.clear()
-    TARAMA.update(saat=a["saat"], oyunlar=oyunlar, yayinlar=yayinlar)
+    TARAMA["saat"] = a["saat"]  # diger ekranin listesi secilebilir kalsin
+    if ne != "klip":
+        TARAMA["yayinlar"] = yayinlar
+    if ne != "yayin":
+        TARAMA["oyunlar"] = oyunlar
+    DURUM["tur"] = ne
     DURUM["yayinlar"] = [{**{k: y[k] for k in ("kaynak", "baslik", "sure", "gorsel")},
                           "tarih": y.get("bilgi", {}).get("zaman"), "kategoriler": kategori_ozeti(y)} for y in yayinlar]
-    DURUM["oyunlar"] = sorted(([o, len(g["linkler"]) + len(g["dosyalar"]), g.get("gorseller", [])[:4]]
+    DURUM["oyunlar"] = sorted(([o, len(g["linkler"]) + len(g["dosyalar"]), g.get("gorseller", [])[:4],
+                                g.get("bilgi", []) + [{"gorsel": "", "baslik": d[3], "kim": "Discord", "izlenme": None} for d in g["dosyalar"]]]
                                for o, g in oyunlar.items()), key=lambda x: -x[1])
     not_ = f" ({' ve '.join(hatali)} listesi alınamadı; linkini kutuya yapıştır.)" if hatali else ""
     DURUM["yuzde"] = 100
-    bitir((f"Tarama bitti: {len(yayinlar)} yayın kaydı, klip bulunan {len(oyunlar)} oyun. Birini seç." if oyunlar or yayinlar
+    bulunan = [f"{len(yayinlar)} yayın kaydı"] * (ne != "klip") + [f"klip bulunan {len(oyunlar)} oyun"] * (ne != "yayin")
+    bitir((f"Tarama bitti: {', '.join(bulunan)}. Birini seç." if oyunlar or yayinlar
            else f"Yeni klip yok: son {a['saat']} saatte işlenmemiş klip bulunamadı.") + not_)
 
 
@@ -1889,7 +1909,7 @@ def yayin_bolumle(sira):
     bitir("Kategori seç.")
 
 
-def calis(saat=None, ek_linkler="", gonder=None, oyun=None, yayin=None):
+def calis(saat=None, ek_linkler="", gonder=None, oyun=None, yayin=None, secili=None):
     a = ayarlar()
     if saat:
         a["saat"] = saat
@@ -1913,6 +1933,10 @@ def calis(saat=None, ek_linkler="", gonder=None, oyun=None, yayin=None):
         if not secim:
             return bitir("Tarama listesi artık yok; yeniden Tara'ya bas.")
         sinir = 0  # zaman suzgeci taramada uygulandi
+        if secili is not None:  # "Klip tara" ekraninda isaretlenenler (siralama: linkler, sonra dosyalar)
+            n = len(secim["linkler"])
+            secim = {"linkler": [u for i, u in enumerate(secim["linkler"]) if i in secili],
+                     "dosyalar": [d for i, d in enumerate(secim["dosyalar"]) if n + i in secili]}
     tara = secim is None and not ek_linkler.strip()  # elle link verildiyse yalniz onlar islenir
     ne = f"secilen oyun: {oyun or 'bilinmiyor'}" if secim else f"son {a['saat']} saat taraniyor" if tara else "elle eklenen linkler"
     ilerle(0, detay=ne)

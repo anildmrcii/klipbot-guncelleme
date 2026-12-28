@@ -217,4 +217,19 @@ _k.write_bytes(b"x")
 kb.klipleri_sakla([{"yol": _k, "oyun": "CS: 2", "baslik": "a/b?"}])
 assert [p.name for p in (Path.home() / "Videos/KlipBot/Alinan klipler/CS  2").iterdir()] == ["a b abc.mp4"]
 Path.home = _ev
+# "Durdur": bir sonraki ilerleme adimi isi keser
+kb.DURUM["iptal"] = True
+try:
+    kb.ilerle(1)
+    raise AssertionError("durmadi")
+except kb.Iptal:
+    kb.DURUM["iptal"] = False
+# "Klipleri tara" yayin listesine dokunmaz, yayin kayitlarina bakmaz
+_eski = kb.yayinlari_listele, kb.kanallari_listele
+kb.yayinlari_listele = lambda a: (_ for _ in ()).throw(AssertionError("yayinlara bakildi"))
+kb.kanallari_listele = lambda a, s: ([], [], [])
+kb.TARAMA["yayinlar"] = ["eski"]
+kb.oyunlari_tara(24, "klip")
+assert kb.TARAMA["yayinlar"] == ["eski"] and kb.TARAMA["oyunlar"] == {}
+kb.yayinlari_listele, kb.kanallari_listele = _eski
 print("Tum testler gecti")

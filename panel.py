@@ -14,11 +14,13 @@ KILIT = threading.Lock()
 def arka_planda(*a, is_=None):
     if not KILIT.acquire(blocking=False):
         return kb.log("Zaten calisiyor")
-    kb.DURUM.update(aktif=True, adim=0, yuzde=0, detay="başlıyor", sonuc="", bulunan=[], oyunlar=None, yayinlar=None, bolumler=None)
+    kb.DURUM.update(aktif=True, adim=0, yuzde=0, detay="başlıyor", sonuc="", bulunan=[], oyunlar=None, yayinlar=None, bolumler=None, iptal=False)
 
     def calistir():
         try:
             (is_ or kb.calis)(*a)
+        except kb.Iptal:
+            kb.bitir("Durduruldu.")
         except Exception as h:
             kb.log(traceback.format_exc()[-1500:])
             kb.bitir(f"HATA ({type(h).__name__}): {str(h)[-500:]}")
@@ -110,79 +112,111 @@ def baglanti_sina(a):
 
 
 STIL = """
-*{box-sizing:border-box}body{margin:0;background:#141517;color:#E4E6EA;font:13px/1.4 Inter,"Segoe UI",sans-serif}
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap');
+*{box-sizing:border-box}body{margin:0;background:#101318;color:#e8ebf0;font:13px/1.45 Inter,"Segoe UI",sans-serif}
 button,input,select,textarea{font:inherit;color:inherit}[hidden]{display:none!important}
-button{height:32px;padding:0 12px;border-radius:6px;border:1px solid #3A3D43;background:#26282D;cursor:pointer;white-space:nowrap}
-button:disabled{opacity:.4;cursor:default}button.ana{background:#3D7BF7;border-color:#3D7BF7;color:#fff;font-weight:600}
-input,select,textarea{width:100%;height:32px;border-radius:6px;border:1px solid #3A3D43;background:#131416;padding:0 10px}
-textarea{height:auto;padding:8px 10px;resize:vertical}input[type=checkbox]{width:16px;height:16px;accent-color:#3D7BF7}
-input[type=range]{padding:0;accent-color:#3D7BF7}input[type=file]{padding:4px}
-label{display:flex;flex-direction:column;gap:4px;color:#B4B8C0}label.yan{flex-direction:row;justify-content:space-between;align-items:center}
-h1{font-size:18px;margin:0}h2{font-size:14px;margin:0}p{margin:4px 0}
-body>header{height:52px;display:flex;align-items:center;gap:10px;padding:0 12px;background:#1E1F23;border-bottom:1px solid #2C2E33}
-nav{display:flex;gap:4px}nav a{padding:7px 12px;border-radius:6px;color:#B4B8C0;text-decoration:none}
-nav a.secili{background:#33363D;color:#fff;font-weight:600}.bos-yer{flex:1}
-.ekran{height:calc(100vh - 86px);display:flex;min-height:0}
-aside{flex:0 0 290px;display:flex;flex-direction:column;background:#1B1C1F;border-right:1px solid #2C2E33;min-height:0;overflow:auto}
-aside.sag{border:0;border-left:1px solid #2C2E33}
-.bas{flex:0 0 36px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;border-bottom:1px solid #2C2E33;
-font-weight:600;font-size:12px;color:#C9CCD3}.ic{padding:12px;display:flex;flex-direction:column;gap:10px}
-.orta{flex:1;min-width:0;display:flex;flex-direction:column}
-.sahne{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px;background:#0E0F10}
-.sahne video,.sahne img{height:100%;max-width:100%;object-fit:contain;background:#000;border-radius:4px}
-.sahne img.yatay{aspect-ratio:16/9;height:auto;width:100%}
-.zaman{flex:0 0 250px;background:#17181A;border-top:1px solid #2C2E33;padding:8px 12px;display:flex;flex-direction:column;gap:8px}
-#sarma{flex:1;min-width:80px;width:auto}
-.arac{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#serit{flex:1;display:flex;gap:3px;min-height:0}
-#serit button{height:auto;min-width:0;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;
-align-items:flex-start;padding:6px;color:#fff;font-weight:600;border:2px solid #44474F;border-top:6px solid;text-align:left;
-background-size:cover;background-position:center;text-shadow:0 1px 3px #000,0 0 6px #000}
-#serit button.secili{outline:3px solid #fff;outline-offset:-3px}#serit span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#serit small{font-size:11px;font-weight:400}#p-vurus label{cursor:grab}#p-yorum{display:flex;flex-direction:column;gap:4px;max-height:180px;overflow:auto;flex:none}
-#p-yorum label{flex-direction:row;align-items:flex-start;gap:6px;font-size:12px}
-#p-vurus details div,.fx-grup{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;padding:4px 0}summary{cursor:pointer;padding:3px 0;font-weight:600}#p-vurus label{flex-direction:row;gap:6px}
-#serit button{cursor:grab;position:relative}#serit .tut{position:absolute;top:0;bottom:0;width:9px;cursor:ew-resize;background:#fff5;touch-action:none}
-#serit .tut:hover{background:#3D7BF7}#serit .sol{left:0}#serit .sag{right:0}
-.adim{flex:1;min-width:0;border:1px solid #2C2E33;border-radius:6px;padding:8px;color:#6E737D;overflow:hidden;font-size:12px}
-.adim.bitti{color:#9DA2AC;border-color:#3A5C3F}.adim.simdi{flex:2;color:#fff;border-color:#3D7BF7;background:#1D2A44;font-weight:600}
-#serit button.isleniyor{outline:3px solid #3D7BF7;outline-offset:-3px}#havuz li.simdi{background:#1D2A44}
-ul{list-style:none;margin:0;padding:6px}#havuz li{display:flex;gap:8px;align-items:center;padding:6px;border-radius:6px}
-#havuz li:hover{background:#26282D}#havuz img{width:64px;height:36px;object-fit:cover;border-radius:4px}
-#havuz span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#havuz small,.soluk{color:#9DA2AC;display:block;font-size:12px}
-footer{height:34px;display:flex;align-items:center;gap:12px;padding:0 12px;background:#1E1F23;border-top:1px solid #2C2E33;
+button{min-height:36px;padding:0 14px;border-radius:8px;border:1px solid #353d4b;background:#222833;cursor:pointer;white-space:nowrap}
+button:hover:not(:disabled){border-color:#4fd1b5}button:disabled{opacity:.4;cursor:default}
+button.ana{background:#4fd1b5;border-color:#4fd1b5;color:#08221c;font-weight:600}button.ikincil{border-color:#4fd1b5;color:#7fe3cd;font-weight:600}
+input,select,textarea{width:100%;height:36px;border-radius:8px;border:1px solid #353d4b;background:#101318;padding:0 10px}
+textarea{height:auto;padding:8px 10px;resize:vertical}input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:#4fd1b5}
+input[type=range]{padding:0;border:0;background:none;accent-color:#4fd1b5}input[type=file]{padding:6px}
+label{display:flex;flex-direction:column;gap:4px;color:#9aa4b5}label.yan{flex-direction:row;justify-content:space-between;align-items:center;gap:10px}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif}h1{font-size:24px;margin:0}h2{font-size:15px;margin:0}p{margin:4px 0}a{color:#4fd1b5}
+body>header{height:58px;display:flex;align-items:center;gap:10px;padding:0 16px;background:#171b22;border-bottom:1px solid #2a303b}
+.logo{font:700 19px "Space Grotesk",sans-serif}.logo b{color:#4fd1b5}
+nav.ust{display:flex;gap:2px}nav.ust a{padding:8px 14px;border-radius:8px;color:#e8ebf0;text-decoration:none;border:1px solid transparent}
+nav.ust a.secili{background:#222833;border-color:#353d4b}.bos-yer{flex:1}
+#editad{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0;font-weight:400}
+.ekran{height:calc(100vh - 92px);display:flex;flex-direction:column;min-height:0}
+.ust-alan{flex:1;display:flex;min-height:0}
+.ray{width:80px;flex:none;display:flex;flex-direction:column;gap:4px;padding:8px 6px;background:#171b22;border-right:1px solid #2a303b;overflow:auto}
+.ray button{min-height:56px;flex:none;padding:0;border:0;background:none;color:#9aa4b5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px}
+.ray button[aria-pressed=true]{background:#21453e;color:#7fe3cd}
+.ray svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+aside{width:290px;flex:none;display:flex;flex-direction:column;gap:10px;padding:12px;background:#1b2029;border-right:1px solid #2a303b;overflow:auto;min-height:0}
+aside.sag{border:0;border-left:1px solid #2a303b}.sekme,.kliplik{display:flex;flex-direction:column;gap:10px}
+aside button{flex:none}.ikili{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ikili>*{min-width:0}
+.orta{flex:1;min-width:0;display:flex;flex-direction:column;background:#0b0d11}
+.sahne{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px}
+.sahne video,.sahne img{height:100%;max-width:100%;object-fit:contain;background:#000;border-radius:8px}
+.sahne img.yatay{aspect-ratio:16/9;height:auto;width:100%;max-height:100%}
+.oynat-cubugu{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#171b22;border-top:1px solid #2a303b}
+#sarma{flex:1;min-width:60px;width:auto}#sure{white-space:nowrap;color:#9aa4b5}
+.zaman{flex:0 0 262px;background:#171b22;border-top:1px solid #2a303b;padding:8px 12px;display:flex;flex-direction:column;gap:6px;min-height:0}
+.arac{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.zaman .arac button{min-height:32px;padding:0 10px}
+#zum{width:120px}
+.cizgi{flex:1;display:flex;gap:8px;min-height:0}
+.iz-adlari{width:70px;flex:none;display:grid;grid-template-rows:26px 26px 1fr 26px;gap:4px;align-items:center;color:#9aa4b5;font-size:12px}
+.kaydir{flex:1;min-width:0;overflow-x:auto;overflow-y:hidden}
+#izler{width:100%;height:100%;display:grid;grid-template-rows:26px 26px 1fr 26px;gap:4px}
+#izler>div{display:flex;gap:3px;min-height:0;min-width:0}
+.hucre{min-width:0;display:flex;border:2px solid transparent;padding:0 6px}
+.hucre button{flex:1;min-width:0;min-height:0;height:100%;margin:0 -6px;padding:0 6px;overflow:hidden;text-overflow:ellipsis;font-size:11px;text-align:left;border:0;border-radius:6px}
+#iz-yazi button{background:#7a4d14}#iz-sohbet button{background:#57307e}#iz-ses button{background:#1f5a63}
+#serit button{height:auto;min-height:0;min-width:0;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;
+align-items:flex-start;padding:4px 6px;color:#fff;font-weight:600;border:2px solid #353d4b;border-top:5px solid;text-align:left;
+background-size:cover;background-position:center;text-shadow:0 1px 3px #000,0 0 6px #000;cursor:grab;position:relative}
+#serit button.secili{border-color:#fff}#serit button.isleniyor{outline:3px solid #4fd1b5;outline-offset:-3px}
+#serit span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}#serit small{font-size:11px;font-weight:400}
+#serit .tut{position:absolute;top:0;bottom:0;width:9px;cursor:ew-resize;background:#fff5;touch-action:none}
+#serit .tut:hover{background:#4fd1b5}#serit .sol{left:0}#serit .sag{right:0}
+#p-vurus details div,.fx-grup{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;padding:6px 0}
+summary{cursor:pointer;padding:4px 0;font-weight:600}#p-vurus label{flex-direction:row;gap:6px;cursor:grab}
+#p-yorum{display:flex;flex-direction:column;gap:6px}#p-yorum label{flex-direction:row;align-items:flex-start;gap:6px;font-size:12px}
+ul{list-style:none;margin:0;padding:0}
+.kart{background:#222833;border:1px solid #353d4b;border-radius:10px;overflow:hidden;color:#e8ebf0}
+.kart small{display:block;color:#9aa4b5;font-size:11px}
+#havuz{display:grid;grid-template-columns:1fr 1fr;gap:8px}#havuz .kart{display:flex;flex-direction:column;gap:4px;padding-bottom:6px}
+#havuz img{width:100%;aspect-ratio:16/10;object-fit:cover}#havuz span{padding:0 8px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#havuz button{margin:0 8px;min-height:30px}
+.soluk{color:#9aa4b5;display:block;font-size:12px}
+footer{height:34px;display:flex;align-items:center;gap:12px;padding:0 16px;background:#171b22;border-top:1px solid #2a303b;
 font-size:12px;white-space:nowrap;overflow:hidden}
-.cubuk{flex:0 0 220px;height:6px;border-radius:3px;background:#33363D}#cubuk{height:6px;width:0;background:#3D7BF7;border-radius:3px}
-.sayfa{height:calc(100vh - 86px);overflow:auto;padding:20px}
-#liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;padding:0;margin-top:14px}
-#liste li{border:1px solid #2C2E33;border-radius:8px;background:#1B1C1F;padding:12px;display:flex;flex-direction:column;gap:8px}
-#liste .kapak{width:100%;aspect-ratio:9/16;object-fit:contain;background:#000;border-radius:6px}
-.izgara{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px;max-width:1100px;margin:auto;align-items:start}
-section{background:#1B1C1F;border:1px solid #2C2E33;border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:10px}
-.ornek{height:110px;border:1px dashed #4A4E57;border-radius:6px;display:flex;align-items:center;justify-content:center;padding:8px}
+.cubuk{flex:0 0 220px;height:6px;border-radius:3px;background:#2a303b}#cubuk{height:6px;width:0;background:#4fd1b5;border-radius:3px}
+.sayfa{height:calc(100vh - 92px);overflow:auto;padding:24px 20px}
+.dar{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+section{background:#1b2029;border:1px solid #2a303b;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+#yayinlar,#klipler{display:flex;flex-direction:column;gap:12px}
+.kayit{background:#1b2029;border:1px solid #2a303b;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+button.yayin{display:flex;align-items:center;gap:16px;padding:8px;text-align:left;white-space:normal;background:none;border:0}
+button.yayin:disabled{opacity:1}button.yayin img{width:192px;flex:none;aspect-ratio:16/9;object-fit:cover;border-radius:8px}
+.gorsel{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;background:linear-gradient(160deg,#35506b,#1d2b3a)}
+.kategoriler{display:flex;flex-wrap:wrap;gap:8px}
+.klipizgara{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.klipizgara .kart .gorsel{border-radius:0}.klipizgara .kart div{display:flex;gap:10px;align-items:center;padding:10px}
+#s-islem .ic-islem{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+#s-islem .adim-kutu{width:320px}#s-islem .bulunan-kutu{flex:1;min-width:320px}
+#adimlar{display:flex;flex-direction:column;gap:8px;color:#6f7889}#adimlar .bitti{color:#7fe3cd}#adimlar .simdi{color:#fff;font-weight:600}
+#islem-iz{height:8px;border-radius:4px;background:#2a303b;overflow:hidden}#islem-cubuk{height:100%;width:0;background:#4fd1b5}
+#bulunanlar{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+#bulunanlar img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}#bulunanlar span{display:block;padding:8px 10px;overflow:hidden}
+#bulunanlar .simdi{border-color:#4fd1b5}
+#liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+#liste li{background:#1b2029;border:1px solid #2a303b;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+#liste .kapak{width:100%;aspect-ratio:1;object-fit:cover;background:#000;border-radius:8px}
+.izgara{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;max-width:1200px;margin:auto;align-items:start}
+.izgara .genis{grid-column:1/-1}
+.ornek{height:110px;border:1px dashed #353d4b;border-radius:8px;display:flex;align-items:center;justify-content:center;padding:8px;background:#222833}
 .ornek img{max-width:100%;max-height:100%}
-#indirme{position:fixed;left:50%;bottom:48px;transform:translateX(-50%);width:min(720px,92vw);z-index:9;background:#1E1F23;
-border:2px solid #3D7BF7;border-radius:10px;padding:14px 16px;box-shadow:0 8px 30px #000a;display:flex;flex-direction:column;gap:8px}
-#indirme[hidden]{display:none}#indirme .iz{height:18px;border-radius:9px;background:#33363D;overflow:hidden}
-#ind-cubuk{height:100%;width:0;background:#3D7BF7}#indirme .ust{display:flex;justify-content:space-between;font-weight:600;font-size:15px}
-dialog{background:#1E1F23;color:inherit;border:1px solid #4A4E57;border-radius:10px;width:min(420px,92vw);padding:18px}
+#indirme{position:fixed;left:50%;bottom:48px;transform:translateX(-50%);width:min(720px,92vw);z-index:9;background:#171b22;
+border:2px solid #4fd1b5;border-radius:12px;padding:14px 16px;box-shadow:0 8px 30px #000a;display:flex;flex-direction:column;gap:8px}
+#indirme .iz{height:18px;border-radius:9px;background:#2a303b;overflow:hidden}
+#ind-cubuk{height:100%;width:0;background:#4fd1b5}#indirme .bas{display:flex;justify-content:space-between;font-weight:600;font-size:15px}
+dialog{background:#171b22;color:inherit;border:1px solid #353d4b;border-radius:14px;width:min(440px,92vw);padding:18px}
 dialog::backdrop{background:#000a}dialog form{display:flex;flex-direction:column;gap:10px}
 #oyunlar{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto}
-#oyunlar button{height:auto;flex:none;display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:8px}
-#oyunlar button.yayin{flex-direction:row;align-items:center;text-align:left}#oyunlar button.yayin img{width:128px;flex:none}#oyunlar button.yayin:disabled{opacity:1;cursor:default}
-#oyunlar .kayit{flex:none;border-bottom:1px solid #33363D;padding-bottom:10px;display:flex;flex-direction:column;gap:6px}
-#oyunlar .kayit .kategoriler{display:flex;flex-wrap:wrap;gap:6px}#oyunlar .kategoriler button{flex-direction:row;width:auto;padding:6px 10px;border-color:#3D7BF7}
-#oyunlar button div{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}#oyunlar img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px}
-#oyund{width:min(640px,94vw)}
-pre{white-space:pre-wrap;font-size:11px;color:#9DA2AC;margin:0}
+pre{white-space:pre-wrap;font-size:11px;color:#9aa4b5;margin:0}
 """
 
 GOVDE = """
-<header><strong>KlipBot</strong><nav aria-label="Çalışma alanı"><a href="#kurgu">Kurgu</a><a href="#editler">Editler</a>
+<header><span class="logo">Klip<b>Bot</b></span><nav class="ust" aria-label="Çalışma alanı"><a href="#kurgu">Kurgu</a><a href="#editler">Projeler</a>
 <a href="#ayarlar">Ayarlar</a></nav><strong id="editad" class="soluk"></strong><span class="bos-yer"></span>
 <label class="yan" style="gap:8px">Aralık<select id="saat" style="width:130px"><option value="24">Son 24 saat</option>
 <option value="168">Son 7 gün</option><option value="720">Son 30 gün</option></select></label>
-<button class="ana" id="olustur" title="Kanalları tarar, yeni klipleri alıp edit yapar">Tara</button></header>
+<button class="ikincil" id="kliptara" title="Yalnız izleyicilerin aldığı klipleri listeler">Klipleri tara</button>
+<button class="ikincil" id="olustur" title="Yayın kayıtlarını ve kategorilerini listeler">Yayınları tara</button>
+<button class="ana" id="videoyap">Videoyu oluştur</button></header>
 
 <dialog id="sesd" aria-labelledby="sesbaslik"><form method="dialog"><strong id="sesbaslik">Ses ya da efekt içe aktar</strong>
 <label>Dosya<input type="file" id="ses-dosya" accept="audio/*,video/mp4,video/quicktime,video/webm,image/gif,image/png,image/jpeg,.cube,.3dl"></label><audio id="ses-onizle" controls></audio>
@@ -192,75 +226,93 @@ GOVDE = """
 <div class="arac"><button type="button" id="ses-dinle">Seçili kısmı dinle</button><button type="button" id="ses-aktar" class="ana">İçe aktar</button><button>Vazgeç</button></div>
 </form></dialog>
 
-<dialog id="oyund" aria-labelledby="oyunbaslik"><form method="dialog"><strong id="oyunbaslik">Ne editlensin?</strong>
+<dialog id="oyund" aria-labelledby="oyunbaslik"><form method="dialog"><strong id="oyunbaslik"></strong>
 <div id="oyunlar"></div><button>Vazgeç</button></form></dialog>
 
-<div id="indirme" role="status" hidden><div class="ust"><span>Yapay zeka indiriliyor (bir kere)</span><span id="ind-yuzde"></span></div>
+<div id="indirme" role="status" hidden><div class="bas"><span>Yapay zeka indiriliyor (bir kere)</span><span id="ind-yuzde"></span></div>
 <div class="iz"><div id="ind-cubuk"></div></div><span id="ind-metin"></span>
 <span class="soluk">Programı küçültebilirsin ama kapatma. Kapatırsan kaldığı yerden devam eder.</span></div>
 
-<div class="ekran" id="s-kurgu">
-<aside aria-label="Klip havuzu"><div class="bas">KLİP HAVUZU</div>
-<div class="ic"><textarea id="linkler" rows="3" aria-label="Klip linkleri" placeholder="Klip linkleri (her satıra bir tane)"></textarea>
-<span class="soluk">Linki yapıştırınca hemen başlar. Elle yazdıysan Enter'a bas.</span></div><ul id="havuz"></ul></aside>
-<main class="orta"><div class="sahne"><video id="oynatici" controls preload="metadata"></video><img id="kare" alt="Seçili klipten kare" hidden></div>
-<div class="zaman"><div class="arac"><strong id="toplam">ZAMAN ÇİZGİSİ</strong><span class="bos-yer"></span>
-<button class="ana" id="videoyap">Videoyu oluştur</button><button id="aktar">Bilgisayara kaydet</button><button id="oynatac">Oynatıcıda aç</button><button id="klasorac">Klasörde göster</button><button id="dagit">Efektleri otomatik dağıt</button><button id="sola">Öne al</button><button id="saga">Sona al</button>
-<button id="cikar">Editten çıkar</button></div>
-<div class="arac"><button id="geri5">« 5 sn</button><button class="ana" id="izle">▶ Oynat</button><button id="ileri5">5 sn »</button><button id="durdur">■ Durdur</button><input id="sarma" type="range" min="0" value="0" step="0.1" aria-label="Videoda ilerle"><span id="sure">0:00 / 0:00</span></div><div id="serit"></div></div></main>
-<aside class="sag" aria-label="Seçili klip"><div class="bas">SEÇİLİ KLİP</div>
-<div class="ic" id="ozellik"><strong id="p-ad"></strong><span class="soluk" id="p-neden"></span>
-<div id="p-yorum"></div>
-<label>Başlangıç (sn)<input id="p-bas" type="number" min="0" step="0.5"></label>
-<label>Bitiş (sn)<input id="p-son" type="number" min="1" step="0.5"></label>
-<button type="button" id="klipizle">▶ Seçili kısmı izle</button>
-<small class="soluk">Uzatıp kısaltmak için zaman çizgisindeki klibin sol ya da sağ kenarını sürükle.</small>
-<span>Vuruş efektleri <small class="soluk">(bu klip için işaretle ya da zaman çizgisindeki klibin üstüne sürükle)</small></span>
+<div class="ekran" id="s-kurgu"><div class="ust-alan">
+<nav class="ray" aria-label="Araçlar"><button type="button" data-sekme="klip"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM10 9l5 3-5 3z"/></svg>Klipler</button><button type="button" data-sekme="efekt"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></svg>Efektler</button><button type="button" data-sekme="gecis"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h7v14H3zM14 5h7v14h-7zM8 12h8"/></svg>Geçişler</button><button type="button" data-sekme="yazi"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 6h14M12 6v13"/></svg>Yazı</button><button type="button" data-sekme="ses"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg>Sesler</button></nav>
+<aside aria-label="Kütüphane">
+<div class="sekme" id="t-klip"><h2>Klip havuzu</h2><textarea id="linkler" rows="3" aria-label="Klip linkleri" placeholder="Klip linkleri (her satıra bir tane)"></textarea>
+<span class="soluk">Linki yapıştırınca hemen başlar. Elle yazdıysan Enter'a bas.</span><ul id="havuz"></ul></div>
+<div class="sekme" id="t-efekt"><h2>Vuruş efektleri</h2><p class="soluk klipsiz">Bir edit açınca ve zaman çizgisinden klip seçince burası dolar.</p><div class="kliplik"><small class="soluk">Seçili klip için işaretle ya da zaman çizgisindeki klibin üstüne sürükle.</small>
 <input id="p-ara" type="search" placeholder="Efekt ara (ör. neon, oha, ayna)" aria-label="Efekt ara">
-<div id="p-vurus"><details open><summary>Temel</summary><div><label><input type="checkbox" value="tekrar">Yavaş çekim tekrar</label><label><input type="checkbox" value="kademe">Sert yakınlaşma</label><label><input type="checkbox" value="parazit">Parazit</label><label><input type="checkbox" value="sarsinti">Sarsıntı</label><label><input type="checkbox" value="buyutec">Büyüteç</label><label><input type="checkbox" value="donenyuz">Dönen yüz</label><label><input type="checkbox" value="emoji">Emoji</label><label><input type="checkbox" value="renkbar">Renk barları</label><label><input type="checkbox" value="negatif">Negatif flaş</label><label><input type="checkbox" value="ayna">Ayna</label><label><input type="checkbox" value="yavaszum">Yavaş zum</label><label><input type="checkbox" value="donme">Sallanan kamera</label><label><input type="checkbox" value="bulanik">Bulanık patlama</label><label><input type="checkbox" value="piksel">Pikselleşme</label><label><input type="checkbox" value="siyahbeyaz">Siyah beyaz an</label><label><input type="checkbox" value="kirmizi">Kırmızı ekran</label><label><input type="checkbox" value="vinyet">Kararan kenarlar</label><label><input type="checkbox" value="cizgi">Çizgi film kenarı</label><label><input type="checkbox" value="flas">Çakar flaş</label></div></details><!--efekt--></div>
-<label class="yan">Yüz tepkisi<input id="p-tepki" type="checkbox"></label>
+<div id="p-vurus"><details open><summary>Temel</summary><div><label><input type="checkbox" value="tekrar">Yavaş çekim tekrar</label><label><input type="checkbox" value="kademe">Sert yakınlaşma</label><label><input type="checkbox" value="parazit">Parazit</label><label><input type="checkbox" value="sarsinti">Sarsıntı</label><label><input type="checkbox" value="buyutec">Büyüteç</label><label><input type="checkbox" value="donenyuz">Dönen yüz</label><label><input type="checkbox" value="emoji">Emoji</label><label><input type="checkbox" value="renkbar">Renk barları</label><label><input type="checkbox" value="negatif">Negatif flaş</label><label><input type="checkbox" value="ayna">Ayna</label><label><input type="checkbox" value="yavaszum">Yavaş zum</label><label><input type="checkbox" value="donme">Sallanan kamera</label><label><input type="checkbox" value="bulanik">Bulanık patlama</label><label><input type="checkbox" value="piksel">Pikselleşme</label><label><input type="checkbox" value="siyahbeyaz">Siyah beyaz an</label><label><input type="checkbox" value="kirmizi">Kırmızı ekran</label><label><input type="checkbox" value="vinyet">Kararan kenarlar</label><label><input type="checkbox" value="cizgi">Çizgi film kenarı</label><label><input type="checkbox" value="flas">Çakar flaş</label></div></details><!--efekt--></div></div></div>
+<div class="sekme" id="t-gecis"><h2>Geçişler</h2><p class="soluk klipsiz">Bir edit açınca ve zaman çizgisinden klip seçince burası dolar.</p><div class="kliplik"><label>Bu klibe geçiş<select id="p-gecis"><option value="oto">Otomatik</option><option value="kes">Düz kesme</option><!--gecisler--></select></label>
+<label>Geçiş sesi<select id="p-gses"><option value="oto">Geçişe uygun (otomatik)</option><option value="yok">Sessiz</option><!--sesler--></select></label></div></div>
+<div class="sekme" id="t-yazi"><h2>Yazı ve sohbet</h2><p class="soluk klipsiz">Bir edit açınca ve zaman çizgisinden klip seçince burası dolar.</p><div class="kliplik"><label>Ekrana yazı<input id="p-yazi" maxlength="60" placeholder="boşsa otomatik"></label>
+<div id="p-yorum"></div></div></div>
+<div class="sekme" id="t-ses"><h2>Sesler</h2><p class="soluk klipsiz">Bir edit açınca ve zaman çizgisinden klip seçince burası dolar.</p><div class="kliplik"><label>Vuruş sesi<select id="p-vses"><option value="oto">Otomatik</option><option value="yok">Sessiz</option></select></label></div>
+<button type="button" id="sesac">Kendi ses / efektini ekle…</button></div>
+</aside>
+<main class="orta"><div class="sahne"><video id="oynatici" controls preload="metadata"></video><img id="kare" alt="Seçili klipten kare" hidden></div>
+<div class="oynat-cubugu"><button id="geri5" aria-label="5 saniye geri">« 5</button><button class="ana" id="izle">▶ Oynat</button><button id="ileri5" aria-label="5 saniye ileri">5 »</button><button id="durdur">■ Durdur</button><input id="sarma" type="range" min="0" value="0" step="0.1" aria-label="Videoda ilerle"><span id="sure">0:00 / 0:00</span></div></main>
+<aside class="sag" aria-label="Seçili klip">
+<div class="kliplik" id="ozellik"><h2 id="p-ad"></h2><span class="soluk" id="p-neden"></span>
 <label>Hız<select id="p-hiz"><option value="0.5">0.5x ağır çekim</option><option value="0.75">0.75x</option><option value="1">Normal</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x hızlı</option></select></label>
 <label>Renk filtresi<select id="p-filtre"><option value="">Yok</option><option value="sb">Siyah beyaz</option><option value="sinematik">Sinematik</option><option value="canli">Canlı</option><option value="sicak">Sıcak</option><option value="soguk">Soğuk</option><option value="vhs">VHS</option></select></label>
-<label>Ekrana yazı<input id="p-yazi" maxlength="60" placeholder="boşsa otomatik"></label>
-<label>Bu klibe geçiş<select id="p-gecis"><option value="oto">Otomatik</option><option value="kes">Düz kesme</option><!--gecisler--></select></label>
-<label>Geçiş sesi<select id="p-gses"><option value="oto">Geçişe uygun (otomatik)</option><option value="yok">Sessiz</option><!--sesler--></select></label>
-<label>Vuruş sesi<select id="p-vses"><option value="oto">Otomatik</option><option value="yok">Sessiz</option></select></label>
-<button type="button" id="sesac">Kendi ses / efektini ekle…</button>
-<label>Bölme noktası<input id="p-kes" type="range" step="0.1"></label>
-<button id="bol">Buradan böl</button><button id="cogalt">Klibi çoğalt</button>
 <label>Ses düzeyi<input id="p-ses" type="range" min="0" max="150"></label>
+<label class="yan">Yüz tepkisi<input id="p-tepki" type="checkbox"></label>
+<div class="ikili"><label>Başlangıç (sn)<input id="p-bas" type="number" min="0" step="0.5"></label>
+<label>Bitiş (sn)<input id="p-son" type="number" min="1" step="0.5"></label></div>
+<button type="button" id="klipizle">▶ Seçili kısmı izle</button>
+<label>Bölme noktası<input id="p-kes" type="range" step="0.1"></label>
 <button id="haric">Bu klibi bir daha kullanma</button></div>
-<div class="bas">SÜRÜM</div><div class="ic"><button id="gerial">Geri al</button><button id="kaydet">Yeni sürüm olarak kaydet</button>
-<button id="gonder">Discord'a gönder</button>
-<pre id="gunluk"></pre></div></aside></div>
+<h2>Video</h2><button id="aktar">Bilgisayara kaydet</button><button id="gonder">Discord'a gönder</button>
+<div class="ikili"><button id="oynatac">Oynatıcıda aç</button><button id="klasorac">Klasörde göster</button></div>
+<button id="kaydet">Yeni sürüm olarak kaydet</button>
+<details><summary>Kayıtlar</summary><pre id="gunluk"></pre></details></aside></div>
+<div class="zaman"><div class="arac"><button id="gerial">↶ Geri al</button><button id="bol">Böl</button><button id="cogalt">Çoğalt</button><button id="cikar">Sil</button><button id="sola">Öne al</button><button id="saga">Sona al</button><button id="dagit">Efektleri otomatik dağıt</button>
+<span class="soluk" id="toplam"></span><span class="bos-yer"></span><label class="yan">Yakınlaştır<input id="zum" type="range" min="100" max="400" value="100"></label></div>
+<div class="cizgi"><div class="iz-adlari"><span>Yazı</span><span>Sohbet</span><span>Video</span><span>Efekt sesi</span></div>
+<div class="kaydir"><div id="izler"><div id="iz-yazi"></div><div id="iz-sohbet"></div><div id="serit"></div><div id="iz-ses"></div></div></div></div></div></div>
 
-<div class="sayfa" id="s-editler" hidden><h1>Edit kayıtları</h1>
-<p class="soluk">Her edit klipleri, sırası ve kesim noktalarıyla saklanır. Düzenleme yeni sürüm olur; eskisi silinmez.</p><ul id="liste"></ul></div>
+<div class="sayfa" id="s-yayin" hidden><div class="dar"><h1>Hangi yayından, hangi oyun?</h1>
+<p class="soluk">Kategoriye tıklayınca heyecanlı anlar kesilir ve edit hazırlanır.</p><p id="yayin-durum" role="status">Başlamak için "Yayınları tara"ya bas.</p><div id="yayinlar"></div></div></div>
+
+<div class="sayfa" id="s-klip" hidden><div class="dar"><h1>Alınan klipler</h1>
+<p class="soluk">Yalnız izleyicilerin aldığı klipler taranır; yayın kayıtlarına bakılmaz.</p><p id="klip-durum" role="status">Başlamak için "Klipleri tara"ya bas.</p><div id="klipler"></div></div></div>
+
+<div class="sayfa" id="s-islem" hidden><div class="ic-islem">
+<section class="adim-kutu"><h2 id="islem-baslik" role="status">Süren bir iş yok</h2><ul id="adimlar"></ul>
+<div id="islem-iz"><div id="islem-cubuk"></div></div><span class="soluk" id="islem-yuzde"></span><button type="button" id="iptal" hidden>Durdur</button></section>
+<section class="bulunan-kutu"><h2>Bulunan anlar</h2><ul id="bulunanlar"></ul></section></div></div>
+
+<div class="sayfa" id="s-editler" hidden><div class="dar"><h1>Projeler</h1>
+<p class="soluk">Her edit klipleri, sırası ve kesim noktalarıyla saklanır. Düzenleme yeni sürüm olur; eskisi silinmez.</p><ul id="liste"></ul></div></div>
 
 <div class="sayfa" id="s-ayarlar" hidden><form id="ayar" class="izgara">
 <input type="hidden" name="kutular" value="fragman efekt otomatik oto_gonder muzik gecis gecis_sesi vurus_sesi kamera_zoom yuz_tepkisi kanca_yazi sohbet_goster fx_tekrar fx_kademe fx_parazit fx_sarsinti fx_buyutec fx_donenyuz fx_emoji fx_renkbar fx_negatif fx_ayna fx_yavaszum fx_donme fx_bulanik fx_piksel fx_siyahbeyaz fx_kirmizi fx_vinyet fx_cizgi fx_flas <!--kutular-->">
-<section><h2>Klip kaynakları</h2><label>Twitch kanalı<input name="twitch"></label><label>Kick kanalı<input name="kick"></label>
-<label>Discord klip kanalı ID<input name="kaynak_kanal"></label></section>
-<section><h2>Discord</h2><label>Bot anahtarı<input name="discord_token" type="password" autocomplete="new-password"></label>
-<label>Editlerin gideceği kanal ID<input name="hedef_kanal"></label>
-<label class="yan">Yayın sonu otomatik editini Discord'a gönder<input type="checkbox" name="oto_gonder"></label>
-<button type="button" id="sina">Kaydet ve sına</button><p id="sinasonuc" role="status"></p></section>
+<h1 class="genis">Ayarlar</h1>
+<section><h2>Kanallar</h2><label>Twitch kanalı<input name="twitch"></label><label>Kick kanalı<input name="kick"></label>
+<label>Discord klip kanalı ID<input name="kaynak_kanal"></label>
+<label class="yan">Yayın bitince otomatik edit<input type="checkbox" name="otomatik"></label></section>
+<section><h2>Video</h2><label>Biçim<select name="bicim"><option value="dikey">Dikey (Shorts, TikTok)</option><option value="yatay">Yatay (YouTube 16:9)</option></select></label>
+<label>En uzun edit (saniye)<input name="en_uzun" type="number"></label><label>Bir klipten en fazla saniye<input name="klip_parca" type="number"></label>
+<label class="yan">Yüz tepkisi tam ekran<input type="checkbox" name="yuz_tepkisi"></label>
+<label class="yan">Tepkide yayıncıya yakınlaş<input type="checkbox" name="kamera_zoom"></label>
+<label class="yan">Sohbet yorumlarını göster<input type="checkbox" name="sohbet_goster"></label>
+<label class="yan">Ekran yazısı (kanca)<input type="checkbox" name="kanca_yazi"></label>
+<label class="yan">Başa kısa fragman<input type="checkbox" name="fragman"></label>
+<label>Kamera yeri (x,y,en,boy)<input name="kamera"></label><label>Dosya sınırı (MB)<input name="boyut_mb" type="number"></label></section>
 <section><h2>Marka</h2><div id="marka"></div><label>Videoda köşe yeri<select name="rozet_yeri"><option value="sag-alt">Sağ alt</option>
 <option value="sol-alt">Sol alt</option><option value="sag-ust">Sağ üst</option><option value="sol-ust">Sol üst</option></select></label></section>
-<section style="grid-column:1/-1"><h2>Yapay zekâ kuralları</h2>
-<label>Neyi komik ya da klipe değer buluyorsun, neyi istemiyorsun? Kendi cümlelerinle yaz.<textarea name="kurallar" rows="8" maxlength="4000"
-placeholder="Örnek: Arabayla uçmak komiktir. Menüde beklemek alınmaz. Küfürlü tepki patlama anıdır."></textarea></label>
-<span class="soluk">Yapay zekâ bunu konuşma dökümünü değerlendirirken okur. "Kaydet"e basmayı unutma.</span>
-<button class="ana">Kaydet</button></section>
-<section><h2>Video ve ses</h2><label>Video biçimi<select name="bicim"><option value="dikey">Dikey (Shorts, TikTok)</option><option value="yatay">Yatay (YouTube 16:9)</option></select></label>
+<section><h2>Discord</h2><label>Bot anahtarı<input name="discord_token" type="password" autocomplete="new-password"></label>
+<label>Editlerin gideceği kanal ID<input name="hedef_kanal"></label>
+<label class="yan">Yayın sonu editi Discord'a gönder<input type="checkbox" name="oto_gonder"></label>
+<button type="button" id="sina">Kaydet ve sına</button><p id="sinasonuc" role="status"></p></section>
+<section><h2>Ses ve geçiş</h2>
 <label class="yan">Arka plan müziği (yalnız muzik klasörüne koyduğun dosyalar)<input type="checkbox" name="muzik"></label>
 <label>Müzik sesi (1-100)<input name="muzik_ses" type="number" min="1" max="100"></label>
 <label class="yan">Geçiş efekti<input type="checkbox" name="gecis"></label>
 <label class="yan">Geçiş sesi<input type="checkbox" name="gecis_sesi"></label>
 <label class="yan">Vuruş sesi (patlama, vuuş)<input type="checkbox" name="vurus_sesi"></label>
-<span class="soluk">Kendi dosyaların: müzik <b>muzik/komik, fail, gergin, aksiyon</b>; ses <b>efektler/gecis</b> ve <b>efektler/ses</b>; video <b>marka/intro.mp4</b> ve <b>marka/outro.mp4</b> (abone ol).</span>
-<button class="ana">Kaydet</button></section>
-<section><h2>Efektler</h2>
+<span class="soluk">Kendi dosyaların: müzik <b>muzik/komik, fail, gergin, aksiyon</b>; ses <b>efektler/gecis</b> ve <b>efektler/ses</b>; video <b>marka/intro.mp4</b> ve <b>marka/outro.mp4</b> (abone ol).</span></section>
+<section><h2>Efektler</h2><label class="yan">Vuruş efektleri açık<input type="checkbox" name="efekt"></label>
+<details><summary>Otomatik kurguda kullanılacak efektler</summary>
 <label class="yan">Yavaş çekim tekrar<input type="checkbox" name="fx_tekrar"></label>
 <label class="yan">Sert yakınlaşma<input type="checkbox" name="fx_kademe"></label>
 <label class="yan">Parazit<input type="checkbox" name="fx_parazit"></label>
@@ -281,18 +333,11 @@ placeholder="Örnek: Arabayla uçmak komiktir. Menüde beklemek alınmaz. Küfü
 <label class="yan">Çizgi film kenarı<input type="checkbox" name="fx_cizgi"></label>
 <label class="yan">Çakar flaş<input type="checkbox" name="fx_flas"></label>
 <!--fx-->
-<label class="yan">Tepkide yayıncıya yakınlaş<input type="checkbox" name="kamera_zoom"></label>
-<label class="yan">Yüz tepkisi tam ekran<input type="checkbox" name="yuz_tepkisi"></label>
-<label class="yan">Ekran yazısı (kanca)<input type="checkbox" name="kanca_yazi"></label>
-<button class="ana">Kaydet</button></section>
-<section><h2>Kurgu</h2><label>En uzun edit (saniye)<input name="en_uzun" type="number"></label>
-<label>Bir klipten en fazla saniye<input name="klip_parca" type="number"></label>
-<label class="yan">Başa kısa fragman<input type="checkbox" name="fragman"></label>
-<label class="yan">Sohbet yorumlarını editte göster<input type="checkbox" name="sohbet_goster"></label>
-<label class="yan">Vuruş efektleri<input type="checkbox" name="efekt"></label>
-<label class="yan">Yayın bitince otomatik edit<input type="checkbox" name="otomatik"></label>
-<label>Kamera yeri (x,y,en,boy)<input name="kamera"></label><label>Dosya sınırı (MB)<input name="boyut_mb" type="number"></label>
-<button class="ana">Kaydet</button></section></form></div>
+</details></section>
+<section class="genis"><h2>Yapay zekâ kuralları</h2><label>Neyi komik ya da klipe değer buluyorsun, neyi istemiyorsun? Kendi cümlelerinle yaz.<textarea name="kurallar" rows="8" maxlength="4000"
+placeholder="Örnek: Arabayla uçmak komiktir. Menüde beklemek alınmaz. Küfürlü tepki patlama anıdır."></textarea></label>
+<span class="soluk">Yapay zekâ bunu konuşma dökümünü değerlendirirken okur. "Kaydet"e basmayı unutma.</span></section>
+<div class="genis"><button class="ana">Kaydet</button></div></form></div>
 
 <footer><span role="status" id="durum">Hazır</span><div class="cubuk"><div id="cubuk"></div></div><span id="yuzde">0%</span>
 <span class="bos-yer"></span><span id="discord"></span></footer>
@@ -317,9 +362,16 @@ for (const olay of ['loadstart', 'loadedmetadata', 'canplay', 'playing', 'stalle
   gonder('/iz', {m: olay + ' hazir=' + v.readyState + ' ag=' + v.networkState + (v.error ? ' hata=' + v.error.code + ' ' + v.error.message : '') +
     ' h264=' + v.canPlayType('video/mp4; codecs="avc1.64002A, mp4a.40.2"')});
 });
+const SAYFALAR = ['kurgu', 'yayin', 'klip', 'islem', 'editler', 'ayarlar'];
+function sekme(ad_) {
+  for (const b of document.querySelectorAll('.ray button')) b.setAttribute('aria-pressed', b.dataset.sekme === ad_);
+  for (const x of document.querySelectorAll('.sekme')) x.hidden = x.id !== 't-' + ad_;
+}
+for (const b of document.querySelectorAll('.ray button')) b.onclick = () => sekme(b.dataset.sekme);
 function sayfaSec() {
-  const s = ['editler', 'ayarlar'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'kurgu';
-  for (const x of ['kurgu', 'editler', 'ayarlar']) $('s-' + x).hidden = x !== s;
+  const s = SAYFALAR.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'kurgu';
+  for (const x of SAYFALAR) $('s-' + x).hidden = x !== s;
+  $('videoyap').hidden = s !== 'kurgu';
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('secili', a.hash === '#' + s));
 }
 addEventListener('hashchange', sayfaSec);
@@ -373,15 +425,17 @@ $('p-ara').oninput = () => {
 for (const l of $('p-vurus').querySelectorAll('label')) { l.draggable = true; l.ondragstart = e => e.dataTransfer.setData('text/plain', 'fx:' + l.firstChild.value); }
 function listeCiz() {
   $('liste').replaceChildren(...veri.editler.map(x => {
-    const li = el('li');
+    const li = el('li'), dugmeler = el('div', '', {className: 'arac'});
+    dugmeler.append(el('button', x.proje ? 'Aç' : 'İzle', {className: 'ana', onclick: async () => {
+      if (kirli && !confirm('Kaydedilmemiş değişiklik silinsin mi?')) return;
+      await ac(x.ad); location.hash = 'kurgu'; }}));
+    if (x.video) dugmeler.append(el('button', 'Bilgisayara kaydet', {onclick: async () => { const r = await gonder('/aktar', {ad: x.ad}); if (r.mesaj) alert(r.mesaj); }}));
     li.append(el('img', '', {src: '/kapak/' + encodeURIComponent(x.ad) + '?v=' + x.zaman, alt: '', loading: 'lazy', className: 'kapak'}),
-      el('strong', x.ad), el('span', [x.oyun, x.sure ? x.sure + ' sn' : '', x.video ? '' : 'video henüz oluşturulmadı']
-      .filter(Boolean).join(' · '), {className: 'soluk'}), el('button', x.proje ? 'Aç ve düzenle' : 'İzle',
-      {onclick: async () => { if (kirli && !confirm('Kaydedilmemiş değişiklik silinsin mi?')) return;
-        await ac(x.ad); location.hash = 'kurgu'; }}));
+      el('strong', x.oyun || x.ad, {title: x.ad}), el('span', [new Date(x.zaman * 1000).toLocaleString('tr-TR', {day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'}),
+      x.sure ? x.sure + ' sn' : '', x.video ? '' : 'video henüz oluşturulmadı'].filter(Boolean).join(' · '), {className: 'soluk'}), dugmeler);
     return li;
   }));
-  if (!veri.editler.length) $('liste').append(el('li', 'Henüz edit yok.'));
+  if (!veri.editler.length) $('liste').append(el('li', 'Henüz proje yok. Yayınları ya da klipleri tara.'));
 }
 async function ac(yeni) {
   ad = yeni; sec = 0; gecmis = []; kirli = false;
@@ -397,7 +451,17 @@ function ciz() {
   $('editad').textContent = ad ? ad + (kirli ? ' · kaydedilmedi' : '') : '';
   const p = proje ? proje.parcalar : [], s = p[sec];
   const toplam = p.reduce((t, k) => t + k.son - k.bas, 0);
-  $('toplam').textContent = 'ZAMAN ÇİZGİSİ' + (proje ? ' · yaklaşık ' + Math.round(toplam) + ' sn' : '');
+  $('toplam').textContent = proje ? 'yaklaşık ' + Math.round(toplam) + ' sn' : 'Zaman çizgisi boş';
+  const iz = (id, tab, yazi) => $(id).replaceChildren(...p.map((k, i) => {
+    const m = yazi(k), h = el('div', '', {className: 'hucre'});
+    h.style.flex = (k.son - k.bas) + ' 1 0';
+    if (m) h.append(el('button', m, {title: m, onclick: () => { sec = i; sekme(tab); kareGoster(); ciz(); }}));
+    return h;
+  }));
+  const sesAdi = v => !v || v === 'oto' ? 'otomatik' : v === 'yok' ? '' : ($('p-vses').querySelector('option[value="' + v + '"]') || $('p-gses').querySelector('option[value="' + v + '"]') || {textContent: 'ses'}).textContent;
+  iz('iz-yazi', 'yazi', k => k.yazi || '');
+  iz('iz-sohbet', 'yazi', k => (k.yorum || []).map(n => ((proje.havuz[k.klip].sohbet || [])[n] || [])[2]).filter(Boolean).join(' · '));
+  iz('iz-ses', 'ses', k => k.vurus === 'sade' ? '' : sesAdi(k.vses));
   $('serit').replaceChildren(...p.map((k, i) => {
     const b = el('button', '', {className: i === sec ? 'secili' : '', onclick: () => { sec = i; kareGoster(); ciz(); }});
     b.draggable = true;  // surukle birak ile sira degistirme
@@ -426,8 +490,8 @@ function ciz() {
     return b;
   }));
   $('havuz').replaceChildren(...Object.entries(proje ? proje.havuz : {}).map(([klip, m]) => {
-    const li = el('li'), yazi = el('span', klipAdi(klip));
-    li.style.borderLeft = '4px solid ' + klipRengi(klip);
+    const li = el('li', '', {className: 'kart'}), yazi = el('span', klipAdi(klip));
+    li.style.borderTop = '3px solid ' + klipRengi(klip);
     yazi.append(el('small', [m.kaynak, m.tur].filter(Boolean).join(' · ')));
     li.append(el('img', '', {src: kare(klip, Math.round(m.tepe || 0)), alt: ''}), yazi, el('button', 'Ekle', {onclick: () => degistir(() => {
       const bas = Math.max(0, (m.patlama ?? m.tepe) - 6);
@@ -437,7 +501,8 @@ function ciz() {
       sec = proje.parcalar.length - 1; })}));
     return li;
   }));
-  $('ozellik').hidden = !s;
+  for (const x of document.querySelectorAll('.kliplik')) x.hidden = !s;
+  for (const x of document.querySelectorAll('.klipsiz')) x.hidden = !!s;
   if (s) {
     const m = proje.havuz[s.klip];
     $('p-ad').textContent = (sec + 1) + '. ' + klipAdi(s.klip); $('p-neden').textContent = m.neden || '';
@@ -551,18 +616,24 @@ $('aktar').onclick = async () => {
   if (r.mesaj) alert(r.mesaj);
 };
 $('videoyap').onclick = async () => { const yeni = await kaydet(); if (yeni) { await gonder('/olustur', {ad: yeni}); calisiyordu = true; } };
-async function baslat(linkler, oyun, yayin) {
+async function baslat(linkler, oyun, yayin, secili) {
   if (kirli && !confirm('Kaydedilmemiş değişiklik silinsin mi?')) return;
-  $('olustur').disabled = true; if (linkler) $('linkler').value = '';
+  $('olustur').disabled = $('kliptara').disabled = true; if (linkler) $('linkler').value = '';
   oncekiler = new Set(veri.editler.map(x => x.ad));
-  await gonder('/calis', yayin ? {yayin: yayin.yayin, kategori: yayin.kategori} : oyun === undefined ? {saat: $('saat').value, linkler} : {saat: $('saat').value, oyun});
-  kirli = false; ad = ''; proje = null; gecmis = []; ciz(); calisiyordu = true; location.hash = 'kurgu';
+  await gonder('/calis', yayin ? {yayin: yayin.yayin, kategori: yayin.kategori} : oyun === undefined ? {saat: $('saat').value, linkler} : {saat: $('saat').value, oyun, ...(secili ? {secili} : {})});
+  kirli = false; ad = ''; proje = null; gecmis = []; ciz(); calisiyordu = isleniyor = true; canliSon = ''; $('bulunanlar').replaceChildren(); location.hash = 'islem';
 }
-let bolumBekliyor = false, secimBekliyor = false;  // Tara basildi, oyun listesi gelince sorulacak
-$('olustur').onclick = async () => {
-  $('olustur').disabled = true; secimBekliyor = true;
-  await gonder('/calis', {saat: $('saat').value, linkler: ''});
-};
+let bolumBekliyor = false, secimBekliyor = '', isleniyor = false;
+async function tara(ne) {
+  if ($('olustur').disabled) return alert('Süren bir iş var; bitmesini bekle ya da durdur.');
+  $('olustur').disabled = $('kliptara').disabled = true; secimBekliyor = ne; location.hash = ne;
+  $(ne === 'klip' ? 'klipler' : 'yayinlar').replaceChildren();
+  $(ne + '-durum').textContent = 'Taranıyor…';
+  await gonder('/calis', {saat: $('saat').value, ne});
+}
+$('olustur').onclick = () => tara('yayin');
+$('kliptara').onclick = () => tara('klip');
+$('iptal').onclick = () => gonder('/durdur');
 const sureYaz = s => s >= 3600 ? Math.floor(s / 3600) + ' sa ' + Math.floor(s % 3600 / 60) + ' dk' : Math.round(s / 60) + ' dk';
 function kategoriSor(b) {
   $('oyunbaslik').textContent = b.baslik + ': hangi kategori?';
@@ -585,18 +656,28 @@ function yayinDugmesi(y, i) {
   kutu.append(b, secenek);
   return kutu;
 }
-function oyunSor(oyunlar, yayinlar) {
-  $('oyunbaslik').textContent = 'Ne editlensin?';
-  const klipler = oyunlar.map(([o, n, gorseller]) => {
-    const b = el('button', '', {type: 'button', onclick: () => { $('oyund').close(); baslat('', o); }}), serit = el('div');
-    serit.append(...(gorseller || []).map(src => el('img', '', {src, alt: '', referrerPolicy: 'no-referrer'})));
-    b.append(el('span', (o || 'Oyunu bilinmeyen (Discord)') + ' — ' + n + ' klip'), serit);
-    return b;
+const resimli = (src, sinif = 'gorsel') => String(src).startsWith('https://') ? el('img', '', {src, alt: '', referrerPolicy: 'no-referrer', loading: 'lazy', className: sinif}) : el('span', '', {className: sinif});
+function klipGrubu([oyun, n, , klipler]) {
+  const bolum = el('section'), bas = el('div', '', {className: 'arac'}), izgara = el('div', '', {className: 'klipizgara'});
+  const kutular = klipler.map((k, i) => {
+    const kart = el('label', '', {className: 'kart'}), c = el('input', '', {type: 'checkbox', checked: true, value: i}), alt = el('span', k.baslik);
+    alt.append(el('small', [k.kim, k.izlenme != null ? k.izlenme + ' izlenme' : ''].filter(Boolean).join(' · ')));
+    const satir = el('div'); satir.append(c, alt); kart.append(resimli(k.gorsel), satir); izgara.append(kart);
+    return c;
   });
-  $('oyunlar').replaceChildren(
-    ...(yayinlar.length ? [el('strong', 'Yayın kayıtları (heyecanlı anları KlipBot keser)'), ...yayinlar.map(yayinDugmesi)] : []),
-    ...(klipler.length ? [el('strong', 'Alınan klipler'), ...klipler] : []));
-  $('oyund').showModal();
+  const yap = el('button', 'Bu kliplerden edit yap', {className: 'ana', type: 'button', onclick: () => {
+    const secili = kutular.filter(c => c.checked).map(c => c.value);
+    if (!secili.length) return alert('En az bir klip işaretle.');
+    baslat('', oyun, undefined, secili.length < kutular.length ? secili.join(',') : '');
+  }});
+  bas.append(el('h2', (oyun || 'Oyunu bilinmeyen (Discord)') + ' · ' + n + ' klip'), el('span', '', {className: 'bos-yer'}), yap);
+  bolum.append(bas, izgara);
+  return bolum;
+}
+function taramaCiz(ne, d) {
+  const liste = ne === 'klip' ? (d.oyunlar || []).map(klipGrubu) : (d.yayinlar || []).map(yayinDugmesi);
+  $(ne === 'klip' ? 'klipler' : 'yayinlar').replaceChildren(...liste);
+  $(ne + '-durum').textContent = liste.length ? d.sonuc : (d.sonuc || 'Bir şey bulunamadı.');
 }
 function sesSecenek() {
   const dosyaAdi = y => y.split('/').pop().replace(/\.[^.]+$/, '') + (y.includes('/gecici/') ? ' (geçici)' : '');
@@ -673,23 +754,21 @@ let canliSon = '';
 function canliCiz(d) {
   // islenen parca zaman cizgisinde isaretlenir
   [...$('serit').querySelectorAll('button')].forEach((b, i) => b.classList.toggle('isleniyor', d.aktif && i === d.parca));
-  const ozet = JSON.stringify([d.aktif, d.adim, d.detay, d.su_an, d.bulunan]);
-  if (proje || !d.aktif || ozet === canliSon) return;
+  $('iptal').hidden = !d.aktif;
+  $('islem-baslik').textContent = d.aktif ? 'Edit hazırlanıyor' : (d.sonuc || 'Süren bir iş yok');
+  const ozet = JSON.stringify([d.aktif, d.adim, d.detay, d.su_an, d.bulunan, d.yuzde]);
+  if (ozet === canliSon) return;
   canliSon = ozet;
-  $('serit').replaceChildren(...d.adimlar.map((a, i) => el('div', (i < d.adim ? '✓ ' : '') + a + (i === d.adim ? ': ' + d.detay : ''),
-    {className: 'adim' + (i === d.adim ? ' simdi' : i < d.adim ? ' bitti' : '')})));
-  $('havuz').replaceChildren(...(d.bulunan || []).map((k, i) => {
-    const li = el('li', '', {className: i === d.su_an ? 'simdi' : ''}), yazi = el('span', k.kaynak + ' · ' + k.ad);
+  $('adimlar').replaceChildren(...(d.aktif ? d.adimlar : []).map((a, i) => el('li', (i < d.adim ? '✓ ' : i === d.adim ? '● ' : '○ ') + a + (i === d.adim ? ': ' + d.detay : ''),
+    {className: i === d.adim ? 'simdi' : i < d.adim ? 'bitti' : ''})));
+  $('islem-cubuk').style.width = (d.yuzde || 0) + '%'; $('islem-yuzde').textContent = '%' + (d.yuzde || 0);
+  if (!d.aktif) return;
+  $('bulunanlar').replaceChildren(...(d.bulunan || []).map((k, i) => {
+    const li = el('li', '', {className: 'kart' + (i === d.su_an ? ' simdi' : '')}), yazi = el('span', k.kaynak + ' · ' + k.ad);
     yazi.append(el('small', k.durum));
     li.append(el('img', '', {src: '/onizle/' + i + '?v=' + encodeURIComponent(k.id), alt: ''}), yazi);
     return li;
   }));
-  const k = (d.bulunan || [])[d.su_an];
-  if (k) {
-    $('oynatici').pause(); $('oynatici').hidden = true; $('kare').hidden = false; $('kare').className = 'yatay';
-    const src = '/onizle/' + d.su_an + '?v=' + encodeURIComponent(k.id);
-    if ($('kare').getAttribute('src') !== src) $('kare').src = src;
-  }
 }
 let kacan = 0;  // ust uste cevapsiz kalan yoklama
 async function yokla() {
@@ -706,15 +785,21 @@ async function yokla() {
       $('ind-cubuk').style.width = (d.model_yuzde || 0) + '%';
     }
     $('gunluk').textContent = d.gunluk.join('\n');
-    $('olustur').disabled = d.aktif;
+    $('olustur').disabled = $('kliptara').disabled = d.aktif;
     if (calisiyordu && !d.aktif && !kirli) {
       const once = $('oynatici').getAttribute('src');
       await yukle(ad);
       const simdi = $('oynatici').getAttribute('src');
       if (simdi && simdi !== once && simdi.startsWith('/edit/')) { location.hash = 'kurgu'; $('oynatici').play().catch(() => {}); }  // yeni video hemen oynar
+      else if (isleniyor && proje) location.hash = 'kurgu';
+      isleniyor = false;
     }
     calisiyordu = d.aktif;
-    if (secimBekliyor && !d.aktif && d.oyunlar) { secimBekliyor = false; if (d.oyunlar.length || (d.yayinlar || []).length) oyunSor(d.oyunlar, d.yayinlar || []); }
+    if (secimBekliyor) {
+      if (d.aktif) $(secimBekliyor + '-durum').textContent = 'Taranıyor: ' + d.detay;
+      else if (d.oyunlar) { taramaCiz(secimBekliyor, d); secimBekliyor = ''; }
+      else if (d.sonuc) { $(secimBekliyor + '-durum').textContent = d.sonuc; secimBekliyor = ''; }
+    }
     if (bolumBekliyor && !d.aktif) { bolumBekliyor = false; if (d.bolumler) kategoriSor(d.bolumler); }
     if (d.aktif && oncekiler && !proje && d.adim >= 5) await yukle('');  // kurgu hazir: video islenirken zaman cizgisi gorunsun
     canliCiz(d);
@@ -722,7 +807,8 @@ async function yokla() {
   } catch (e) { if (++kacan >= 6) $('durum').textContent = 'KlipBot yanıt vermiyor; kapatıp yeniden aç.'; }  // yogun anda tek gecikme normal
   setTimeout(yokla, 1500);
 }
-sayfaSec(); yukle().then(yokla);
+$('zum').oninput = () => { $('izler').style.width = $('zum').value + '%'; };
+sekme('klip'); sayfaSec(); yukle().then(yokla);
 """
 
 
@@ -953,11 +1039,15 @@ class Istek(BaseHTTPRequestHandler):
                 else:  # kategorileri cikar; tarama listesi korunur
                     arka_planda(i, is_=kb.yayin_bolumle)
             elif "oyun" in f:
-                arka_planda(saat, "", False, f["oyun"])  # panelden Discord'a yalniz "gonder" dugmesi atar
+                secili = {int(x) for x in f["secili"].split(",") if x.isdigit()} if "secili" in f else None
+                arka_planda(saat, "", False, f["oyun"], None, secili)  # panelden Discord'a yalniz "gonder" dugmesi atar
             elif f.get("linkler", "").strip():
                 arka_planda(saat, f["linkler"], False)
             else:
-                arka_planda(saat, is_=kb.oyunlari_tara)
+                arka_planda(saat, f.get("ne") if f.get("ne") in ("klip", "yayin") else None, is_=kb.oyunlari_tara)
+        elif self.path == "/durdur":
+            if kb.DURUM["aktif"]:
+                kb.DURUM.update(iptal=True, detay="durduruluyor")
         elif self.path == "/iz":
             kb.log("oynatici:", f.get("m", "")[:300])
         elif self.path == "/kaydet":
