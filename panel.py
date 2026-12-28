@@ -1,4 +1,5 @@
 """KlipBot penceresi: arayuz yerel sunucudan gelir (yalniz bu bilgisayar)."""
+import gzip
 import io, json, os, secrets, shutil, sys, threading, time, traceback, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -902,24 +903,28 @@ def kapak(ad):
         return None
 
 
-# betikten once calisir: arayuz kodu durursa nedeni klipbot.log'a duser
-IZCI = """
-const iz = m => fetch('/iz', {method: 'POST', body: new URLSearchParams({jeton: JETON, m})});
-addEventListener('error', e => iz('HATA ' + e.message + ' satir ' + e.lineno + ':' + e.colno));
-addEventListener('unhandledrejection', e => iz('HATA (soz) ' + (e.reason && e.reason.stack || e.reason)));
-setTimeout(() => window.hazir || iz('arayuz calismadi, durum=' + document.readyState + ' ' + navigator.userAgent), 5000);
-"""
-
-
 # media=print: font sunucusu cevap vermese de sayfa ve betik beklemez (@import her seyi durduruyordu)
 YAZI_TIPI = ('<link rel="stylesheet" media="print" onload="this.media=\'all\'" href="https://fonts.googleapis.com/css2?'
              'family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap">')
 
 
+# betikten once calisir: arayuz kodu gelmezse nedeni klipbot.log'a duser ve sayfa bir kez yenilenir
+IZCI = """
+const iz = m => fetch('/iz', {method: 'POST', body: new URLSearchParams({jeton: JETON, m})});
+addEventListener('error', e => iz('HATA ' + e.message + ' satir ' + e.lineno + ':' + e.colno));
+addEventListener('unhandledrejection', e => iz('HATA (soz) ' + (e.reason && e.reason.stack || e.reason)));
+setTimeout(() => {
+  if (window.hazir) return;
+  iz('arayuz gelmedi durum=' + document.readyState + ' ' + performance.getEntriesByType('navigation').concat(performance.getEntriesByType('resource'))
+    .map(x => x.name.split('/').pop() + ':' + x.encodedBodySize + 'b/' + Math.round(x.responseEnd)).join(' '));
+  if (!location.search) location.replace('/?tekrar' + location.hash);
+}, 6000);
+"""
+
+
 def sayfa():
     return (f'<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>KlipBot</title><style>{STIL}</style>{YAZI_TIPI}</head>'
-            f"<body>{GOVDE}<script>{IZCI.replace('JETON', json.dumps(JETON))}</script>"
-            f"<script>const JETON = {json.dumps(JETON)};{BETIK}\nwindow.hazir = true;</script></body></html>")
+            f'<body>{GOVDE}<script>const JETON = {json.dumps(JETON)};{IZCI}</script><script src="/betik.js"></script></body></html>')
 
 
 def ayar_uygula(a, f):
@@ -1008,8 +1013,12 @@ class Istek(BaseHTTPRequestHandler):
             return self.yanit(403)
         u = urlsplit(self.path)
         yol, q = unquote(u.path), {k: v[0] for k, v in parse_qs(u.query).items()}
+        # sikistirilmis: bazi bilgisayarlarda buyuk sayfa pencereye yarim ulasiyordu
         if yol == "/":
-            return self.yanit(200, sayfa().encode())
+            return self.yanit(200, gzip.compress(sayfa().encode()), Content_Encoding="gzip", Cache_Control="no-store")
+        if yol == "/betik.js":  # icinde jeton yok: baska bir site <script> ile cekse de bir sey ogrenemez
+            return self.yanit(200, gzip.compress((BETIK + "\nwindow.hazir = true;").encode()), "text/javascript; charset=utf-8",
+                              Content_Encoding="gzip", Cache_Control="no-store")
         if yol == "/durum":
             canli = [{"ad": x["ad"], "kaynak": x["kaynak"], "durum": x["durum"], "id": kb.Path(x["yol"]).stem}
                      for x in list(kb.DURUM.get("bulunan", []))]  # dosya yolu disari verilmez

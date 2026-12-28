@@ -247,5 +247,5 @@ kb.KOK, requests.get = _eski
 import panel
 _s = panel.sayfa()
 assert "@import" not in _s and all('media="print"' in x for x in __import__("re").findall(r"<link[^>]*https?://[^>]*>", _s))
-assert "<script src=" not in _s
+assert "<script src=\"http" not in _s
 print("Tum testler gecti")
