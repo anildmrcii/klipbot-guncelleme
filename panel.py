@@ -114,7 +114,39 @@ def baglanti_sina(a):
 
 STIL = """
 *{box-sizing:border-box}body{margin:0;background:#101318;color:#e8ebf0;font:13px/1.45 Inter,"Segoe UI",sans-serif}
-button,input,select,textarea{font:inherit;color:inherit}[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}#ayar{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;max-width:1180px;margin:auto}
+#ayar nav{flex:1 1 220px;max-width:260px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0}
+#ayar nav button{text-align:left;border:0;background:transparent;border-radius:10px;padding:10px 14px;display:flex;flex-direction:column;gap:2px}
+#ayar nav button[aria-pressed=true]{background:#1d3a37;color:#7fe0cb}
+#ayar small{display:block;font-size:12px;color:#98a2b3;font-weight:400}
+#ayar .icerik{flex:999 1 480px;min-width:0;max-width:860px}
+#ayar .bolum{display:flex;flex-direction:column;gap:16px}
+#ayar h2{font-size:24px}#ayar h3{margin:0;font-size:15px}
+#ayar section{padding:4px 22px;gap:0}
+#ayar section>label{flex-direction:row;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 24px;min-height:64px;padding:8px 0;border-bottom:1px solid #2a303b;color:#e8ecf3}
+#ayar section>label:last-of-type{border-bottom:0}
+#ayar section>label>span{flex:1 1 220px}
+#ayar .twitch b{color:#b98cff}#ayar .kick b{color:#6ee83f}
+#ayar section>label>input:not([type=checkbox]),#ayar section>label>select{width:280px;max-width:100%;min-height:42px}
+#ayar section>label.dik{flex-direction:column;align-items:stretch;padding:14px 0;border:0}
+#ayar section>small{padding-bottom:14px}
+#ayar section input[type=checkbox]{appearance:none;width:48px;height:28px;flex:none;margin:0;padding:0;border:0;border-radius:14px;background:#343c49;position:relative;cursor:pointer}
+#ayar section input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff}
+#ayar section input[type=checkbox]:checked{background:#1f9d86}
+#ayar section input[type=checkbox]:checked::after{left:23px}
+#ayar #marka{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+#ayar .bannerlar{display:flex;flex-wrap:wrap;gap:12px;padding:4px 0 16px}
+#ayar .bannerlar div{flex:1 1 220px;text-align:center;border-radius:10px;padding:12px;font-size:12px}
+#ayar .bannerlar b{display:block;font-size:20px;letter-spacing:3px}
+#ayar .tw{background:#9146ff;color:#fff}#ayar .kk{background:#0b0d0c;border:2px solid #53fc18;color:#53fc18}
+#ayar .cipler,#ayar .cipler details>div{display:flex;flex-wrap:wrap;gap:8px}
+#ayar .cipler details{flex-basis:100%}#ayar .cipler summary{padding:6px 0;cursor:pointer}
+#ayar .cipler label{flex-direction:row;align-items:center;position:relative;border:1px solid #333c4a;border-radius:22px;padding:8px 16px;color:#98a2b3;cursor:pointer}
+#ayar .cipler label:has(:checked){background:#1d3a37;border-color:#2f7f70;color:#7fe0cb}
+#ayar .cipler label:has(:focus-visible){outline:2px solid #4fd1b5}
+#ayar .cipler input{position:absolute;opacity:0;width:1px;height:1px}
+#ayar .alt{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:12px;margin-top:18px}
+[hidden]{display:none!important}
 button{min-height:36px;padding:0 14px;border-radius:8px;border:1px solid #353d4b;background:#222833;cursor:pointer;white-space:nowrap}
 button:hover:not(:disabled){border-color:#4fd1b5}button:disabled{opacity:.4;cursor:default}
 button.ana{background:#4fd1b5;border-color:#4fd1b5;color:#08221c;font-weight:600}button.ikincil{border-color:#4fd1b5;color:#7fe3cd;font-weight:600}
@@ -285,36 +317,68 @@ GOVDE = """
 <div class="sayfa" id="s-editler" hidden><div class="dar"><h1>Projeler</h1>
 <p class="soluk">Her edit klipleri, sırası ve kesim noktalarıyla saklanır. Düzenleme yeni sürüm olur; eskisi silinmez.</p><ul id="liste"></ul></div></div>
 
-<div class="sayfa" id="s-ayarlar" hidden><form id="ayar" class="izgara">
+<div class="sayfa" id="s-ayarlar" hidden><form id="ayar" novalidate>
 <input type="hidden" name="kutular" value="hareketli_banner fragman efekt otomatik oto_gonder muzik gecis gecis_sesi vurus_sesi kamera_zoom yuz_tepkisi kanca_yazi sohbet_goster fx_tekrar fx_kademe fx_parazit fx_sarsinti fx_buyutec fx_donenyuz fx_emoji fx_renkbar fx_negatif fx_ayna fx_yavaszum fx_donme fx_bulanik fx_piksel fx_siyahbeyaz fx_kirmizi fx_vinyet fx_cizgi fx_flas <!--kutular-->">
-<h1 class="genis">Ayarlar</h1>
-<section><h2>Kanallar</h2><label>Twitch kanalı<input name="twitch"></label><label>Kick kanalı<input name="kick"></label>
-<label>Discord klip kanalı ID<input name="kaynak_kanal"></label>
-<label class="yan">Yayın bitince otomatik edit<input type="checkbox" name="otomatik"></label></section>
-<section><h2>Video</h2><label>Biçim<select name="bicim"><option value="dikey">Dikey (Shorts, TikTok)</option><option value="yatay">Yatay (YouTube 16:9)</option></select></label>
-<label>En uzun edit (saniye)<input name="en_uzun" type="number"></label><label>Bir klipten en fazla saniye<input name="klip_parca" type="number"></label>
-<label class="yan">Yüz tepkisi tam ekran<input type="checkbox" name="yuz_tepkisi"></label>
-<label class="yan">Tepkide yayıncıya yakınlaş<input type="checkbox" name="kamera_zoom"></label>
-<label class="yan">Sohbet yorumlarını göster<input type="checkbox" name="sohbet_goster"></label>
-<label class="yan">Ekran yazısı (kanca)<input type="checkbox" name="kanca_yazi"></label>
-<label class="yan">Başa kısa fragman<input type="checkbox" name="fragman"></label>
-<label>Kamera yeri (x,y,en,boy)<input name="kamera"></label><label>Dosya sınırı (MB)<input name="boyut_mb" type="number"></label></section>
-<section><h2>Marka</h2><div id="marka"></div><label>Videoda köşe yeri<select name="rozet_yeri"><option value="sag-alt">Sağ alt</option>
-<option value="sol-alt">Sol alt</option><option value="sag-ust">Sağ üst</option><option value="sol-ust">Sol üst</option></select></label>
-<label class="yan">Video sonunda Twitch ve Kick bannerları (yalnız wpragnarr)<input type="checkbox" name="hareketli_banner"></label></section>
-<section><h2>Discord</h2><label>Bot anahtarı<input name="discord_token" type="password" autocomplete="new-password"></label>
-<label>Editlerin gideceği kanal ID<input name="hedef_kanal"></label>
-<label class="yan">Yayın sonu editi Discord'a gönder<input type="checkbox" name="oto_gonder"></label>
-<button type="button" id="sina">Kaydet ve sına</button><p id="sinasonuc" role="status"></p></section>
-<section><h2>Ses ve geçiş</h2>
-<label class="yan">Arka plan müziği (yalnız muzik klasörüne koyduğun dosyalar)<input type="checkbox" name="muzik"></label>
-<label>Müzik sesi (1-100)<input name="muzik_ses" type="number" min="1" max="100"></label>
-<label class="yan">Geçiş efekti<input type="checkbox" name="gecis"></label>
-<label class="yan">Geçiş sesi<input type="checkbox" name="gecis_sesi"></label>
-<label class="yan">Vuruş sesi (patlama, vuuş)<input type="checkbox" name="vurus_sesi"></label>
-<span class="soluk">Kendi dosyaların: müzik <b>muzik/komik, fail, gergin, aksiyon</b>; ses <b>efektler/gecis</b> ve <b>efektler/ses</b>; video <b>marka/intro.mp4</b> ve <b>marka/outro.mp4</b> (abone ol).</span></section>
-<section><h2>Efektler</h2><label class="yan">Vuruş efektleri açık<input type="checkbox" name="efekt"></label>
-<details><summary>Otomatik kurguda kullanılacak efektler</summary>
+<nav aria-label="Ayar bölümleri"><button type="button" data-bolum="kanal" aria-pressed="false">Kanallar ve Discord<small>Twitch, Kick, bot</small></button><button type="button" data-bolum="video" aria-pressed="false">Video<small>Biçim, süre, kurgu</small></button><button type="button" data-bolum="marka" aria-pressed="false">Marka<small>Logo ve bannerlar</small></button><button type="button" data-bolum="ses" aria-pressed="false">Ses ve geçiş<small>Müzik, ses efekti</small></button><button type="button" data-bolum="efekt" aria-pressed="false">Efektler<small>Vuruş efektleri</small></button><button type="button" data-bolum="yz" aria-pressed="false">Yapay zekâ<small>Seçim kuralların</small></button></nav>
+<div class="icerik">
+<div class="bolum" data-b="kanal">
+<h2>Kanallar ve Discord</h2>
+<section>
+<label><span class="twitch"><b>Twitch kanalı</b><small>Klip ve yayınlar buradan alınır</small></span><input name="twitch"></label>
+<label><span class="kick"><b>Kick kanalı</b><small>Klip ve yayınlar buradan alınır</small></span><input name="kick"></label>
+<label><span><b>Yayın bitince otomatik edit</b><small>Yayın kapanınca kurgu kendiliğinden başlar</small></span><input type="checkbox" name="otomatik"></label>
+</section>
+<section>
+<label><span><b>Bot anahtarı</b></span><input name="discord_token" type="password" autocomplete="new-password"></label>
+<label><span><b>Klip kanalı ID</b><small>İzleyici kliplerinin paylaşıldığı Discord kanalı</small></span><input name="kaynak_kanal"></label>
+<label><span><b>Editlerin gideceği kanal ID</b></span><input name="hedef_kanal"></label>
+<label><span><b>Yayın sonu editini Discord'a gönder</b><small>Elle hazırladığın editler senin göndermeni bekler</small></span><input type="checkbox" name="oto_gonder"></label>
+</section>
+</div>
+<div class="bolum" data-b="video">
+<h2>Video</h2>
+<section>
+<label><span><b>Biçim</b></span><select name="bicim"><option value="dikey">Dikey (Shorts, TikTok)</option><option value="yatay">Yatay (YouTube 16:9)</option></select></label>
+<label><span><b>En uzun edit (saniye)</b></span><input name="en_uzun" type="number"></label>
+<label><span><b>Bir klipten en fazla (saniye)</b></span><input name="klip_parca" type="number"></label>
+<label><span><b>Kamera yeri</b><small>x, y, en, boy oranı; boşsa kamera kutusu yok</small></span><input name="kamera"></label>
+<label><span><b>Dosya sınırı (MB)</b><small>Discord yükleme sınırın</small></span><input name="boyut_mb" type="number"></label>
+</section>
+<section>
+<label><span><b>Yüz tepkisi tam ekran</b></span><input type="checkbox" name="yuz_tepkisi"></label>
+<label><span><b>Tepkide yayıncıya yakınlaş</b></span><input type="checkbox" name="kamera_zoom"></label>
+<label><span><b>Sohbet yorumlarını göster</b></span><input type="checkbox" name="sohbet_goster"></label>
+<label><span><b>Ekran yazısı (kanca)</b></span><input type="checkbox" name="kanca_yazi"></label>
+<label><span><b>Başa kısa fragman</b></span><input type="checkbox" name="fragman"></label>
+</section>
+</div>
+<div class="bolum" data-b="marka">
+<h2>Marka</h2>
+<div id="marka"></div>
+<section>
+<label><span><b>Videoda köşe yeri</b><small>Klip üstündeki logo ve yazı</small></span><select name="rozet_yeri"><option value="sag-alt">Sağ alt</option><option value="sol-alt">Sol alt</option><option value="sag-ust">Sağ üst</option><option value="sol-ust">Sol üst</option></select></label>
+<label><span><b>Video sonunda Twitch ve Kick bannerları</b><small>Hareketli; yalnız wpragnarr kanalında</small></span><input type="checkbox" name="hareketli_banner"></label>
+<div class="bannerlar" aria-hidden="true"><div class="tw"><b>WPRAGNARR</b>twitch.tv/wpragnarr</div><div class="kk"><b>WPRAGNARR</b>kick.com/wpragnar</div></div>
+</section>
+</div>
+<div class="bolum" data-b="ses">
+<h2>Ses ve geçiş</h2>
+<section>
+<label><span><b>Arka plan müziği</b><small>Yalnız muzik klasörüne koyduğun dosyalar</small></span><input type="checkbox" name="muzik"></label>
+<label><span><b>Müzik sesi (1-100)</b></span><input name="muzik_ses" type="number" min="1" max="100"></label>
+<label><span><b>Geçiş efekti</b></span><input type="checkbox" name="gecis"></label>
+<label><span><b>Geçiş sesi</b></span><input type="checkbox" name="gecis_sesi"></label>
+<label><span><b>Vuruş sesi</b><small>Patlama, vuuş</small></span><input type="checkbox" name="vurus_sesi"></label>
+</section>
+<span class="soluk">Kendi dosyaların: müzik <b>muzik/komik, fail, gergin, aksiyon</b>; ses <b>efektler/gecis</b> ve <b>efektler/ses</b>; video <b>marka/intro.mp4</b> ve <b>marka/outro.mp4</b> (abone ol).</span>
+</div>
+<div class="bolum" data-b="efekt">
+<h2>Efektler</h2>
+<section>
+<label><span><b>Vuruş efektleri</b><small>Kapalıysa klipler sade kurgulanır</small></span><input type="checkbox" name="efekt"></label>
+</section>
+<h3>Otomatik kurguda kullanılacaklar</h3>
+<div class="cipler">
 <label class="yan">Yavaş çekim tekrar<input type="checkbox" name="fx_tekrar"></label>
 <label class="yan">Sert yakınlaşma<input type="checkbox" name="fx_kademe"></label>
 <label class="yan">Parazit<input type="checkbox" name="fx_parazit"></label>
@@ -335,11 +399,18 @@ GOVDE = """
 <label class="yan">Çizgi film kenarı<input type="checkbox" name="fx_cizgi"></label>
 <label class="yan">Çakar flaş<input type="checkbox" name="fx_flas"></label>
 <!--fx-->
-</details></section>
-<section class="genis"><h2>Yapay zekâ kuralları</h2><label>Neyi komik ya da klipe değer buluyorsun, neyi istemiyorsun? Kendi cümlelerinle yaz.<textarea name="kurallar" rows="8" maxlength="4000"
+</div>
+</div>
+<div class="bolum" data-b="yz">
+<h2>Yapay zekâ kuralları</h2>
+<section>
+<label class="dik"><b>Neyi komik ya da klipe değer buluyorsun, neyi istemiyorsun?</b><textarea name="kurallar" rows="8" maxlength="4000"
 placeholder="Örnek: Arabayla uçmak komiktir. Menüde beklemek alınmaz. Küfürlü tepki patlama anıdır."></textarea></label>
-<span class="soluk">Yapay zekâ bunu konuşma dökümünü değerlendirirken okur. "Kaydet"e basmayı unutma.</span></section>
-<div class="genis"><button class="ana">Kaydet</button></div></form></div>
+<small class="soluk">Yapay zekâ bunu konuşma dökümünü değerlendirirken okur.</small>
+</section>
+</div>
+<div class="alt"><span id="sinasonuc" role="status"></span><button type="button" id="sina">Kaydet ve sına</button><button class="ana">Kaydet</button></div>
+</div></form></div>
 
 <footer><span role="status" id="durum">Hazır</span><div class="cubuk"><div id="cubuk"></div></div><span id="yuzde">0%</span>
 <span class="bos-yer"></span><span id="discord"></span></footer>
@@ -821,6 +892,12 @@ async function yokla() {
   setTimeout(yokla, 1500);
 }
 $('zum').oninput = () => { $('izler').style.width = $('zum').value + '%'; };
+function ayarBolum(b) {
+  for (const x of $('ayar').querySelectorAll('.bolum')) x.hidden = x.dataset.b !== b;
+  for (const x of $('ayar').querySelectorAll('nav button')) x.setAttribute('aria-pressed', x.dataset.bolum === b);
+}
+for (const x of $('ayar').querySelectorAll('nav button')) x.onclick = () => ayarBolum(x.dataset.bolum);
+ayarBolum('kanal');
 sekme('klip'); sayfaSec(); yukle().then(yokla);
 """
 
