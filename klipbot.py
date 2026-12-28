@@ -1,6 +1,6 @@
 """KlipBot: gunun kliplerini toplar, en iyi anlari secer, dikey edit yapar."""
 from concurrent.futures import ThreadPoolExecutor
-import array, datetime, json, math, os, random, re, shutil, subprocess, sys, textwrap, threading, time
+import array, datetime, hashlib, json, math, os, random, re, shutil, subprocess, sys, textwrap, threading, time
 from pathlib import Path
 
 KOK = Path(__file__).resolve().parent
@@ -870,6 +870,82 @@ def teslim(a, cikti, mesaj, gonder=None):
         return ""
 
 
+# ---------- ornekler (kurgu ekraninda uzerine gelince oynayan) ----------
+ORNEK_HIZ = 10  # saniyedeki kare
+ORNEK_EN, ORNEK_BOY = 162, 288
+
+
+def _ornek_sahne(yol, gok, yer, tisort):
+    from PIL import Image, ImageDraw
+    r = Image.new("RGB", (360, 640), gok)
+    d = ImageDraw.Draw(r)
+    d.rectangle((0, 400, 360, 640), fill=yer)
+    d.ellipse((250, 60, 320, 130), fill="#ffd27a")
+    d.pieslice((70, 410, 290, 760), 180, 360, fill=tisort)
+    d.ellipse((115, 210, 245, 350), fill="#efc29c")
+    d.pieslice((115, 205, 245, 335), 180, 360, fill="#4a3428")
+    for x in (150, 195):
+        d.ellipse((x, 275, x + 16, 291), fill="#20222c")
+    d.arc((150, 285, 210, 325), 20, 160, fill="#8a3b32", width=6)
+    r.save(yol)
+
+
+def ornek(alan, veri):
+    """Secenegin ornegi: goruntulerde yan yana karelerden tek resim (jpg), seslerde wav. Bir kez uretilir."""
+    klasor = KOK / "calisma" / "ornek"
+    klasor.mkdir(parents=True, exist_ok=True)
+    ozel = KOK / str(veri) if str(veri).startswith("efektler/") else None
+    iz = f"{alan}|{veri}|{ozel.stat().st_mtime if ozel else ''}"
+    ad = hashlib.sha1(iz.encode()).hexdigest()[:12]
+    if alan == "vses":
+        if ozel:
+            return ozel
+        hedef = klasor / f"{ad}.wav"
+        if not hedef.exists():
+            calistir(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", GECIS_SESLERI[veri][2], klasor / f"{ad}.tmp.wav"])
+            (klasor / f"{ad}.tmp.wav").replace(hedef)
+        return hedef
+    hedef = klasor / f"{ad}.jpg"
+    if hedef.exists():
+        return hedef
+    a_png, b_png, demo = klasor / "a.png", klasor / "b.png", klasor / "demo.mp4"
+    if not demo.exists():
+        _ornek_sahne(a_png, "#31477a", "#2a2440", "#3fbfa0")
+        _ornek_sahne(b_png, "#e58b55", "#5b3a2e", "#3b78d8")
+        calistir(["ffmpeg", "-v", "error", "-y", "-loop", "1", "-i", a_png, "-f", "lavfi", "-i", "color=c=white:s=30x30",
+                  "-filter_complex", "[0][1]overlay=x='20+t*120':y=170,format=yuv420p", "-t", "2.4", "-r", "30",
+                  "-c:v", "libx264", "-preset", "ultrafast", klasor / "demo.tmp.mp4"])
+        (klasor / "demo.tmp.mp4").replace(demo)
+    kucult = f"fps={ORNEK_HIZ},scale={ORNEK_EN}:{ORNEK_BOY}"
+    if alan == "gecis":
+        sira = ("fade", "slideleft", "circleopen") if veri == "oto" else ("fade",) if veri == "kes" else (veri,)
+        girdi, f, son, sure = [], [], "0:v", 1.0
+        for i in range(len(sira) + 1):
+            girdi += ["-loop", "1", "-t", "1.0", "-r", "30", "-i", b_png if i % 2 else a_png]
+        for i, tip in enumerate(sira, 1):
+            d = 0.04 if veri == "kes" else 0.5
+            f.append(f"[{son}][{i}:v]xfade=transition={tip}:duration={d}:offset={sure - d - 0.2:.2f}[x{i}]")
+            son, sure = f"x{i}", sure + 1.0 - d - 0.2
+        kaynak = klasor / f"{ad}.tmp.mp4"
+        calistir(["ffmpeg", "-v", "error", "-y", *girdi, "-filter_complex", ";".join(f) + f";[{son}]scale=360:640,format=yuv420p[o]",
+                  "-map", "[o]", "-c:v", "libx264", "-preset", "ultrafast", kaynak])
+    else:
+        font = next((p for p in (Path("C:/Windows/Fonts/arialbd.ttf"),
+                                 Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")) if p.exists()), None)
+        if font:
+            shutil.copy(font, klasor / "font.ttf")
+        a = {**ayarlar(), "bicim": "dikey", "kamera": "", "efekt": False, "kanca_yazi": False, "vurus_sesi": False}
+        kaynak = klasor / f"{ad}.tmp.mp4"
+        parca_kur({"yol": demo, "tepe": 0.4, "patlama": 0.4}, a, kaynak, ["-c:v", "libx264", "-preset", "ultrafast"], 0.0, 2.4,
+                  "komik", veri if alan == "vurus" else "sade", filtre=veri if alan == "filtre" else "")
+    kare = max(1, round(bilgi(kaynak)[0] * ORNEK_HIZ))
+    calistir(["ffmpeg", "-v", "error", "-y", "-i", kaynak, "-vf", f"{kucult},tile={kare}x1", "-frames:v", "1",
+              "-q:v", "4", klasor / f"{ad}.tmp.jpg"])
+    (klasor / f"{ad}.tmp.jpg").replace(hedef)
+    kaynak.unlink(missing_ok=True)
+    return hedef
+
+
 # ---------- kurgu ----------
 def kodlayici():
     """Ekran kartinin video kodlayicisi (NVIDIA, sonra AMD); ikisi de yoksa islemci."""
@@ -1369,6 +1445,8 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=
     sesler = []
     if vses in ses_listesi("vurus"):  # klibe elle secilen ses, efekt olmasa da calar
         sesler.append((["-i", KOK / vses], z1, 0.9))
+    elif vses in GECIS_SESLERI:  # hazir seslerden elle secilen
+        sesler.append((["-f", "lavfi", "-i", GECIS_SESLERI[vses][2]], z1, 0.9))
     elif vses != "yok" and vurus != "sade" and a["vurus_sesi"]:
         ozel = rastgele(f"efektler/ses/{tur}", *turler) or rastgele("efektler/ses", *turler)
         sesler.append((["-t", "10", "-i", ozel] if ozel else
@@ -1666,7 +1744,7 @@ def parcalari_dogrula(parcalar, havuz):
                       "filtre": p.get("filtre") if p.get("filtre") in (*FILTRELER, *efekt_listesi()) else "",
                       "gecis": p.get("gecis") if p.get("gecis") in GECISLER else "oto",
                       "gses": p.get("gses") if p.get("gses") in (*GECIS_SESLERI, "yok", *ses_listesi("gecis")) else "oto",
-                      "vses": p.get("vses") if p.get("vses") in ("yok", *ses_listesi("vurus")) else "oto",
+                      "vses": p.get("vses") if p.get("vses") in ("yok", *GECIS_SESLERI, *ses_listesi("vurus")) else "oto",
                       "yazi": " ".join(str(p.get("yazi") or "").split())[:60],
                       "tur": "kanca" if p.get("tur") == "kanca" else k.get("tur", "bilinmiyor"),
                       "vurus": "+".join(dict.fromkeys(v for v in str(p.get("vurus")).split("+") if v in (*VURUS_ADLARI[1:], *efekt_listesi()))) or "sade",

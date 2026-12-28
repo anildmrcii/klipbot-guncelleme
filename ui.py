@@ -1,13 +1,14 @@
 """Tema ve ortak parcalar: renkler, ikonlar, kart, video oynatici."""
 import os
+import threading
 import time
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QByteArray, QUrl, QSize, QRectF, QPointF, Signal
+from PySide6.QtCore import Qt, QByteArray, QUrl, QSize, QRectF, QPointF, Signal, QObject, QTimer
 from PySide6.QtGui import QIcon, QPixmap, QPainter, QPainterPath, QColor, QPen, QFont, QLinearGradient
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (QFrame, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QWidget, QSlider, QScrollArea, QSizePolicy, QCheckBox,
-                               QStackedWidget, QButtonGroup)
+                               QStackedWidget, QButtonGroup, QAbstractButton)
 from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
 from PySide6.QtMultimediaWidgets import QVideoWidget
 
@@ -17,62 +18,62 @@ MOR, MINT, SARI, MAVI, KIRMIZI, SOLUK = "#7c5cff", "#3ddc97", "#ffcf4d", "#53c7f
 
 STIL = """
 * { font-family: "Segoe UI", "Inter", sans-serif; font-size: 14px; color: #f4f5fc; outline: 0; }
-QMainWindow, QDialog, QScrollArea, #sayfa { background: #090a11; border: 0; }
-QMenuBar { background: #171b2f; border-bottom: 1px solid #3a4268; padding: 2px; }
+QMainWindow, QDialog, QScrollArea, #sayfa { background: #10121c; border: 0; }
+QMenuBar { background: #171a2a; border-bottom: 1px solid #2a3048; padding: 2px; }
 QMenuBar::item { padding: 5px 11px; border-radius: 6px; background: transparent; }
-QMenuBar::item:selected, QMenu::item:selected { background: #48517f; }
-QMenu { background: #1b2036; border: 1px solid #48517f; padding: 6px; }
+QMenuBar::item:selected, QMenu::item:selected { background: #3a4166; }
+QMenu { background: #1e2336; border: 1px solid #3a4166; padding: 6px; }
 QMenu::item { padding: 7px 28px 7px 14px; border-radius: 6px; }
-#yan { background: #171b2f; border-right: 1px solid #3a4268; }
+#yan { background: #171a2a; border-right: 1px solid #2a3048; }
 #yan QPushButton { background: transparent; border: 0; border-radius: 12px; padding: 7px 2px; font-size: 11px; color: #c3c9e6; }
-#yan QPushButton:hover { background: #232a47; }
-#yan QPushButton:checked { background: #2c2556; color: #eef0f8; }
-#ust { background: #171b2f; border-bottom: 1px solid #3a4268; }
-#kart { background: #1b2036; border: 1px solid #3a4268; border-radius: 14px; }
+#yan QPushButton:hover { background: #242a40; }
+#yan QPushButton:checked { background: #343b63; color: #eef0f8; }
+#ust { background: #171a2a; border-bottom: 1px solid #2a3048; }
+#kart { background: #1e2336; border: 1px solid #2a3048; border-radius: 14px; }
 #baslik { font-size: 24px; font-weight: 700; }
 #altbaslik { font-size: 16px; font-weight: 700; color: #ffffff; }
 #soluk { color: #c3c9e6; }
 #bilgi { background: #151d30; border: 1px solid #24406b; border-radius: 10px; padding: 10px 12px; color: #c3c9db; }
-#rozet { background: #2a3150; border-radius: 10px; padding: 4px 10px; font-weight: 600; }
-QPushButton { background: #262d4c; border: 1px solid #48517f; border-radius: 10px; padding: 9px 16px; font-weight: 700; }
-QPushButton:hover { border-color: #7c5cff; background: #212636; }
-QPushButton#ana { background: #7c5cff; border-color: #7c5cff; color: #ffffff; }
+#rozet { background: #242a40; border-radius: 10px; padding: 4px 10px; font-weight: 600; }
+QPushButton { background: #242a40; border: 1px solid #3a4166; border-radius: 10px; padding: 9px 16px; font-weight: 700; }
+QPushButton:hover { border-color: #7c5cff; background: #2b3150; }
+QPushButton#ana { background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #7357f6,stop:1 #3f6fe8); border-color: #7357f6; color: #ffffff; }
 QPushButton#ana:hover { background: #8f73ff; }
-QPushButton#mint { background: #3ddc97; border-color: #3ddc97; color: #05261a; }
-QPushButton#sari { background: #ffcf4d; border-color: #ffcf4d; color: #241a00; }
-QPushButton#mavi { background: #53c7ff; border-color: #53c7ff; color: #04202f; }
-QPushButton#tehlike { background: #ff6b7a; border-color: #ff6b7a; color: #2b0509; }
+QPushButton#mint { background: #1f6f5a; border-color: #2a9477; color: #ffffff; }
+QPushButton#sari { background: #7a5a1c; border-color: #a9801f; color: #ffffff; }
+QPushButton#mavi { background: #2b5590; border-color: #3b78d8; color: #ffffff; }
+QPushButton#tehlike { background: #242a40; border-color: #7a3a4a; color: #ff9aa6; }
 QPushButton:disabled { color: #7a82a6; background: #141720; border-color: #222634; }
 QPushButton#cip { border-radius: 15px; padding: 6px 13px; }
-QPushButton#cip:checked { background: #2c2556; border-color: #7c5cff; }
+QPushButton#cip:checked { background: #343b63; border-color: #7c5cff; }
 QPushButton#sekme { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: #c3c9e6; padding: 8px 12px; }
 QPushButton#sekme:checked { color: #ffffff; border-bottom-color: #7c5cff; }
 QPushButton#yanliste { background: transparent; border: 0; text-align: left; padding: 10px 14px; }
-QPushButton#yanliste:checked { background: #2c2556; }
-#satir { background: #1b2036; border: 1px solid #3a4268; border-radius: 12px; }
-QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QPlainTextEdit { background: #090a11; border: 1px solid #48517f; border-radius: 8px; padding: 6px 9px; selection-background-color: #7c5cff; }
+QPushButton#yanliste:checked { background: #343b63; }
+#satir { background: #1e2336; border: 1px solid #2a3048; border-radius: 12px; }
+QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QPlainTextEdit { background: #10121c; border: 1px solid #3a4166; border-radius: 8px; padding: 6px 9px; selection-background-color: #7c5cff; }
 QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QPlainTextEdit:focus { border-color: #7c5cff; }
-QComboBox QAbstractItemView { background: #1b2036; border: 1px solid #48517f; selection-background-color: #2c2556; }
-QCheckBox#cip { background: #171b2f; border: 2px solid #4a4580; border-radius: 12px; padding: 9px 12px; color: #9a97b8; }
+QComboBox QAbstractItemView { background: #1e2336; border: 1px solid #3a4166; selection-background-color: #343b63; }
+QCheckBox#cip { background: #171a2a; border: 2px solid #4a4580; border-radius: 12px; padding: 9px 12px; color: #9a97b8; }
 QCheckBox#cip:hover { border-color: #b9a8ff; }
 QCheckBox#cip:focus { border-color: #ffcf4d; }
-QCheckBox#cip:checked { background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #6d3fe0,stop:1 #b0348a); border-color: #b9a8ff; color: #ffffff; font-weight: 700; }
+QCheckBox#cip:checked { background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #5b4fd6,stop:1 #3f6fe8); border-color: #8b7cff; color: #ffffff; font-weight: 700; }
 QCheckBox#cip::indicator { width: 0; height: 0; }
-QListWidget, QTableWidget, QTreeWidget { background: #171b2f; border: 1px solid #3a4268; border-radius: 10px; gridline-color: #2a3150; alternate-background-color: #1b2036; }
+QListWidget, QTableWidget, QTreeWidget { background: #171a2a; border: 1px solid #2a3048; border-radius: 10px; gridline-color: #242a40; alternate-background-color: #1e2336; }
 QListWidget::item, QTreeWidget::item { padding: 6px; }
-QListWidget::item:selected, QTableWidget::item:selected, QTreeWidget::item:selected { background: #2c2556; }
-QHeaderView::section { background: #171b2f; color: #c3c9e6; border: 0; border-bottom: 1px solid #3a4268; padding: 7px; }
+QListWidget::item:selected, QTableWidget::item:selected, QTreeWidget::item:selected { background: #343b63; }
+QHeaderView::section { background: #171a2a; color: #c3c9e6; border: 0; border-bottom: 1px solid #2a3048; padding: 7px; }
 QTabWidget::pane { border: 0; }
-QTabBar::tab { background: #1b2036; border-radius: 12px; padding: 9px 18px; margin-right: 8px; margin-bottom: 8px; color: #c3c9e6; font-weight: 700; }
-QTabBar::tab:selected { color: #ffffff; background: #6d3fe0; }
-QProgressBar { background: #2a3150; border: 0; border-radius: 5px; max-height: 10px; text-align: center; color: transparent; }
+QTabBar::tab { background: #1e2336; border-radius: 12px; padding: 9px 18px; margin-right: 8px; margin-bottom: 8px; color: #c3c9e6; font-weight: 700; }
+QTabBar::tab:selected { color: #ffffff; background: #5b4fd6; }
+QProgressBar { background: #242a40; border: 0; border-radius: 5px; max-height: 10px; text-align: center; color: transparent; }
 QProgressBar::chunk { background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #53c7ff,stop:1 #d6336c); border-radius: 5px; }
-QSlider::groove:horizontal { height: 4px; background: #48517f; border-radius: 2px; }
+QSlider::groove:horizontal { height: 4px; background: #3a4166; border-radius: 2px; }
 QSlider::handle:horizontal { width: 14px; margin: -5px 0; border-radius: 7px; background: #b9a8ff; }
 QScrollBar:vertical { background: transparent; width: 10px; }
-QScrollBar::handle:vertical { background: #48517f; border-radius: 5px; min-height: 30px; }
+QScrollBar::handle:vertical { background: #3a4166; border-radius: 5px; min-height: 30px; }
 QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
-QToolTip { background: #1b2036; border: 1px solid #48517f; }
+QToolTip { background: #1e2336; border: 1px solid #3a4166; }
 """
 
 _IKONLAR = {
@@ -434,7 +435,7 @@ class Gosterge(QWidget):
 class Zaman(QWidget):
     """Kurgu zaman cizgisi: video, efekt, yazi, ses ve muzik katmanlari; parcaya tikla, sec."""
     secildi = Signal(int)
-    KATMAN = (("Video", "#53c7ff"), ("Efekt", "#7c5cff"), ("Yazı", "#ffcf4d"), ("Ses FX", "#ff6b7a"), ("Müzik", "#3ddc97"))
+    KATMAN = (("Video", "#3467bb"), ("Efekt", "#6b52d0"), ("Yazı", "#8f6119"), ("Ses FX", "#a3465a"), ("Müzik", "#1b7459"))
     SOL, BOY = 66, 28
 
     def __init__(self):
@@ -470,7 +471,7 @@ class Zaman(QWidget):
         r.setRenderHint(QPainter.Antialiasing)
         for n, (ad, _) in enumerate(self.KATMAN):
             r.setPen(Qt.NoPen)
-            r.setBrush(QColor("#171b2f"))
+            r.setBrush(QColor("#1e2336"))
             r.drawRoundedRect(QRectF(self.SOL, n * self.BOY + 2, self.width() - self.SOL, self.BOY - 6), 5, 5)
             r.setPen(QColor("#c3c9e6"))
             r.drawText(QRectF(0, n * self.BOY, self.SOL, self.BOY - 2), Qt.AlignVCenter, ad)
@@ -480,7 +481,7 @@ class Zaman(QWidget):
             r.setPen(Qt.NoPen)
             r.setBrush(QColor(self.KATMAN[n][1]))
             r.drawRoundedRect(k, 5, 5)
-            r.setPen(QColor("#090a11"))
+            r.setPen(QColor("#ffffff"))
             f = QFont(self.font())
             f.setBold(True)
             f.setPixelSize(11)
@@ -488,7 +489,7 @@ class Zaman(QWidget):
             r.drawText(k.adjusted(6, 0, -4, 0), Qt.AlignVCenter | Qt.AlignLeft,
                        r.fontMetrics().elidedText(yazi, Qt.ElideRight, int(k.width() - 10)))
 
-        ses_adi = lambda v: Path(v).stem
+        ses_adi = lambda v: kb.GECIS_SESLERI[v][0] if v in kb.GECIS_SESLERI else Path(v).stem
         for i, ((x, g, s), p) in enumerate(zip(self.araliklar(), self.parcalar)):
             kutu(0, x, g, f"{i + 1} · {s:.0f} sn")
             if p.get("vurus") not in (None, "", "sade"):
@@ -581,3 +582,155 @@ class Oynatici(QWidget):
         self.oynat.stop()
         self.oynat.setSource(QUrl())
         self.yol = None
+
+
+class Ornekci(QObject):
+    """Ornekleri tek is parcaciginda sirayla uretir; uzerine gelinen kutu siranin onune gecer."""
+    hazir = Signal(str, object, str)  # alan, veri, dosya yolu
+
+    def __init__(self):
+        super().__init__()
+        self.sira, self.yollar, self.kilit = [], {}, threading.Condition()
+        threading.Thread(target=self._calis, daemon=True).start()
+
+    def iste(self, alan, veri, once=False):
+        is_ = (alan, veri)
+        with self.kilit:
+            if is_ in self.sira:
+                if not once:
+                    return
+                self.sira.remove(is_)
+            self.sira.insert(0 if once else len(self.sira), is_)
+            self.kilit.notify()
+
+    def _calis(self):
+        while True:
+            with self.kilit:
+                while not self.sira:
+                    self.kilit.wait()
+                alan, veri = self.sira.pop(0)
+            try:
+                yol = str(kb.ornek(alan, veri))
+            except Exception as h:  # ornek uretilemezse kutu yazisiyla calismaya devam eder
+                kb.log("ornek uretilemedi:", alan, veri, str(h)[-200:])
+                continue
+            self.hazir.emit(alan, veri, yol)
+
+
+def kare_ciz(r, alan, serit, n):
+    """Yan yana karelerden olusan resmin n. karesini alani dolduracak sekilde cizer."""
+    en = kb.ORNEK_EN
+    kare = n % max(1, serit.width() // en)
+    oran = alan.width() / alan.height()
+    boy = min(kb.ORNEK_BOY, en / oran)  # dikey karenin yuzu gorunecek orta seridi
+    r.drawPixmap(alan, serit, QRectF(kare * en, (kb.ORNEK_BOY - boy) * .55, en, boy))
+
+
+class Kutu(QAbstractButton):
+    """Ufak onizlemeli secim kutusu: uzerine gelince (ya da odaklaninca) ornegi oynar."""
+    ustunde = Signal(bool)
+
+    def __init__(self, ad, veri):
+        super().__init__()
+        self.ad, self.veri = ad, veri
+        self.serit, self.n, self.bos = QPixmap(), None, "…"  # bos: ornegi olmayan kutudaki yazi
+        self.setCheckable(True)
+        self.setAutoExclusive(False)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setFixedHeight(96)
+        self.setMinimumWidth(64)
+        self.setToolTip(ad)
+        self.setAccessibleName(ad)
+        self.saat = QTimer(self)
+        self.saat.setInterval(1000 // kb.ORNEK_HIZ)
+        self.saat.timeout.connect(self._ilerle)
+
+    def koy(self, yol):
+        self.serit = QPixmap(yol)
+        self.update()
+
+    def _ilerle(self):
+        self.n += 1
+        self.update()
+
+    def _oyna(self, ac):
+        self.n = 0 if ac else None
+        self.saat.start() if ac else self.saat.stop()
+        self.update()
+        self.ustunde.emit(ac)
+
+    def enterEvent(self, olay):
+        self._oyna(True)
+
+    def leaveEvent(self, olay):
+        self._oyna(False)
+
+    def focusInEvent(self, olay):
+        self._oyna(True)
+
+    def focusOutEvent(self, olay):
+        self._oyna(False)
+
+    def paintEvent(self, olay):
+        r = QPainter(self)
+        r.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+        k = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        r.setPen(QPen(QColor("#8b7cff" if self.isChecked() else "#4a5380" if self.n is not None else "#2a3048"), 2))
+        r.setBrush(QColor("#2b3150" if self.isChecked() else "#20253a"))
+        r.drawRoundedRect(k, 9, 9)
+        alan = QRectF(5, 5, self.width() - 10, 62)
+        if self.serit.isNull():
+            r.setPen(Qt.NoPen)
+            r.setBrush(QColor("#171a2a"))
+            r.drawRoundedRect(alan, 6, 6)
+            r.setPen(QColor("#8b91ad"))
+            r.drawText(alan, Qt.AlignCenter, self.bos)
+        elif self.serit.height() == kb.ORNEK_BOY:
+            yol = QPainterPath()
+            yol.addRoundedRect(alan, 6, 6)
+            r.save()
+            r.setClipPath(yol)
+            kare_ciz(r, alan, self.serit, self.n or 0)
+            r.restore()
+        else:  # ses: dalga sekli, calarken uzerinde cizgi ilerler
+            r.drawPixmap(alan, self.serit, QRectF(self.serit.rect()))
+            if self.n is not None:
+                x = alan.left() + alan.width() * (self.n % 8) / 8
+                r.fillRect(QRectF(x, alan.top(), 2, alan.height()), QColor("#ffffff"))
+        f = QFont(self.font())
+        f.setPixelSize(11)
+        f.setBold(True)
+        r.setFont(f)
+        r.setPen(QColor("#e4e7f5"))
+        r.drawText(QRectF(4, 70, self.width() - 8, 22), Qt.AlignCenter, r.fontMetrics().elidedText(self.ad, Qt.ElideRight, self.width() - 8))
+
+
+class BuyukOrnek(QWidget):
+    """Uzerine gelinen kutunun ornegi, telefon onizlemesinin yerinde buyuk oynar."""
+
+    def __init__(self):
+        super().__init__()
+        self.serit, self.n, self.ad = QPixmap(), 0, ""
+        self.saat = QTimer(self)
+        self.saat.setInterval(1000 // kb.ORNEK_HIZ)
+        self.saat.timeout.connect(self._ilerle)
+
+    def goster(self, ad, serit):
+        self.ad, self.serit, self.n = ad, serit, 0
+        self.saat.start()
+        self.update()
+
+    def _ilerle(self):
+        self.n += 1
+        self.update()
+
+    def paintEvent(self, olay):
+        r = QPainter(self)
+        r.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+        boy = max(1.0, self.height() - 30.0)
+        en = min(self.width(), boy * kb.ORNEK_EN / kb.ORNEK_BOY)
+        alan = QRectF((self.width() - en) / 2, 0, en, en * kb.ORNEK_BOY / kb.ORNEK_EN)
+        if not self.serit.isNull():
+            kare_ciz(r, alan, self.serit, self.n)
+        r.setPen(QColor("#ffffff"))
+        r.drawText(QRectF(0, alan.bottom() + 6, self.width(), 22), Qt.AlignCenter, self.ad)

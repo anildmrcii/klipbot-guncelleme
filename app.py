@@ -163,6 +163,22 @@ TEMEL_EFEKTLER = {"sarsinti": "Sarsıntı", "bulanik": "Bulanık", "kirmizi": "K
                   "siyahbeyaz": "Siyah beyaz", "cizgi": "Çizgi film", "kademe": "Kademeli zum"}
 
 
+FILTRE_ADLARI = {"sb": "Siyah beyaz", "sinematik": "Sinematik", "canli": "Canlı", "sicak": "Sıcak", "soguk": "Soğuk", "vhs": "VHS"}
+
+
+def dalga_resmi(ses):
+    """Sesin dalga sekli (kutuda gorunen)."""
+    hedef = kb.KOK / "calisma" / "ornek" / f"dalga_{Path(ses).stem}.png"
+    if not hedef.exists() or hedef.stat().st_mtime < Path(ses).stat().st_mtime:
+        hedef.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            kb.calistir(["ffmpeg", "-v", "error", "-y", "-i", ses, "-filter_complex", "showwavespic=s=200x124:colors=0x56e0b0:scale=sqrt",
+                         "-frames:v", "1", hedef])
+        except (RuntimeError, OSError) as h:
+            kb.log("dalga resmi yapilamadi:", str(h)[-150:])
+    return hedef
+
+
 MENU_RENK = {"panel": "#b9a8ff", "kaynak": MAVI, "analiz": MINT, "kurgu": "#ff8a5c", "editler": "#ff6b9d",
              "zeka": SARI, "ayarlar": "#b9a8ff", "gecmis": MAVI, "kurulum": MINT}
 
@@ -846,7 +862,11 @@ class Pencere(QMainWindow):
                       dugme("Videoyu oluştur", self.kurgu_olustur, "ana")))
         self.g_bos = etiket("Henüz düzenlenecek edit yok. Kaynak sayfasından bir edit hazırla; parçaları aşağıdaki zaman çizgisinde sıralanır.", "bilgi")
         ekle(v, self.g_bos)
-        self.g_alan, self.g_doseme = {}, {}
+        self.g_alan, self.g_doseme, self.g_kutular, self.ses_yolu = {}, {}, {}, {}
+        self.ornekci = Ornekci()
+        self.ornekci.hazir.connect(self.ornek_geldi)
+        self.ornek_ses = QMediaPlayer(self)
+        self.ornek_ses.setAudioOutput(QAudioOutput(self))
 
         def alan(f, ad, baslik, tur):
             if tur == "sayi":
@@ -872,7 +892,7 @@ class Pencere(QMainWindow):
             ic.setObjectName("sayfa")
             g = QGridLayout(ic)
             g.setContentsMargins(0, 0, 4, 0)
-            g.setSpacing(8)
+            g.setSpacing(6)
             g.setAlignment(Qt.AlignTop)
             k.setWidget(ic)
             self.g_doseme[ad] = g
@@ -889,7 +909,11 @@ class Pencere(QMainWindow):
         self.g_oynat = Oynatici(160)
         self.g_oynat.cubuk.setMinimumWidth(30)
         self.g_oynat.ses_cubugu.setFixedWidth(60)
-        orta = kart("", self.g_oynat)
+        self.g_buyuk = BuyukOrnek()
+        self.g_ekran = QStackedWidget()
+        self.g_ekran.addWidget(self.g_oynat)
+        self.g_ekran.addWidget(self.g_buyuk)
+        orta = kart("", self.g_ekran)
         orta.setFixedWidth(320)
 
         self.g_yazi = QLineEdit()
@@ -932,25 +956,54 @@ class Pencere(QMainWindow):
             self.otomatik_edit()
 
     def doseme_doldur(self):
-        """Efekt / gecis / ses / filtre dosemeleri: tikla, secili parcaya uygula."""
+        """Efekt / gecis / ses / filtre kutulari: uzerine gel, ornegi oynar; tikla, secili parcaya uygula."""
         p = self.parcalar[self.secili] if self.parcalar else {}
         varsayilan = {"vurus": "sade", "gecis": "oto", "vses": "oto", "filtre": ""}
         for alan, g in self.g_doseme.items():
             secili = p.get(alan, varsayilan[alan])
             if not g.count():
                 for n, (yazi, veri) in enumerate(self.secenekler(alan)):
-                    d = dugme(yazi, lambda a=alan, v=veri: (self.parca_yaz(a, v), self.doseme_doldur()), ipucu=yazi)
-                    d.veri, d.sira = veri, n
-                    d.setMinimumHeight(56)
-                    d.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
-                    g.addWidget(d, n // 3, n % 3)
-                for i in range(3):
+                    d = Kutu(yazi, veri)
+                    d.clicked.connect(lambda _=False, a=alan, v=veri: (self.parca_yaz(a, v), self.doseme_doldur()))
+                    d.ustunde.connect(lambda ac, a=alan, d=d: self.ornek_goster(a, d, ac))
+                    g.addWidget(d, n // 4, n % 4)
+                    self.g_kutular[alan, veri] = d
+                    if alan == "vses" and veri in ("oto", "yok"):
+                        d.bos = "Akıllı" if veri == "oto" else "Ses yok"
+                    else:
+                        self.ornekci.iste(alan, veri)
+                for i in range(4):
                     g.setColumnStretch(i, 1)
             for i in range(g.count()):
                 d = g.itemAt(i).widget()
-                r1, r2 = GECISLI[d.sira % len(GECISLI)]
-                d.setStyleSheet(f"QPushButton{{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 {r1},stop:1 {r2});padding:4px;"
-                                f"font-size:12px;color:#ffffff;border:2px solid {'#ffffff' if d.veri == secili else 'transparent'};border-radius:10px}}")
+                d.setChecked(d.veri == secili)
+
+    def ornek_geldi(self, alan, veri, yol):
+        d = self.g_kutular.get((alan, veri))
+        if not d:
+            return
+        if alan == "vses":
+            self.ses_yolu[veri] = yol
+            d.koy(str(dalga_resmi(yol)))
+        else:
+            d.koy(yol)
+        if d.n is not None:  # hala uzerindeyiz: simdi oynat
+            self.ornek_goster(alan, d, True)
+
+    def ornek_goster(self, alan, d, ac):
+        self.ornek_ses.stop()
+        if not ac:
+            return self.g_ekran.setCurrentIndex(0)
+        if alan == "vses":
+            if d.veri in self.ses_yolu:
+                self.ornek_ses.setSource(QUrl.fromLocalFile(self.ses_yolu[d.veri]))
+                self.ornek_ses.play()
+        elif d.serit.isNull():
+            self.ornekci.iste(alan, d.veri, once=True)
+        else:
+            self.g_oynat.oynat.pause()
+            self.g_buyuk.goster(d.ad, d.serit)
+            self.g_ekran.setCurrentIndex(1)
 
     def y_kurgu(self):
         adlar = [x["ad"] for x in editler() if x["proje"]]
@@ -981,17 +1034,18 @@ class Pencere(QMainWindow):
         self.parca_sec(0)
 
     def secenekler(self, ad):
+        hazir_ses = [(v[0], k) for k, v in kb.GECIS_SESLERI.items()]
         if ad == "hiz":
             return [(f"{x}x", x) for x in kb.HIZLAR]
         if ad == "vurus":
-            liste = [(TEMEL_EFEKTLER.get(x, x.capitalize()), x) for x in kb.VURUS_ADLARI if x not in kb.EFEKTLER] + [(e[1], k) for k, e in kb.EFEKTLER.items()]
+            liste = [("Efektsiz" if x == "sade" else TEMEL_EFEKTLER.get(x, x.capitalize()), x) for x in kb.VURUS_ADLARI if x not in kb.EFEKTLER] + [(e[1], k) for k, e in kb.EFEKTLER.items()]
             return liste + [(Path(x).stem, x) for x in kb.efekt_listesi()]
         if ad == "gecis":
-            return [(x, x) for x in kb.GECISLER]
+            return [("Otomatik", "oto"), ("Düz kesme", "kes")] + [(yazi, x) for _, g in kb.GECIS_GRUPLARI.values() for x, yazi in g.items()]
         if ad == "filtre":
-            return [("yok", "")] + [(x, x) for x in (*kb.FILTRELER, *kb.efekt_listesi())]
+            return [("Filtresiz", "")] + [(FILTRE_ADLARI.get(x, x), x) for x in kb.FILTRELER] + [(Path(x).stem, x) for x in kb.efekt_listesi()]
         sesler = [(Path(x).stem, x) for x in kb.ses_listesi("gecis" if ad == "gses" else "vurus")]
-        return [("otomatik", "oto"), ("yok", "yok")] + ([(x, x) for x in kb.GECIS_SESLERI] if ad == "gses" else []) + sesler
+        return [("Otomatik", "oto"), ("Sessiz", "yok")] + hazir_ses + sesler
 
     def parca_sec(self, i):
         self.secili = i
