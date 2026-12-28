@@ -903,9 +903,19 @@ def kapak(ad):
         return None
 
 
+# betikten once calisir: arayuz kodu durursa nedeni klipbot.log'a duser
+IZCI = """
+const iz = m => fetch('/iz', {method: 'POST', body: new URLSearchParams({jeton: JETON, m})});
+addEventListener('error', e => iz('HATA ' + e.message + ' satir ' + e.lineno + ':' + e.colno));
+addEventListener('unhandledrejection', e => iz('HATA (soz) ' + (e.reason && e.reason.stack || e.reason)));
+setTimeout(() => iz('arayuz betik=' + !!window.hazir + ' durum=' + document.readyState + ' ' + navigator.userAgent), 5000);
+"""
+
+
 def sayfa():
     return (f'<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>KlipBot</title><style>{STIL}</style></head>'
-            f"<body>{GOVDE}<script>const JETON = {json.dumps(JETON)};{BETIK}</script></body></html>")
+            f"<body>{GOVDE}<script>{IZCI.replace('JETON', json.dumps(JETON))}</script>"
+            f"<script>const JETON = {json.dumps(JETON)};{BETIK}\nwindow.hazir = true;</script></body></html>")
 
 
 def ayar_uygula(a, f):
