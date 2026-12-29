@@ -1,0 +1,40 @@
+# KlipBot devir notu (29.12.2026)
+
+Yeni sohbet: önce bu dosyayı oku. Kullanıcı Türkçe yazar; kısa, sade ve sıcak cevap ister.
+
+## Proje
+Yayıncı klip botu. Windows, Python + PySide6 masaüstü programı. Yayın kliplerini toplar, en iyi anları seçer,
+dikey kısa video hazırlar, Discord'a gönderir. Kurulu yeri: `%LOCALAPPDATA%\Programs\KlipBot Studio`.
+
+## Dallar
+- `studio`: güncel kaynak (bu dal). `main` eski sürümdür, dokunma/kullanma.
+- `arac`: AMD konuşma analizi paketi (klipbot.py belirli bir commit'e sabitli, silme).
+- `varlik`: banner GIF'leri (program indiriyor, silme).
+
+## Güncelleme yayınlama
+Program açılışta/istekle `studio` dalından yalnız şu dosyaları alır: app.py ui.py klipbot.py yz.py marka.py guncelle.py.
+**Yeni .py modülü ekleme** (listede olmayan dosya kullanıcıya gitmez).
+Kullanıcı kuralı: testler geçince güncellemeyi sormadan yayınla. Tasarım değişikliklerinde önce göster.
+Depo herkese açık: ayarlar.json, token, webhook, anahtar asla commit edilmez.
+
+## Test
+`QT_QPA_PLATFORM=offscreen python3 test_X.py` (ffmpeg, PySide6, Pillow gerekir). Çıkış koduna bak.
+Hepsini koş: test_cizgi amd yayin tema app olcek gorsel yeniden guncelle ekran kalip (kalip birkaç dakika).
+test_cizgi ekran görüntüsünü /tmp/build/ekran/ içine yazar; klasör yoksa oluştur.
+
+## Kurallar
+- Uçtan uca test etmeden teslim etme; yarım iş yok.
+- Tasarımdan önce araştır. Sevilen stil: Movavi benzeri lacivert, renkli Tabler ikonları.
+- Videolarda emoji istenmiyor (kaldırıldı, geri ekleme).
+- Sırlar sohbete yazılmaz; token/şifre alanlarını kullanıcı kendisi doldurur. Testte Discord'a gönderim yapma.
+
+## Son durum
+- 100 edit kalıbı (10 tarz x 10 ritim), son 30 tekrar etmez.
+- Movavi mantığında zaman çizgisi: kırp, böl, sürükle, geri al, yakınlaştır. Oynatıcı ham klipleri oynatır;
+  efektler "Videoyu oluştur" sonrası görünür. Tek video katmanı var.
+- AMD ekran kartında konuşma analizi (whisper.cpp Vulkan) gerçek AMD donanımında henüz denenmedi.
+- Yeni arayüz, zaman çizgisi ve önizlemeler gerçek Windows'ta kullanıcı tarafından henüz onaylanmadı.
+
+## Kurulum dosyası
+klipbot.nsi (kurulum) ve baslat.nsi (KlipBot.exe) NSIS betikleri. Gömülü Python ve kütüphaneleri içeren
+`paket` klasörü depoda yok; yeniden kurulum dosyası üretmek için yeniden hazırlanmalı.

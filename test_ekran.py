@@ -33,6 +33,23 @@ d = next(g.itemAt(i).widget() for i in range(g.count()) if g.itemAt(i).widget().
 d.click()
 assert w.parcalar[w.secili]["vurus"] == d.veri
 
+# ornekler: uzerine gelince buyuk onizleme oynar, ses kutusu secilince parcaya yazilir
+import time
+from PySide6.QtCore import QEvent
+g = w.g_doseme["vurus"]
+d = w.g_kutular["vurus", "sarsinti"]
+son = time.time() + 120
+while d.serit.isNull() and time.time() < son:
+    w.ornekci.iste("vurus", "sarsinti", once=True); q.processEvents(); time.sleep(.1)
+assert not d.serit.isNull() and d.serit.width() >= 2 * kb.ORNEK_EN
+q.sendEvent(d, QEvent(QEvent.Enter))
+assert w.g_ekran.currentIndex() == 1
+q.sendEvent(d, QEvent(QEvent.Leave))
+assert w.g_ekran.currentIndex() == 0
+w.g_kutular["vses", "darbe"].click()
+assert w.parcalar[w.secili]["vses"] == "darbe"
+assert kb.parcalari_dogrula([{"klip": "a", "bas": 0, "son": 3, "vses": "darbe"}], {"a": {"sure": 9}})[0]["vses"] == "darbe"
+
 w.git("editler")
 assert len(w.edit_kartlari) == 1
 w.edit_sec("e"); q.processEvents(); w.birak()
