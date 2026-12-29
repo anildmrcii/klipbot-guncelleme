@@ -24,6 +24,21 @@ w.ornekci.iste("vurus", "sarsinti", once=True)
 import time
 k = w.g_kutular["vurus", "sarsinti"]; son = time.time() + 60
 while k.serit.isNull() and time.time() < son: q.processEvents(); time.sleep(.1)
+# anahtar kare, katman, isaret, yazi karti, paket secimi
+w.uyar = lambda *_: None  # uyari penceresi testi bekletmesin
+w.g_zaman.konum = 0.0; w.anahtar_degis("olcek")
+w.g_zaman.konum = 2.0; w.g_surgu["olcek"][0].setValue(180)
+assert w.parcalar[0]["anahtar"]["olcek"] == [[0.0, 100], [2.0, 180]], w.parcalar[0]["anahtar"]
+w.g_zaman.konum = 0.0; w.surguleri_goster(); assert w.g_surgu["olcek"][0].value() == 100
+w.anahtar_degis("olcek"); assert w.parcalar[0]["anahtar"]["olcek"] == [[2.0, 180]]
+w.surgu_sifirla(); assert "anahtar" not in w.parcalar[0]
+w.katman_degis("yazi", "kilitli"); w.parca_yaz("yazi", "Olmaz"); assert w.parcalar[0]["yazi"] == "Selam"; w.katman_degis("yazi", "kilitli")
+w.katman_degis("video", "kilitli"); w.parca_cogalt(); w.parca_sil(); assert len(w.parcalar) == 1; w.katman_degis("video", "kilitli")
+w.katman_degis("yazi", "kapali"); assert not w.g_program.yazi; w.katman_degis("yazi", "kapali")
+w.isaret_koy(); assert w.g_zaman.isaretler and w.g_zaman.yapis(w.g_zaman.isaretler[0] + 0.05) == w.g_zaman.isaretler[0]
+w.g_yazi_kartlari[0][0].setText("Yeni"); w.yazi_duzelt(0, "yazi", "Yeni"); assert w.parcalar[0]["yazi"] == "Yeni" and w.g_yazi.text() == "Yeni"
+w.k_secim["efektler/paket_renk"].click(); assert app.kb.ayarlar()["paket_kapali"] == "efektler/paket_renk"
+w.k_secim["efektler/paket_renk"].click(); assert app.kb.ayarlar()["paket_kapali"] == ""
 hata = []; sys.excepthook = lambda *a: hata.append(a[1])  # cizim hatalari burada gorunur
 w.git("kurgu"); w.grab(); k.grab(); w.g_buyuk.grab(); assert not hata, hata
 for ad, _ in app.SAYFALAR:

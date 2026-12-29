@@ -1,4 +1,5 @@
 """Tema ve ortak parcalar: renkler, ikonlar, kart, video oynatici."""
+import math
 import os
 import re
 import threading
@@ -6,11 +7,11 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QByteArray, QUrl, QSize, QRectF, QPointF, Signal, QObject, QTimer
-from PySide6.QtGui import QIcon, QPixmap, QPainter, QPainterPath, QColor, QPen, QFont, QLinearGradient
+from PySide6.QtGui import QImage, QIcon, QPixmap, QPainter, QPainterPath, QColor, QPen, QFont, QLinearGradient
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (QFrame, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QWidget, QSlider, QScrollArea, QSizePolicy, QCheckBox,
                                QStackedWidget, QButtonGroup, QAbstractButton)
-from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
+from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput, QVideoSink
 from PySide6.QtMultimediaWidgets import QVideoWidget
 
 import klipbot as kb
@@ -18,7 +19,7 @@ import klipbot as kb
 MOR, MINT, SARI, MAVI, KIRMIZI, SOLUK = "#7c5cff", "#3ddc97", "#ffcf4d", "#53c7ff", "#ff5a6e", "#c3c9e6"
 
 STIL = """
-* { font-family: "Segoe UI", "Inter", sans-serif; font-size: 14px; color: #f4f5fc; outline: 0; }
+* { font-family: "Segoe UI", "Inter", sans-serif; font-size: 12px; color: #f4f5fc; outline: 0; }
 QMainWindow, QDialog, QScrollArea, #sayfa { background: #10121c; border: 0; }
 QMenuBar { background: #171a2a; border-bottom: 1px solid #2a3048; padding: 2px; }
 QMenuBar::item { padding: 5px 11px; border-radius: 6px; background: transparent; }
@@ -30,15 +31,15 @@ QMenu::item { padding: 7px 28px 7px 14px; border-radius: 6px; }
 #yan QPushButton:hover { background: #242a40; }
 #yan QPushButton:checked { background: #343b63; color: #eef0f8; }
 #ust { background: #171a2a; border-bottom: 1px solid #2a3048; }
-#kart { background: #1e2336; border: 1px solid #2a3048; border-radius: 14px; }
+#kart { background: #1e2336; border: 1px solid #2a3048; border-radius: 4px; }
 #baslik { font-size: 24px; font-weight: 700; }
-#altbaslik { font-size: 16px; font-weight: 700; color: @text; }
+#altbaslik { font-size: 13px; font-weight: 700; color: @text; }
 #soluk { color: #c3c9e6; }
 #bilgi { background: #151d30; border: 1px solid #24406b; border-radius: 10px; padding: 10px 12px; color: #c3c9db; }
 #rozet { background: #242a40; border-radius: 10px; padding: 4px 10px; font-weight: 600; }
-QPushButton { background: #242a40; border: 1px solid #3a4166; border-radius: 10px; padding: 9px 16px; font-weight: 700; }
+QPushButton { background: #242a40; border: 1px solid #3a4166; border-radius: 6px; padding: 5px 11px; font-weight: 600; min-height: 16px; }
 QPushButton:hover { border-color: #7c5cff; background: #2b3150; }
-QPushButton:pressed { padding: 10px 15px 8px 17px; }
+QPushButton:pressed { padding: 6px 10px 4px 12px; }
 QPushButton#ana { background: @accent; border-color: @accent; color: @on; }
 QPushButton#ana:hover { border-color: @text; }
 QPushButton#mint { background: #1f6f5a; border-color: #2a9477; color: #ffffff; }
@@ -46,14 +47,14 @@ QPushButton#sari { background: #7a5a1c; border-color: #a9801f; color: #ffffff; }
 QPushButton#mavi { background: #2b5590; border-color: #3b78d8; color: #ffffff; }
 QPushButton#tehlike { background: #242a40; border-color: #7a3a4a; color: #ff9aa6; }
 QPushButton:disabled { color: #7a82a6; background: #141720; border-color: #222634; }
-QPushButton#cip { border-radius: 15px; padding: 6px 13px; }
+QPushButton#cip { border-radius: 6px; padding: 4px 10px; }
 QPushButton#cip:checked { background: #343b63; border-color: #7c5cff; }
 QPushButton#sekme { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: #c3c9e6; padding: 8px 12px; }
 QPushButton#sekme:checked { color: @text; border-bottom-color: #7c5cff; }
 QPushButton#yanliste { background: transparent; border: 0; text-align: left; padding: 10px 14px; }
 QPushButton#yanliste:checked { background: #343b63; }
 #satir { background: #1e2336; border: 1px solid #2a3048; border-radius: 12px; }
-QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QPlainTextEdit { background: #10121c; border: 1px solid #3a4166; border-radius: 8px; padding: 6px 9px; selection-background-color: #7c5cff; }
+QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QPlainTextEdit { background: #10121c; border: 1px solid #3a4166; border-radius: 4px; padding: 3px 8px; selection-background-color: #7c5cff; }
 QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QPlainTextEdit:focus { border-color: #7c5cff; }
 QComboBox QAbstractItemView { background: #1e2336; border: 1px solid #3a4166; selection-background-color: #343b63; }
 QCheckBox#cip { background: #171a2a; border: 2px solid #4a4580; border-radius: 12px; padding: 9px 12px; color: #9a97b8; }
@@ -440,12 +441,12 @@ def sistem_olc(onceki):
 
 
 class Gosterge(QWidget):
-    """Kucuk yuzde cubugu: GPU / CPU / RAM. Deger yoksa gizli."""
+    """Ust cubuktaki "CPU %9" yazisi. Deger yoksa gizli."""
 
     def __init__(self, ad, renk):
         super().__init__()
         self.ad, self.renk, self.deger = ad, renk, None
-        self.setFixedSize(70, 30)
+        self.setFixedSize(62, 20)
         self.hide()
 
     def koy(self, deger):
@@ -455,18 +456,15 @@ class Gosterge(QWidget):
 
     def paintEvent(self, olay):
         p_ = QPainter(self)
-        p_.setRenderHint(QPainter.Antialiasing)
         f = QFont(self.font())
-        f.setPixelSize(11)
+        f.setPixelSize(12)
         p_.setFont(f)
-        p_.setPen(QColor(r("#c3c9e6")))
-        p_.drawText(QRectF(0, 2, 70, 16), Qt.AlignLeft, self.ad)
-        p_.drawText(QRectF(0, 2, 70, 16), Qt.AlignRight, f"%{self.deger}")
-        p_.setPen(Qt.NoPen)
-        p_.setBrush(QColor(r("#3a4268")))
-        p_.drawRoundedRect(QRectF(0, 21, 70, 4), 2, 2)
-        p_.setBrush(QColor(self.renk))
-        p_.drawRoundedRect(QRectF(0, 21, 70 * (self.deger or 0) / 100, 4), 2, 2)
+        p_.setPen(QColor(r("#a7adc4")))
+        p_.drawText(QRectF(0, 0, 62, 20), Qt.AlignVCenter | Qt.AlignLeft, self.ad)
+        f.setBold(True)
+        p_.setFont(f)
+        p_.setPen(QColor(r(self.renk)))
+        p_.drawText(QRectF(28, 0, 34, 20), Qt.AlignVCenter | Qt.AlignLeft, f"%{self.deger}")
 
 
 def zaman_kodu(sn):
@@ -481,23 +479,29 @@ class Zaman(QWidget):
     konumlandi = Signal(float)
     gecis_secildi = Signal(int)
     menu = Signal(object)     # sag tik: ekran konumu
-    KATMAN = (("yazi", "Yazı", "#8f6119"), ("efekt", "Efekt", "#6b52d0"), ("video", "Video", "#3467bb"),
-              ("ses", "Ses", "#1e5c4c"), ("fx", "Ses FX", "#a3465a"), ("muzik", "Müzik", "#1b7459"))
-    SOL, CETVEL = 66, 22
-
+    bol_istegi = Signal()     # jilet araci
+    kaydir = Signal(int)      # el araci
+    arac = "V"
+    # (tur, ad, renk, kisa ad)
+    KATMAN = (("yazi", "Yazı", "#e58fc0", "V3"), ("yuz", "Yüz", "#b39ddb", "V2"), ("video", "Oyun", "#7fb8f0", "V1"),
+              ("ses", "Oyun sesi", "#7fd1a8", "A1"), ("muzik", "Müzik", "#e8c46a", "A2"), ("fx", "Efekt sesi", "#f0987f", "A3"))
+    SOL, CETVEL = 164, 24
+    KATMAN_TUSU = {"yazi": "G", "yuz": "G", "ses": "M", "muzik": "M", "fx": "M"}  # G gizle, M sustur; oyun katmani gizlenmez
+    katman_degisti = Signal(str, str)  # katman, "kapali" | "kilitli"
     def __init__(self):
         super().__init__()
         self.parcalar, self.secili, self.muzik, self.adlar = [], 0, "", {}
         self.kaynak = {}   # klip adi -> {"sure":..., "patlama":..., "tepe":...}
         self.resimler = {}  # (alan, klip) -> QPixmap
         self.px, self.konum, self.cek, self.birak_x = 30.0, 0.0, None, None
+        self.kapali, self.kilitli, self.isaretler, self.yapisma = set(), set(), [], True
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
         self.boyla(False)
 
     def boyla(self, kisa):
-        self.boylar = [16, 16, 34, 18, 16, 12] if kisa else [22, 22, 48, 28, 22, 16]
-        self.setFixedHeight(self.CETVEL + sum(self.boylar) + 3 * len(self.boylar) + 4)
+        self.boylar = [22] * 6 if kisa else [36] * 6
+        self.setFixedHeight(self.CETVEL + sum(self.boylar) + len(self.boylar) + 4)
         self.update()
 
     def doldur(self, parcalar, secili):
@@ -537,11 +541,14 @@ class Zaman(QWidget):
         return self.SOL + sn * self.px
 
     def y(self, ad):
+        if ad == "efekt":  # efekt, oyun klibinin ust seridinde durur
+            y, boy = self.y("video")
+            return y + 2, max(11, boy * 2 // 5)
         y = self.CETVEL
-        for (k, _, _), boy in zip(self.KATMAN, self.boylar):
+        for (k, *_), boy in zip(self.KATMAN, self.boylar):
             if k == ad:
                 return y, boy
-            y += boy + 3
+            y += boy + 1
 
     # ---- parcanin ustundeki bloklar (kaynak saniyesi, parcanin basindan) ----
     def an(self, p):
@@ -549,6 +556,27 @@ class Zaman(QWidget):
             return p["an"]
         k = self.kaynak.get(p.get("klip"))
         return kb.vurus_ani(k, p["bas"], p["son"]) if k and ("tepe" in k or "patlama" in k) else 0.0
+
+    def yapis(self, sn):
+        """Yapisma acikken 8 piksel yakindaki parca siniri, isaret ya da oynatma cizgisine ceker."""
+        if not self.yapisma:
+            return sn
+        noktalar = [self.baslangic(i) for i in range(len(self.parcalar) + 1)] + list(self.isaretler)
+        if not self.cek or self.cek[0] != "konum":
+            noktalar.append(self.konum)
+        yakin = min(noktalar, key=lambda n: abs(n - sn), default=sn)
+        return yakin if abs(yakin - sn) * self.px <= 8 else sn
+
+    def baslik_tuslari(self, sol):
+        """{(katman, tur): kutu} katman basligindaki gizle/sustur ve kilit dugmeleri."""
+        kutular = {}
+        for k, *_ in self.KATMAN:
+            y, boy = self.y(k)
+            en = min(20, boy - 4)
+            if k in self.KATMAN_TUSU:
+                kutular[k, "kapali"] = QRectF(sol + self.SOL - 52, y + (boy - en) / 2, 22, en)
+            kutular[k, "kilitli"] = QRectF(sol + self.SOL - 27, y + (boy - en) / 2, 22, en)
+        return kutular
 
     def bloklar(self, i):
         """[(tur, bas, sure)] saniye olarak parcanin icinde."""
@@ -586,8 +614,9 @@ class Zaman(QWidget):
                     kenar = -1 if nokta.x() - k.left() < 6 else 1 if k.right() - nokta.x() < 6 else 0
                     return tur, i, kenar if tur == "yazi" else 0
             k = self.video_kutusu(i)
+            ust, _ = self.y("yuz")
             yses, boyses = self.y("ses")
-            if k.left() <= nokta.x() <= k.right() and k.top() <= nokta.y() <= yses + boyses:
+            if k.left() <= nokta.x() <= k.right() and ust <= nokta.y() <= yses + boyses:
                 kenar = -1 if nokta.x() - k.left() < 7 else 1 if k.right() - nokta.x() < 7 else 0
                 return "video", i, kenar
         return None, -1, 0
@@ -596,7 +625,20 @@ class Zaman(QWidget):
     def mousePressEvent(self, olay):
         self.setFocus()
         n = olay.position()
+        sol = self.visibleRegion().boundingRect().left()
+        if n.x() < sol + self.SOL:  # katman basligi
+            for (kat, ne), kutu_ in self.baslik_tuslari(sol).items():
+                if kutu_.contains(n) and olay.button() == Qt.LeftButton:
+                    self.katman_degisti.emit(kat, ne)
+            return
         tur, i, kenar = self.vurulan(n)
+        if olay.button() == Qt.LeftButton and self.arac == "H":
+            self.cek = ("el", olay.globalPosition().x())
+            return self.setCursor(Qt.ClosedHandCursor)
+        if olay.button() == Qt.LeftButton and self.arac == "C" and i >= 0:
+            self.git((n.x() - self.SOL) / self.px)
+            self.cek = None
+            return self.bol_istegi.emit()
         if olay.button() == Qt.RightButton:
             if i >= 0:
                 self.secildi.emit(i)
@@ -610,6 +652,9 @@ class Zaman(QWidget):
         self.secildi.emit(i)
         p = self.parcalar[i]
         bas = dict((t, (b, s)) for t, b, s in self.bloklar(i))
+        if {"video": "video", "efekt": "video"}.get(tur, tur) in self.kilitli:
+            self.cek = None
+            return
         self.cek = (tur, i, kenar, n.x(), dict(p), bas.get(tur), False)
         if tur == "video" and not kenar:
             self.git((n.x() - self.SOL) / self.px)
@@ -620,13 +665,18 @@ class Zaman(QWidget):
         self.konumlandi.emit(self.konum)
 
     def mouseMoveEvent(self, olay):
+        if self.cek and self.cek[0] == "el":
+            x = olay.globalPosition().x()
+            self.kaydir.emit(int(self.cek[1] - x))
+            self.cek = ("el", x)
+            return
         n = olay.position()
         if not self.cek:
             tur, _, kenar = self.vurulan(n)
             self.setCursor(Qt.SizeHorCursor if kenar else Qt.PointingHandCursor if tur else Qt.ArrowCursor)
             return
         if self.cek[0] == "konum":
-            return self.git((n.x() - self.SOL) / self.px)
+            return self.git(self.yapis((n.x() - self.SOL) / self.px))
         tur, i, kenar, x0, eski, blok, basladi = self.cek
         if not basladi and abs(n.x() - x0) < 4:
             return
@@ -644,10 +694,10 @@ class Zaman(QWidget):
             j = self.parca_at((n.x() - self.SOL) / self.px)[0]
             self.birak_x = self.x(self.baslangic(j) + (self.sure(self.parcalar[j]) if j > i else 0)) if j != i else None
             return self.update()
-        elif tur == "efekt":
-            p["an"] = round(max(0.0, min(blok[0] * h + fark, uz - 0.2)), 2)
-        elif tur == "fx":
-            p["ses_an"] = round(max(0.0, min(blok[0] * h + fark, uz - 0.1)), 2)
+        elif tur in ("efekt", "fx"):
+            bas_ = self.baslangic(i)
+            yeni = (self.yapis(bas_ + (blok[0] * h + fark) / h) - bas_) * h
+            p["an" if tur == "efekt" else "ses_an"] = round(max(0.0, min(yeni, uz - (0.2 if tur == "efekt" else 0.1))), 2)
         else:  # yazi: tasi ya da uzat
             b, s = blok[0] * h, blok[1] * h
             if kenar == -1:
@@ -656,7 +706,8 @@ class Zaman(QWidget):
             elif kenar == 1:
                 s = max(0.3, min(s + fark, uz - b))
             else:
-                b = max(0.0, min(b + fark, uz - s))
+                bas_ = self.baslangic(i)
+                b = max(0.0, min((self.yapis(bas_ + (b + fark) / h) - bas_) * h, uz - s))
             p["yazi_bas"], p["yazi_sure"] = round(b, 2), round(s, 2)
         self.boyutla()
 
@@ -677,7 +728,7 @@ class Zaman(QWidget):
         self.birak_x = None
         self.update()
         self.setCursor(Qt.ArrowCursor)
-        if not cek or cek[0] == "konum":
+        if not cek or cek[0] in ("konum", "el"):
             return
         tur, i, kenar = cek[0], cek[1], cek[2]
         if tur == "video" and not kenar and cek[6]:  # surukleyip birak: siralama
@@ -709,61 +760,54 @@ class Zaman(QWidget):
         while self.x(sn) < self.width():  # cetvel
             x = self.x(sn)
             p_.setPen(QColor(r("#4a5380")))
-            p_.drawLine(QPointF(x, 14), QPointF(x, self.CETVEL - 2))
+            p_.drawLine(QPointF(x, 8), QPointF(x, self.CETVEL - 2))
             p_.setPen(QColor(r("#a7adc4")))
             p_.drawText(QPointF(x + 3, 12), zaman_kodu(sn))
             sn += adim
-        for (k, _, _), boy in zip(self.KATMAN, self.boylar):
-            y, _ = self.y(k)
-            p_.setPen(Qt.NoPen)
-            p_.setBrush(QColor(r("#171a2a")))
-            p_.drawRoundedRect(QRectF(self.SOL, y, self.width() - self.SOL, boy), 4, 4)
+        renk = {k: c for k, _, c, _ in self.KATMAN}
+        for k, *_ in self.KATMAN:
+            y, boy = self.y(k)
+            p_.fillRect(QRectF(self.SOL, y, self.width() - self.SOL, boy), QColor(r("#171a2a")))
         f.setPixelSize(11)
         f.setBold(True)
         p_.setFont(f)
 
-        def kutu(k, renk, yazi):
+        def kutu(k, c, yazi, dalga=None, kaynak=None):
             p_.setPen(Qt.NoPen)
-            p_.setBrush(QColor(renk))
+            p_.setBrush(QColor(c))
             p_.drawRoundedRect(k, 4, 4)
-            p_.setPen(QColor(r("#ffffff")))
-            p_.drawText(k.adjusted(5, 0, -3, 0), Qt.AlignVCenter | Qt.AlignLeft,
-                       p_.fontMetrics().elidedText(yazi, Qt.ElideRight, int(max(0, k.width() - 8))))
+            if dalga is not None and not dalga.isNull() and k.height() > 26:
+                p_.setOpacity(0.45)
+                p_.drawPixmap(QRectF(k.left(), k.top() + 15, k.width(), k.height() - 16), dalga, kaynak)
+                p_.setOpacity(1)
+            p_.setPen(QColor("#0d0d0d"))
+            p_.drawText(k.adjusted(5, 2, -3, -1), Qt.AlignLeft | (Qt.AlignTop if k.height() > 26 else Qt.AlignVCenter),
+                        p_.fontMetrics().elidedText(yazi, Qt.ElideRight, int(max(0, k.width() - 8))))
 
-        renk = {k: c for k, _, c in self.KATMAN}
         ses_adi = lambda v: kb.GECIS_SESLERI[v][0] if v in kb.GECIS_SESLERI else Path(v).stem
-        yses, boyses = self.y("ses")
         for i, p in enumerate(self.parcalar):
-            k = self.video_kutusu(i)
-            p_.save()
-            yol = QPainterPath()
-            yol.addRoundedRect(k, 4, 4)
-            p_.setClipPath(yol, Qt.IntersectClip)
-            p_.fillRect(k, QColor(renk["video"]))
-            serit = self.resimler.get(("serit", p.get("klip")))
-            if serit and not serit.isNull():
-                en = k.height() * 80 / 45
-                x = k.left()
-                while x < k.right():
-                    kaynak_sn = p["bas"] + (x - k.left()) / self.px * p.get("hiz", 1.0)
-                    n = min(max(0, int(kaynak_sn)), serit.width() // 80 - 1)
-                    p_.drawPixmap(QRectF(x, k.top(), en, k.height()), serit, QRectF(n * 80, 0, 80, 45))
-                    x += en
-            p_.restore()
-            etk = QRectF(k.left() + 3, k.top() + 3, min(70, k.width() - 6), 14)
-            if etk.width() > 16:
-                kutu(etk, "#c010121c", f"{i + 1} · {self.sure(p):.1f} sn")
-            s = QRectF(k.left(), yses, k.width(), boyses)
-            p_.setPen(Qt.NoPen)
-            p_.setBrush(QColor(renk["ses"]))
-            p_.drawRoundedRect(s, 4, 4)
+            v = self.video_kutusu(i)
+            ad = (self.kaynak.get(p.get("klip")) or {}).get("baslik") or f"{i + 1}. parça"
             dalga = self.resimler.get(("dalga", p.get("klip")))
-            if dalga and not dalga.isNull():
-                p_.drawPixmap(s, dalga, QRectF(p["bas"] * 20, 0, (p["son"] - p["bas"]) * 20, dalga.height()))
+            kaynak = QRectF(p["bas"] * 20, 0, (p["son"] - p["bas"]) * 20, dalga.height()) if dalga else QRectF()
+            for tur, yazi in (("yuz", f"Yüz · {ad}"), ("video", f"{ad}  ·  {self.sure(p):.1f} sn"), ("ses", f"{ad} ses")):
+                y, boy = self.y(tur)
+                kk = QRectF(v.left(), y + 2, v.width(), boy - 4)
+                kutu(kk.adjusted(0, self.y("efekt")[1] if tur == "video" and p.get("vurus") not in (None, "", "sade") and boy > 26 else 0, 0, 0)
+                     if tur == "video" else kk, renk[tur], yazi, dalga if tur == "ses" else None, kaynak)
             for tur, bas, sure in self.bloklar(i):
                 yazi = p["yazi"] if tur == "yazi" else ses_adi(p["vses"]) if tur == "fx" else " + ".join(
-                    self.adlar.get(v, v) for v in p["vurus"].split("+"))
-                kutu(self.blok_kutusu(i, tur, bas, sure), renk[tur], yazi)
+                    self.adlar.get(x, x) for x in p["vurus"].split("+"))
+                kk = self.blok_kutusu(i, tur, bas, sure)
+                kutu(kk if tur == "efekt" else kk.adjusted(0, 2, 0, -2), "#8b6fd8" if tur == "efekt" else renk[tur], yazi)
+        for kat in self.kapali:  # gizli/susturulmus katman soluk
+            y, boy = self.y(kat)
+            p_.fillRect(QRectF(self.SOL, y, self.width() - self.SOL, boy), QColor(0, 0, 0, 150))
+        for t in self.isaretler:
+            m = QPointF(self.x(t), self.CETVEL - 5)
+            p_.setPen(Qt.NoPen)
+            p_.setBrush(QColor("#3fcf8e"))
+            p_.drawPolygon([QPointF(m.x() - 4, m.y()), QPointF(m.x(), m.y() - 4), QPointF(m.x() + 4, m.y()), QPointF(m.x(), m.y() + 4)])
         y, boy = self.y("video")
         for i in range(1, len(self.parcalar)):  # gecis isaretleri
             m = QPointF(self.x(self.baslangic(i)) - 1, y + boy / 2)
@@ -778,7 +822,8 @@ class Zaman(QWidget):
             k = self.video_kutusu(i)
             p_.setPen(QPen(QColor(r("#ffffff")), 2))
             p_.setBrush(Qt.NoBrush)
-            p_.drawRoundedRect(QRectF(k.left(), k.top() - 1, k.width(), yses + boyses - k.top() + 2), 5, 5)
+            y, boy = self.y("video")
+            p_.drawRoundedRect(QRectF(k.left(), y + 1, k.width(), boy - 2), 4, 4)
         if self.birak_x is not None:  # surukleme: parcanin birakilacagi yer
             p_.setPen(QPen(QColor(r("#4cc2ff")), 3))
             p_.drawLine(QPointF(self.birak_x, self.CETVEL), QPointF(self.birak_x, self.height()))
@@ -788,13 +833,28 @@ class Zaman(QWidget):
         p_.setPen(Qt.NoPen)
         p_.setBrush(QColor(r("#ff9f43")))
         p_.drawPolygon([QPointF(x - 6, 2), QPointF(x + 6, 2), QPointF(x, 11)])
-        # katman adlari kaydirmada yerinde kalir
-        p_.setBrush(QColor(r("#1e2336")))
-        p_.drawRect(QRectF(sol_kayma, self.CETVEL, self.SOL - 3, self.height()))
-        p_.setPen(QColor(r("#c3c9e6")))
-        for (k, ad, _), boy in zip(self.KATMAN, self.boylar):
-            y, _ = self.y(k)
-            p_.drawText(QRectF(sol_kayma, y, self.SOL - 6, boy), Qt.AlignVCenter, ad)
+        # katman basliklari kaydirmada yerinde kalir
+        p_.setPen(Qt.NoPen)
+        p_.fillRect(QRectF(sol_kayma, self.CETVEL, self.SOL - 2, self.height()), QColor(r("#171a2a")))
+        for k, ad, c, kisa_ad in self.KATMAN:
+            y, boy = self.y(k)
+            f.setBold(True)
+            p_.setFont(f)
+            p_.setPen(QColor(r(c) if TEMA != "Açık" else T["text"]))
+            p_.drawText(QRectF(sol_kayma + 8, y, 26, boy), Qt.AlignVCenter, kisa_ad)
+            f.setBold(False)
+            p_.setFont(f)
+            p_.setPen(QColor(r("#a7adc4")))
+            p_.drawText(QRectF(sol_kayma + 36, y, self.SOL - 92, boy), Qt.AlignVCenter, ad)
+        f.setPixelSize(10)
+        p_.setFont(f)
+        for (kat, ne), kutu_ in self.baslik_tuslari(sol_kayma).items():
+            acik = kat in (self.kapali if ne == "kapali" else self.kilitli)
+            p_.setPen(Qt.NoPen)
+            p_.setBrush(QColor(("#8a3b3b" if ne == "kapali" else "#7a5c1f") if acik else r("#242a40")))
+            p_.drawRoundedRect(kutu_, 3, 3)
+            p_.setPen(QColor("#ffffff" if acik else r("#c3c9e6")))
+            p_.drawText(kutu_, Qt.AlignCenter, self.KATMAN_TUSU[kat] if ne == "kapali" else "K")
 
 
 def kapak(yol, an=1.0):
@@ -815,15 +875,19 @@ def kapak(yol, an=1.0):
 class Oynatici(QWidget):
     """Video + oynat/duraklat + zaman cubugu."""
 
-    def __init__(self, boy=380):
+    def __init__(self, boy=380, ekran=None):
         super().__init__()
-        self.ekran = QVideoWidget()
+        self.ekran = ekran or QVideoWidget()
         self.ekran.setMinimumHeight(boy)
         self.ekran.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Expanding)  # 1080p video sayfayi yana tasirmasin
         self.oynat = QMediaPlayer(self)
         self.ses = QAudioOutput(self)
         self.oynat.setAudioOutput(self.ses)
-        self.oynat.setVideoOutput(self.ekran)
+        if ekran:  # kendi cizen ekran: kareler sinyalle gelir
+            self.kareler = QVideoSink(self)
+            self.oynat.setVideoOutput(self.kareler)
+        else:
+            self.oynat.setVideoOutput(self.ekran)
         self.cubuk = QSlider(Qt.Horizontal)
         self.zaman = etiket("0:00 / 0:00", "soluk", False)
         self.tus = dugme("", self.degistir, ipucu="Oynat / duraklat")
@@ -872,6 +936,138 @@ class Oynatici(QWidget):
         self.oynat.stop()
         self.oynat.setSource(QUrl())
         self.yol = None
+
+
+class Ekran(QWidget):
+    """Izleme ekrani. kaynak=True: ham klip ve yuz kutusu. Degilse: videodaki dikey yerlesim ve ekran yazisi.
+    shortcut: program ekrani efekt/gecis/filtre gostermez; onlar yalniz uretilen videoda."""
+
+    def __init__(self, kaynak):
+        super().__init__()
+        self.kaynak, self.kare, self.kutu = kaynak, QImage(), None  # kutu: (x, y, en, boy) 0-1
+        self.yazi, self.aile, self.anim, self.gecen, self.guvenli = "", "", "pop", 9.0, False
+        self.donusum = {}  # olcek, kx, ky, don, opak
+        self.setMinimumSize(120, 120)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Expanding)
+
+    def koy(self, kare):
+        self.kare = kare
+        self.update()
+
+    def paintEvent(self, olay):
+        p_ = QPainter(self)
+        p_.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+        p_.fillRect(self.rect(), QColor("#0d0d0d"))
+        oran = (self.kare.width() / self.kare.height() if not self.kare.isNull() else 16 / 9) if self.kaynak else 9 / 16
+        en = min(self.width(), self.height() * oran)
+        alan = QRectF((self.width() - en) / 2, (self.height() - en / oran) / 2, en, en / oran)
+        k = self.kare
+        if not self.kaynak and self.donusum:
+            p_.save()
+            p_.setClipRect(alan)
+            p_.setOpacity(self.donusum.get("opak", 100) / 100)
+            p_.translate(alan.center().x() + self.donusum.get("kx", 0) * alan.width() / 100,
+                         alan.center().y() + self.donusum.get("ky", 0) * alan.height() / 100)
+            p_.rotate(self.donusum.get("don", 0))
+            p_.scale(self.donusum.get("olcek", 100) / 100, self.donusum.get("olcek", 100) / 100)
+            p_.translate(-alan.center())
+
+        def kapla(hedef, parca):  # parca: kaynakta kullanilacak bolge; hedefin oranina ortadan kirpilir
+            o = hedef.width() / hedef.height()
+            g, y = min(parca.width(), parca.height() * o), min(parca.height(), parca.width() / o)
+            p_.drawImage(hedef, k, QRectF(parca.center().x() - g / 2, parca.center().y() - y / 2, g, y))
+
+        kamerali = bool(self.kutu) and not k.isNull() and abs(k.width() / k.height() - 16 / 9) < 0.05
+        if k.isNull():
+            p_.fillRect(alan, QColor("#1b1b1b"))
+            p_.setPen(QColor("#8b91ad"))
+            p_.drawText(alan, Qt.AlignCenter, "Görüntü yok")
+        elif self.kaynak:
+            p_.drawImage(alan, k)
+            if self.kutu:
+                x, y, g, b = self.kutu
+                p_.setPen(QPen(QColor("#ffcf4d"), 2, Qt.DashLine))
+                p_.drawRect(QRectF(alan.x() + x * alan.width(), alan.y() + y * alan.height(), g * alan.width(), b * alan.height()))
+        elif kamerali:
+            x, y, g, b = self.kutu
+            ust = alan.height() / 3
+            kapla(QRectF(alan.x(), alan.y(), alan.width(), ust), QRectF(x * k.width(), y * k.height(), g * k.width(), b * k.height()))
+            kapla(QRectF(alan.x(), alan.y() + ust, alan.width(), alan.height() - ust), QRectF(k.rect()))
+        else:
+            p_.setOpacity(0.35)
+            kapla(alan, QRectF(k.rect()))
+            p_.setOpacity(1)
+            y = alan.width() * k.height() / k.width()
+            p_.drawImage(QRectF(alan.x(), alan.center().y() - y / 2, alan.width(), y), k)
+        if self.kaynak:
+            return
+        if self.donusum:
+            p_.restore()
+        if self.guvenli:
+            p_.setPen(QPen(QColor("#ffffff"), 1, Qt.DotLine))
+            p_.setBrush(Qt.NoBrush)
+            p_.drawRect(alan.adjusted(alan.width() * .06, alan.height() * .1, -alan.width() * .12, -alan.height() * .18))
+        if self.yazi:
+            t = self.gecen
+            boy = alan.width() * min(96, 990 / (0.66 * max(1, len(self.yazi)))) / 1080
+            metin, dx = self.yazi, 0.0
+            if self.anim == "pop":
+                boy *= 0.55 + 3.2 * t if t < 0.18 else max(1.0, 1.13 - (t - 0.18) * 0.9)
+            elif self.anim == "kayarak":
+                dx = -alan.width() * max(0.0, 1 - t / 0.3) ** 2
+            elif self.anim == "sallan":
+                dx = alan.width() * 26 / 1080 * math.sin(t * 38) * max(0.0, 1 - t / 0.9)
+            elif self.anim == "daktilo":
+                metin = metin[:max(1, int(t / (0.7 / len(metin))) + 1)]
+            f = QFont(self.aile or self.font().family())
+            f.setPixelSize(max(6, int(boy)))
+            f.setBold(not self.aile)
+            yol = QPainterPath()
+            yol.addText(0, 0, f, metin)
+            yol.translate(alan.center().x() - yol.boundingRect().width() / 2 + dx, alan.y() + alan.height() * 0.66)
+            p_.setClipRect(alan)
+            p_.strokePath(yol, QPen(QColor("#000000"), max(2.0, boy / 9)))
+            p_.fillPath(yol, QColor("#ffffff"))
+
+
+class SesGostergesi(QWidget):
+    """Oynatma cizgisindeki anin ses seviyesi (0-1)."""
+
+    def __init__(self):
+        super().__init__()
+        self.seviye = 0.0
+        self.setFixedWidth(12)
+        self.setToolTip("Ses seviyesi")
+
+    def koy(self, seviye):
+        self.seviye = max(0.0, min(1.0, seviye))
+        self.update()
+
+    def paintEvent(self, olay):
+        p_ = QPainter(self)
+        p_.fillRect(QRectF(2, 0, 8, self.height()), QColor(r("#10121c")))
+        boy = self.seviye * self.height()
+        p_.fillRect(QRectF(2, self.height() - boy, 8, boy), QColor("#e8c46a" if self.seviye > 0.85 else "#3fcf8e"))
+
+
+class EgriResmi(QWidget):
+    """Secili yumusatma egrisinin cizimi."""
+
+    def __init__(self):
+        super().__init__()
+        self.egri = "yumusak"
+        self.setFixedHeight(64)
+
+    def paintEvent(self, olay):
+        p_ = QPainter(self)
+        p_.setRenderHint(QPainter.Antialiasing)
+        p_.fillRect(self.rect(), QColor(r("#10121c")))
+        yol = QPainterPath()
+        for n in range(41):
+            x, y = 4 + (self.width() - 8) * n / 40, self.height() - 4 - (self.height() - 8) * kb.egri_degeri(self.egri, n / 40)
+            yol.lineTo(x, y) if n else yol.moveTo(x, y)
+        p_.setPen(QPen(QColor(r("#8b7cff")), 2))
+        p_.drawPath(yol)
 
 
 class Ornekci(QObject):
@@ -927,8 +1123,9 @@ class Kutu(QAbstractButton):
         self.setCheckable(True)
         self.setAutoExclusive(False)
         self.setCursor(Qt.PointingHandCursor)
-        self.setFixedHeight(96)
+        self.setFixedHeight(46)
         self.setMinimumWidth(64)
+        self.tur = ""
         self.setToolTip(ad)
         self.setAccessibleName(ad)
         self.saat = QTimer(self)
@@ -965,19 +1162,19 @@ class Kutu(QAbstractButton):
         p_ = QPainter(self)
         p_.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         k = QRectF(self.rect()).adjusted(1, 1, -1, -1)
-        p_.setPen(QPen(QColor(r("#8b7cff" if self.isChecked() else "#4a5380" if self.n is not None else "#2a3048")), 2))
+        p_.setPen(QPen(QColor(r("#8b7cff" if self.isChecked() else "#4a5380" if self.n is not None else "#2a3048")), 1.5))
         p_.setBrush(QColor(r("#2b3150" if self.isChecked() else "#20253a")))
-        p_.drawRoundedRect(k, 9, 9)
-        alan = QRectF(5, 5, self.width() - 10, 62)
+        p_.drawRoundedRect(k, 6, 6)
+        alan = QRectF(5, 6, 58, 34)
         if self.serit.isNull():
             p_.setPen(Qt.NoPen)
-            p_.setBrush(QColor(r("#171a2a")))
-            p_.drawRoundedRect(alan, 6, 6)
-            p_.setPen(QColor(r("#8b91ad")))
-            p_.drawText(alan, Qt.AlignCenter, self.bos)
+            p_.setBrush(QColor(r("#31215e")))
+            p_.drawRoundedRect(alan, 4, 4)
+            p_.setPen(QColor("#ffffff"))
+            p_.drawText(alan, Qt.AlignCenter, self.bos if len(self.bos) < 4 else "ses")
         elif self.serit.height() == kb.ORNEK_BOY:
             yol = QPainterPath()
-            yol.addRoundedRect(alan, 6, 6)
+            yol.addRoundedRect(alan, 4, 4)
             p_.save()
             p_.setClipPath(yol)
             kare_ciz(p_, alan, self.serit, self.n or 0)
@@ -988,11 +1185,15 @@ class Kutu(QAbstractButton):
                 x = alan.left() + alan.width() * (self.n % 8) / 8
                 p_.fillRect(QRectF(x, alan.top(), 2, alan.height()), QColor(r("#ffffff")))
         f = QFont(self.font())
-        f.setPixelSize(11)
-        f.setBold(True)
+        f.setPixelSize(12)
         p_.setFont(f)
+        en = int(self.width() - 76)
         p_.setPen(QColor(r("#e4e7f5")))
-        p_.drawText(QRectF(4, 70, self.width() - 8, 22), Qt.AlignCenter, p_.fontMetrics().elidedText(self.ad, Qt.ElideRight, self.width() - 8))
+        p_.drawText(QRectF(70, 5, en, 19), Qt.AlignVCenter, p_.fontMetrics().elidedText(self.ad, Qt.ElideRight, en))
+        f.setPixelSize(10)
+        p_.setFont(f)
+        p_.setPen(QColor(r("#8b91ad")))
+        p_.drawText(QRectF(70, 23, en, 17), Qt.AlignVCenter, self.tur)
 
 
 class BuyukOrnek(QWidget):

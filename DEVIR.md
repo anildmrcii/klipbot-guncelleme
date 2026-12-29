@@ -23,6 +23,7 @@ Hepsini koş: test_cizgi amd yayin tema app olcek gorsel yeniden guncelle ekran 
 test_cizgi ekran görüntüsünü /tmp/build/ekran/ içine yazar; klasör yoksa oluştur.
 
 ## Kurallar
+- Kullanıcıya sormadan kendi kafana göre hiçbir şey ekleme ya da kaldırma (filtre, sınır, özellik, arayüz öğesi).
 - Uçtan uca test etmeden teslim etme; yarım iş yok.
 - Tasarımdan önce araştır. Sevilen stil: Movavi benzeri lacivert, renkli Tabler ikonları.
 - Videolarda emoji istenmiyor (kaldırıldı, geri ekleme).

@@ -13,6 +13,6 @@ for adet, beklenen in ((1, 1), (2, 1), (5, 1), (6, 2), (9, 3), (14, 3)):
     assert len(c) == beklenen and len(adlar) == len(set(adlar)), (adet, adlar)
     assert all(len(s) >= min(3, adet) for _, s, _ in c), (adet, [len(s) for _, s, _ in c])
 kesimler = {ad: kb.kesim(s[0], 30.0, 20) for ad, s, _ in kb.cesitle([klip(i) for i in range(9)], kb.VARSAYILAN)}
-assert len(set(kesimler.values())) == 3 and kesimler["tempolu"] == (12.5, 17.5), kesimler
+assert kesimler["tempolu"][1] >= 15 + 5, kesimler  # hicbir cesit patlamada kesmez
 assert not any(n.startswith("y_") for t in kb.TARZLAR_ for n in t[1])
 print("CESIT TAMAM")

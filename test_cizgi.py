@@ -77,7 +77,7 @@ z.yakinlastir(30)
 # gecis isareti Gecis sekmesini acar
 z.yakinlastir(60)
 QTest.mouseClick(z, Qt.LeftButton, pos=QPoint(int(z.x(z.baslangic(1)) - 1), z.y("video")[0] + z.y("video")[1] // 2))
-assert w.g_sekme.yigin.currentIndex() == 1 and w.secili == 1, (w.g_sekme.yigin.currentIndex(), w.secili)
+assert w.g_sekme.yigin.currentIndex() == 2 and w.secili == 1, (w.g_sekme.yigin.currentIndex(), w.secili)
 w.g_sekme.setCurrentIndex(0)
 # klavye: cizgi odaktayken Ctrl+Z
 w.activateWindow(); z.setFocus(); q.processEvents(); n = len(w.parcalar)
@@ -88,6 +88,7 @@ w.kurgu_ac("e"); q.processEvents()
 assert z.minimumWidth() <= w.g_kaydirma.viewport().width() and z.toplam() * z.px > 700
 assert w.g_oynat.oynat.source().toLocalFile().endswith("a.mp4")
 w.parcalar[1]["yazi_sure"] = 2.0; w.parcalar[1]["an"] = 3.0
+w.parcalar[0].update(olcek=130, kx=10, don=8, opak=90, doygunluk=40, sicaklik=20)
 # oynatma: cizgi ilerler ve sonraki parcaya gecer
 z.git(5.0); w.cizgi_oynat()
 son = time.time() + 20
@@ -102,6 +103,7 @@ w.grab().save("/tmp/build/ekran/cizgi.png")
 ad = w.kurgu_kaydet(sessiz=True)
 yeni = kb.proje_oku(ad)["parcalar"]
 assert any("an" in x for x in yeni) and any("yazi_sure" in x for x in yeni), yeni
+assert any(x.get("olcek") == 130 and x.get("doygunluk") == 40 for x in yeni), yeni
 (Path(T) / "is").mkdir()
 kb.render(ad, {**kb.ayarlar(), "muzik": False}, Path(T) / "is")
 assert (kb.VIDEOLAR / f"{ad}.mp4").stat().st_size > 100000
@@ -113,5 +115,19 @@ assert not any(n == "emoji" or n.startswith("e_") for n in (*kb.VURUS_ADLARI, *k
 assert [x["vurus"] for x in kb.proje_oku("eski")["parcalar"]] == ["sade", "sarsinti"]
 kb.render("eski", {**kb.ayarlar(), "muzik": False}, Path(T) / "is")
 assert (kb.VIDEOLAR / "eski.mp4").stat().st_size > 100000
+# gizlenen/susturulan katmanlarla da video uretilir, yazilar projede durur
+w.kurgu_ac(ad)
+for k in ("yazi", "yuz", "ses", "muzik", "fx"):
+    w.katman_degis(k, "kapali")
+ad2 = w.kurgu_kaydet(sessiz=True)
+kb.render(ad2, kb.ayarlar(), Path(T) / "is")
+assert (kb.VIDEOLAR / f"{ad2}.mp4").stat().st_size > 50000
+assert set(kb.proje_oku(ad2)["kapali"]) == {"yazi", "yuz", "ses", "muzik", "fx"} and any(x["yazi"] for x in kb.proje_oku(ad2)["parcalar"])
+# cesit dugmeleri
+for n in ("1-en-iyiler", "2-komik"):
+    shutil.copy(Path(T) / "editler" / "e.json", Path(T) / "editler" / f"g_Oyun_{n}.json")
+w.kurgu_ac("g_Oyun_1-en-iyiler")
+assert [d.text() for d in w.g_surumler if not d.isHidden()] == ["En iyiler", "Komik"]
+w.g_surumler[1].click(); assert w.kurgu_adi == "g_Oyun_2-komik"
 print("CIZGI TAMAM")
 os._exit(0)
