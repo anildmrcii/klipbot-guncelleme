@@ -27,8 +27,8 @@ VARSAYILAN = {
     "discord_token": "", "kaynak_kanal": "", "hedef_kanal": "", "boyut_mb": 100,
     "otomatik": False, "seviye": "otomatik",
     "rozet_yeri": "sag-alt", "hareketli_banner": True, "sohbet_goster": True, "fragman": True, "efekt": True, "oto_gonder": True, "kurallar": "",
-    "bicim": "dikey", "muzik": True, "muzik_ses": 30, "gecis": True, "gecis_sesi": True, "vurus_sesi": True,
-    "kamera_zoom": True, "yuz_tepkisi": True, "kanca_yazi": True,
+    "bicim": "dikey", "yazi_tipi": "", "muzik": True, "muzik_ses": 30, "gecis": True, "gecis_sesi": True, "vurus_sesi": True,
+    "kamera_zoom": True, "yuz_tepkisi": True,
     "fx_tekrar": True, "fx_kademe": True, "fx_parazit": True, "fx_sarsinti": True,
     "fx_buyutec": True, "fx_donenyuz": True, "fx_renkbar": True, "fx_negatif": True, "fx_ayna": True,
     "fx_yavaszum": True, "fx_donme": True, "fx_bulanik": True, "fx_piksel": True, "fx_siyahbeyaz": True, "fx_kirmizi": True, "fx_vinyet": True, "fx_cizgi": True, "fx_flas": True,
@@ -36,7 +36,7 @@ VARSAYILAN = {
 
 
 # Tek satirlik efektler: (anahtar, ad, sure, turler, tarif). turler: k=komik f=fail g=gergin a=aksiyon
-# tarif: "suzgec|suzgec" (her biri zaman araliginda acilir), "[..." grafik ya da "yazi:X"
+# tarif: "suzgec|suzgec" (her biri zaman araliginda acilir), "[..." grafik
 def _ust(donusum):  # goruntunun donusturulmus halini efekt suresince ustune koyar
     return "[{g}]split[a{n}][b{n}];[b{n}]" + donusum + "[t{n}];[a{n}][t{n}]overlay=enable='{ara}'[{c}]"
 
@@ -107,10 +107,6 @@ KATALOG = {
         ("spot", "Spot ışığı", 1.4, "g", "vignette=a=PI/2.1"),
         ("kayit", "Kayıt (REC)", 2.0, "k", "drawtext=fontfile=font.ttf:text=● REC:fontsize=64:fontcolor=red:borderw=4:x=48:y=60"),
     ],
-    "Yazı patlaması": [("y_" + a, m, 1.0, t, "yazi:" + m) for a, m, t in (
-        ("oha", "OHA!", "ka"), ("yokartik", "YOK ARTIK", "kf"), ("hayda", "HAYDA", "f"), ("gg", "GG", "a"),
-        ("efsane", "EFSANE", "a"), ("eyvah", "EYVAH", "g"), ("noluyor", "NOLUYOR?!", "kg"), ("kacti", "KAÇTI", "f"),
-        ("helal", "HELAL", "a"), ("yandik", "YANDIK", "gf"))],
 }
 EFEKTLER = {e[0]: e for liste in KATALOG.values() for e in liste}
 VARSAYILAN.update({"fx_" + x: True for x in EFEKTLER})
@@ -350,6 +346,131 @@ NVIDIA_PAKETLERI = (
      "69e3b98a4307d9981cdb9503e252a9c7d1d760ded838b5728db98b714ba97088", "cudnn64_9.dll"))
 ARAC_KILIDI = threading.Lock()
 
+# hazir paketler: commit sabit, icerik degismez. (klasor, adres, zipten alinacak dosyalar)
+PAKETLER = (
+    ("efektler/paket",  # 500 CC0 ses
+     "https://codeload.github.com/sat0oshi/free-sound-effects/zip/8bf25f5d6e7fd6b56fbed08f0e7381dfdabcfd1c",
+     r"[^/]+/sfx/([a-z]+/(?!click-tap-medium)[a-z0-9-]+\.mp3)"),  # click-tap-medium paket icinde bozuk
+    ("efektler/paket_katman",  # 25 CC0 isik sizmasi / film yanigi / glitch videosu
+     "https://codeload.github.com/tenlyra-ai/aiboom-light-leaks-film-burns-cc0/zip/7ac5b906181db7ea2261e57d4853ecc0af998c77",
+     r"[^/]+/docs/clips/[^/]+/([a-z0-9_]+\.mp4)"),
+)
+GECIS_KATEGORI = ("whooshes", "risers", "glitch", "stings", "camera")  # gecis sesi listesine; kalani vurus listesine
+# CC0 renk tablolari (ANVEAI/motion-pack); arsivi 180 MB oldugu icin tek tek iner
+RENK_ADRESI = "https://raw.githubusercontent.com/ANVEAI/motion-pack/33f36b3f1a3c69a12352cf2a55e29b446cfeb991/layers/looks/look."
+RENKLER = """arctic-white bleach-bypass bleach-soft blue-hour bw-blue-filter bw-green-filter bw-high-key bw-low-key bw-neutral
+ bw-orange-filter bw-red-filter bw-yellow-filter clean-commercial cross-process cyanotype day-for-night desert-heat dream-glow
+ faded-90s faded-film festive-gold film-anime-ink film-documentary film-drama film-horror film-noir film-period film-scifi
+ film-thriller food-warm golden-hour green-matrix high-key-beauty horror-cold lofi-polaroid matte-cool matte-warm monsoon-green
+ muted-earth neon-night neon-teal-pink newsprint overcast pastel security-cam selenium sepia sodium-street teal-orange-soft
+ teal-orange tobacco-wash two-strip vivid-pop""".split()
+# Google Fonts (OFL), hepsinde Turkce harfler var
+FONT_ADRESI = "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/"
+FONTLAR = {"Anton": "anton/Anton-Regular", "Bebas Neue": "bebasneue/BebasNeue-Regular",
+           "Archivo Black": "archivoblack/ArchivoBlack-Regular", "Bangers": "bangers/Bangers-Regular",
+           "Bungee": "bungee/Bungee-Regular", "Pacifico": "pacifico/Pacifico-Regular",
+           "Press Start 2P": "pressstart2p/PressStart2P-Regular", "VT323": "vt323/VT323-Regular",
+           "Nosifer": "nosifer/Nosifer-Regular", "Rubik Glitch": "rubikglitch/RubikGlitch-Regular",
+           "Poppins": "poppins/Poppins-Bold"}
+
+
+# OpenGameArt, CC0: patlama ve duman kareleri. Surum adresi olmadigi icin sha256 ile sabit
+PATLAMA = (
+    ("Free%20-%202D%20Explosion%20Animations.zip", "fc2ecde8b3c2714c549cb687a1741caa1f77e4ad62e43b0084f525a766662705",
+     {f"Patlama {n}": f"Free - 2D Explosion Animations/Half Sized/explosion {n}.png" for n in range(1, 5)}),
+    ("free%20explosion%20animations%202.zip", "69fdd3e4f43cc9d204edc34fb2d505a100c5a78f19c84e69d65f50acf3e44942",
+     {f"Patlama {n + 4}": f"Free Explosion Animations 2/Half Sized/{n}.png" for n in range(1, 5)}),
+    ("smokeParticleAssets.zip", "da9260580d0f6a522496d03783fc9f740f13faa70844b52fb8df90ea9b72cb7a",
+     {"Siyah duman": "PNG/Black smoke/", "Beyaz duman": "PNG/White puff/", "Patlama duman": "PNG/Explosion/",
+      "Flas": "PNG/Flash/", "Gaz bulutu": "PNG/Fart/"}),
+)
+
+
+def patlama_indir(bildir):
+    """Kareleri saydam videoya (.mov) cevirir; 8x8 sayfa ya da klasordeki kare dizisi."""
+    import hashlib, io, zipfile, yz
+    from PIL import Image
+    hedef = KOK / "efektler" / "paket_patlama"
+    if (hedef / "tamam").exists():
+        return
+    hedef.mkdir(parents=True, exist_ok=True)
+    for dosya, ozet, efektler in PATLAMA:
+        arsiv = hedef / "paket.zip"
+        yz.indir(f"https://opengameart.org/sites/default/files/{dosya}", arsiv, bildir)
+        try:
+            if hashlib.sha256(arsiv.read_bytes()).hexdigest() != ozet:
+                raise RuntimeError(f"{dosya} beklenen dosya degil")
+            with zipfile.ZipFile(arsiv) as z:
+                for ad, yol in efektler.items():
+                    cikti = ["-c:v", "qtrle", hedef / f"{ad}.mov"]
+                    if yol.endswith(".png"):
+                        (hedef / "sayfa.png").write_bytes(z.read(yol))
+                        calistir(["ffmpeg", "-v", "error", "-y", "-i", hedef / "sayfa.png",
+                                  "-vf", "untile=8x8,setpts=N/(42*TB)", "-r", "42", *cikti])
+                        continue
+                    kareler = [Image.open(io.BytesIO(z.read(u))).convert("RGBA")
+                               for u in sorted(z.namelist()) if u.startswith(yol) and u.endswith(".png")]
+                    en, boy = (max(k.size[i] for k in kareler) + 1 & ~1 for i in (0, 1))
+                    for n, k in enumerate(kareler):  # kareler farkli boyutta: ortalanir
+                        tuval = Image.new("RGBA", (en, boy))
+                        tuval.paste(k, ((en - k.width) // 2, (boy - k.height) // 2))
+                        tuval.save(hedef / f"kare{n:02}.png")
+                    calistir(["ffmpeg", "-v", "error", "-y", "-framerate", f"{len(kareler) / 1.2:.3f}",
+                              "-i", hedef / "kare%02d.png", *cikti])
+                    for n in range(len(kareler)):
+                        (hedef / f"kare{n:02}.png").unlink()
+        finally:
+            arsiv.unlink()
+            (hedef / "sayfa.png").unlink(missing_ok=True)
+    (hedef / "tamam").write_text("ok")
+
+
+def paket_indir():
+    """Hazir ses, gorsel efekt, renk ve yazi tipi paketlerini bir kere indirir. Elle secilir; otomatik kurgu kullanmaz."""
+    import zipfile, yz
+    (KOK / "efektler" / "turkce_meme").mkdir(parents=True, exist_ok=True)  # kullanicinin kendi sesleri
+    bildir = lambda ad, var, toplam: DURUM.update(model=f"Efekt paketleri indiriliyor (bir kere) · {var / 1e6:.0f} MB")
+    try:
+        for klasor, adres, desen in PAKETLER:
+            hedef = KOK / klasor
+            if (hedef / "tamam").exists():
+                continue
+            hedef.mkdir(parents=True, exist_ok=True)
+            arsiv = hedef / "paket.zip"
+            yz.indir(adres, arsiv, bildir)
+            try:
+                with zipfile.ZipFile(arsiv) as z:
+                    for u in z.namelist():
+                        m = re.fullmatch(desen, u)  # baska yol ya da tur yazilamaz
+                        if m:
+                            (hedef / m[1]).parent.mkdir(exist_ok=True)
+                            (hedef / m[1]).write_bytes(z.read(u))
+                (hedef / "tamam").write_text("ok")
+            finally:
+                arsiv.unlink()
+        tekler = [(KOK / "efektler" / "paket_renk" / f"{r}.cube", f"{RENK_ADRESI}{r}.cube") for r in RENKLER]
+        tekler += [(KOK / "efektler" / "yazi" / f"{ad}.ttf", f"{FONT_ADRESI}{yol}.ttf") for ad, yol in FONTLAR.items()]
+        for hedef, adres in tekler:
+            if not hedef.exists():
+                hedef.parent.mkdir(parents=True, exist_ok=True)
+                yz.indir(adres, hedef, bildir)  # yarim kalan .yarim olarak durur, tamamlaninca adi gelir
+        patlama_indir(bildir)
+    finally:
+        DURUM.update(model="")
+
+
+BUYUK_FONTLAR = ("Bangers", "Bebas Neue", "Bungee", "Nosifer")  # kucuk harfleri yok: "i" noktasiz I gibi cikar
+
+
+def yazi_metni(a, metin):
+    return metin.replace("i", "İ") if a.get("yazi_tipi") in BUYUK_FONTLAR else metin
+
+
+def yazi_tipi(a):
+    """Videoya basilacak yazi tipi: ayarda secilen inmisse o, yoksa sistemin kalin fontu."""
+    return next(p for p in (KOK / "efektler" / "yazi" / f"{a.get('yazi_tipi')}.ttf", Path("C:/Windows/Fonts/arialbd.ttf"),
+                            Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")) if p.exists())
+
 
 def paket_ac(paket, hedef):
     """Indirilen zip'ten exe/dll'leri alir. Anahtar dosya en son yazilir: o varsa kurulum tamdir."""
@@ -528,8 +649,11 @@ def ses_db(yol, bas, sure, adim=0.25):
 def kesim(k, sure, en_uzun):
     """Olayin kuruldugu yerden patlamaya ve tepkiye kadar (bas, son); cumle bolmez."""
     patlama = k.get("patlama", k["tepe"])
+    if k.get("tarz") == "tempolu":  # dogrudan vurus ani
+        bas = max(0.0, min(patlama - 2.5, sure - 5))
+        return bas, min(sure, bas + 5)
     bas = min(k.get("kurulum", patlama - 6), patlama - 2)
-    son = patlama + 3
+    son = patlama + (6 if k.get("tarz") == "komik" else 3)  # komikte tepki daha uzun
     for c_bas, c_son, _ in k.get("cumleler", ()):
         if c_bas < bas < c_son and bas - c_bas <= 4:
             bas = c_bas
@@ -707,6 +831,10 @@ def model_indir(deneme=5):
             yz.SEVIYE = ayarlar()["seviye"]
             yz.kur(KOK / "yapay_zeka", bildir)
             DURUM.update(model="")
+            try:
+                paket_indir()
+            except Exception as h:  # paket olmadan da program calisir; sonraki acilista yeniden dener
+                log("efekt paketi indirilemedi:", str(h)[:200])
             return True
         except Exception as h:  # internet koptu: kaldigi yerden surer
             log("yapay zeka indirilemedi:", str(h)[:200])
@@ -877,13 +1005,13 @@ def grupla(klipler):
     return {o: g for o, g in gruplar.items() if len(g) >= 2} or gruplar
 
 
-def sec(klipler, butce, parca):
+def sec(klipler, butce, parca, en_fazla=4):
     """Sirasi: ikinci en iyi, sonra zayiftan gucluye, final en iyi. Siradanlar elenir."""
     iyi = [k for k in klipler if k.get("tur") != "siradan"] or klipler
     secilen, toplam = [], 0.0
     for k in sorted(iyi, key=lambda k: -k["puan"]):
         bas, son = kesim(k, k["sure"], parca)
-        if not secilen or (len(secilen) < 4 and toplam + son - bas <= butce):
+        if not secilen or (len(secilen) < en_fazla and toplam + son - bas <= butce):
             secilen.append(k)
             toplam += son - bas
     if len(secilen) < 3:
@@ -891,17 +1019,24 @@ def sec(klipler, butce, parca):
     return [secilen[1]] + secilen[2:][::-1] + [secilen[0]]
 
 
-# her calismada ayni kliplerden uc farkli edit: (ad, one cikan turler, klip suresi carpani)
+# (ad, one cikan turler, klip suresi carpani)
 CESITLER = (("en-iyiler", (), 1.0), ("komik", ("komik", "fail"), 1.0), ("tempolu", ("aksiyon", "gergin"), 0.6))
 
 
 def cesitle(klipler, a):
-    """[(ad, secilen klipler, o edite ozel ayarlar)]. Klipler kopyalanir: bir editin secimi digerini bozmasin."""
+    """[(ad, secilen klipler, o edite ozel ayarlar)]. Bir an tek editte kullanilir; her edite en az 3 klip
+    dusmuyorsa daha az edit cikar."""
+    kalan = [k for k in klipler if k.get("tur") != "siradan"] or list(klipler)
+    adet = max(1, min(len(CESITLER), len(kalan) // 3))
     sonuc = []
-    for ad, turler, carpan in CESITLER:
+    for i, (ad, turler, carpan) in enumerate(CESITLER[:adet]):
         ayar = {**a, "klip_parca": max(6, round(a["klip_parca"] * carpan))}
-        adaylar = [{**k, "puan": k["puan"] + (3 if k.get("tur") in turler else 0)} for k in klipler]
-        sonuc.append((ad, sec(adaylar, a["en_uzun"] - 5, ayar["klip_parca"]), ayar))  # 5: kanca ve kapanis payi
+        adaylar = [{**k, "tarz": ad, "puan": k["puan"] + (3 if k.get("tur") in turler else 0)} for k in kalan]
+        pay = len(kalan) - 3 * (adet - 1 - i)  # sonraki editlere 3'er klip kalsin
+        secilen = sec(adaylar, a["en_uzun"] - 5, ayar["klip_parca"], min(4, pay))  # 5: kanca ve kapanis payi
+        sonuc.append((ad, secilen, ayar))
+        kullanilan = {k["yol"] for k in secilen}
+        kalan = [k for k in kalan if k["yol"] not in kullanilan]
     return sonuc
 
 
@@ -1010,10 +1145,7 @@ def ornek(alan, veri):
         calistir(["ffmpeg", "-v", "error", "-y", *girdi, "-filter_complex", ";".join(f) + f";[{son}]scale=360:640,format=yuv420p[o]",
                   "-map", "[o]", "-c:v", "libx264", "-preset", "ultrafast", kaynak])
     else:
-        font = next((p for p in (Path("C:/Windows/Fonts/arialbd.ttf"),
-                                 Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")) if p.exists()), None)
-        if font:
-            shutil.copy(font, klasor / "font.ttf")
+        shutil.copy(yazi_tipi({}), klasor / "font.ttf")
         a = {**ayarlar(), "bicim": "dikey", "kamera": "", "efekt": False, "kanca_yazi": False, "vurus_sesi": False}
         kaynak = klasor / f"{ad}.tmp.mp4"
         parca_kur({"yol": demo, "tepe": 0.4, "patlama": 0.4}, a, kaynak, ["-c:v", "libx264", "-preset", "ultrafast"], 0.0, 2.4,
@@ -1098,8 +1230,13 @@ SES_KLASORU = {"gecis": "efektler/gecis", "vurus": "efektler/ses"}  # kalicilar;
 
 def ses_listesi(tur):
     """Iceri aktarilan sesler, KOK'e gore yol."""
-    return [p.relative_to(KOK).as_posix() for k in (SES_KLASORU[tur], f"efektler/gecici/{tur}")
-            for p in sorted((KOK / k).glob("*.wav"))]
+    kendi = [p.relative_to(KOK).as_posix() for k in (SES_KLASORU[tur], f"efektler/gecici/{tur}")
+             for p in sorted((KOK / k).glob("*.wav"))]
+    ek = [] if tur == "gecis" else sorted((KOK / "efektler" / "turkce_meme").glob("*"))
+    ek += [p for p in sorted((KOK / "efektler" / "paket").glob("*/*.mp3"))
+           if (p.parent.name in GECIS_KATEGORI) == (tur == "gecis")]
+    return kendi + [p.relative_to(KOK).as_posix() for p in ek
+                    if p.suffix.lower() in (".mp3", ".wav", ".ogg", ".m4a")]
 
 
 def ses_ekle(veri, ad, tur, bas, sure, kalici):
@@ -1135,7 +1272,7 @@ OZEL_TURLERI = {".cube": None, ".3dl": None, ".mp4": "mov", ".mov": "mov", ".web
 
 
 def efekt_listesi():
-    return [p.relative_to(KOK).as_posix() for k in ("efektler/benim", "efektler/gecici/efekt")
+    return [p.relative_to(KOK).as_posix() for k in ("efektler/benim", "efektler/gecici/efekt", "efektler/paket_katman", "efektler/paket_patlama", "efektler/paket_renk")
             for p in sorted((KOK / k).glob("*")) if p.suffix.lower() in OZEL_TURLERI]
 
 
@@ -1415,6 +1552,11 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=
             ad_ = lut_kopyala(vurus, cikti.parent, f"oz{cikti.stem}_{n}")
             if OZEL_TURLERI[uzanti] is None:
                 f += [f"[{giris}]lut3d=file={ad_}:enable='{ara}'[{cikis}]"]
+            elif vurus.startswith("efektler/paket_katman/"):  # siyah zeminli isik: ekrani kaplar, screen ile karisir
+                f += [f"movie={ad_},trim=duration={z2 - z1:.3f},scale={W}:{H}:force_original_aspect_ratio=increase,"
+                      f"crop={W}:{H},setsar=1,format=gbrp,setpts=PTS-STARTPTS+{z1:.3f}/TB[oz{n}]",
+                      f"[{giris}]format=gbrp,setsar=1[ta{n}]",
+                      f"[ta{n}][oz{n}]blend=all_mode=screen:eof_action=pass:repeatlast=0:enable='{ara}',format=yuv420p[{cikis}]"]
             else:
                 resim = uzanti in (".png", ".jpg", ".jpeg")
                 sigma = f"{int(W * 0.6)}:-2" if resim else f"{W}:{H}:force_original_aspect_ratio=decrease"
@@ -1432,11 +1574,6 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=
             tur_, _, icerik = tarif.partition(":")
             if tarif.startswith("["):
                 f += tarif.format(g=giris, c=cikis, n=n, W=W, H=H, ara=ara, z=f"{z1:.3f}").split(";")
-            elif tur_ == "yazi":  # ekranin ortasinda titreyen buyuk yazi
-                metin = cikti.with_name(f"{cikti.stem}_{n}.txt")
-                metin.write_text(icerik, encoding="utf-8")
-                f += [f"[{giris}]drawtext=fontfile=font.ttf:textfile={metin.name}:expansion=none:fontsize=150:fontcolor=yellow:"
-                      f"borderw=12:bordercolor=black:x=(w-tw)/2+14*sin(t*45):y=h*0.56+10*cos(t*38):enable='{ara}'[{cikis}]"]
             else:
                 zincir = ",".join(x + (":" if "=" in x else "=") + f"enable='{ara}'" for x in tarif.split("|"))
                 f += [f"[{giris}]{zincir}[{cikis}]"]
@@ -1465,10 +1602,10 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=
               f"[g][qd]overlay=enable='between(t,{r1:.3f},{r1 + 1.3:.3f})'[gt]"]
     son_g = "gt" if tepki else "g"
     elle = bool(yazi)  # elle yazilan yazi bastan sona durur
-    yazi = (yazi or (k.get("kanca") or "" if vurus != "sade" and a["kanca_yazi"] else "")).replace("%", "")
+    yazi = (yazi or "").replace("%", "")  # yalniz kullanicinin yazdigi; otomatik baslik yersiz cikiyordu
     if yazi:
         metin = cikti.with_suffix(".txt")
-        metin.write_text(yazi, encoding="utf-8")
+        metin.write_text(yazi_metni(a, yazi), encoding="utf-8")
         sabit = elle or tur == "kanca"
         bitis = uz * 3 if sabit else z1 + 1.4
         basla = 0 if sabit else z1
@@ -1484,8 +1621,8 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=
     for i, (kim, mesaj) in enumerate(yorumlar):  # sohbet yorumlari patlamadan hemen sonra sirayla belirir
         satirlar = textwrap.wrap(mesaj, 34)
         ad_, metin = cikti.with_name(f"{cikti.stem}_k{i}.txt"), cikti.with_name(f"{cikti.stem}_y{i}.txt")
-        ad_.write_text(kim, encoding="utf-8")
-        metin.write_text("\n".join(satirlar), encoding="utf-8")
+        ad_.write_text(yazi_metni(a, kim), encoding="utf-8")
+        metin.write_text(yazi_metni(a, "\n".join(satirlar)), encoding="utf-8")
         y = (H - 520 if genis else 690) + i * 170
         an = min(t + 0.3 + i * 0.9, max(0.0, uz - 1.5))
         ortak_ = f"fontfile=font.ttf:expansion=none:box=1:boxcolor=black@0.7:boxborderw=14:x=44:enable='gte(t,{an:.3f})'"
@@ -1778,16 +1915,16 @@ YAZI_STILLERI = (
 )
 # tarz: (ad, efektler, filtre, yazi stili, vurus sesi)
 TARZLAR_ = (
-    ("Klasik yayın", ("kademe", "sarsinti", "tekrar", "buyutec", "superyakin", "nabiz", "y_oha"), "", 0, "darbe"),
-    ("Meme", ("donenyuz", "kizartma", "balikgozu", "y_yokartik", "y_noluyor", "ters"), "canli", 1, "boing"),
+    ("Klasik yayın", ("kademe", "sarsinti", "tekrar", "buyutec", "superyakin", "nabiz"), "", 0, "darbe"),
+    ("Meme", ("donenyuz", "kizartma", "balikgozu", "ters"), "canli", 1, "boing"),
     ("Sinema", ("yavaszum", "sinema", "vinyet", "uzaklas", "karartma", "genis", "spot", "tekrar"), "sinematik", 2, "darbe"),
-    ("Oyun", ("hedef", "glitch", "isikizi", "hizbulanik", "teldiz", "patlak", "y_gg", "y_efsane", "kayit"), "", 4, "arcade"),
+    ("Oyun", ("hedef", "glitch", "isikizi", "hizbulanik", "teldiz", "patlak", "kayit"), "", 4, "arcade"),
     ("Neon", ("mor", "neon", "gokkusagi", "firildak", "hayalet", "dortlu", "piksel"), "canli", 6, "lazer"),
     ("Nostalji", ("eskitv", "sepya", "vintage", "tarama", "kayanekran", "solgun", "siyahbeyaz", "kayit"), "vhs", 9, "sarma"),
-    ("Korku", ("kirmizi", "gece", "negatif", "titrekisik", "alarm", "deprem", "y_eyvah", "mavi"), "soguk", 5, "ters"),
-    ("Spor tekrarı", ("tekrar", "kademe", "spot", "hedef", "y_helal", "kontrast", "superyakin"), "canli", 3, "ding"),
-    ("Komik çizim", ("cizgi", "poster", "kabartma", "karakalem", "yagliboya", "y_hayda", "ayna", "icbukey"), "sicak", 7, "pop"),
-    ("Bozuk yayın", ("parazit", "kayma", "karincali", "glitch", "renkbar", "donuk", "bulanik", "egik", "y_kacti"), "", 8, "glitch"),
+    ("Korku", ("kirmizi", "gece", "negatif", "titrekisik", "alarm", "deprem", "mavi"), "soguk", 5, "ters"),
+    ("Spor tekrarı", ("tekrar", "kademe", "spot", "hedef", "kontrast", "superyakin"), "canli", 3, "ding"),
+    ("Komik çizim", ("cizgi", "poster", "kabartma", "karakalem", "yagliboya", "ayna", "icbukey"), "sicak", 7, "pop"),
+    ("Bozuk yayın", ("parazit", "kayma", "karincali", "glitch", "renkbar", "donuk", "bulanik", "egik"), "", 8, "glitch"),
 )
 # ritim: (ad, gecisler, gecis sesi, parca uzunlugu carpani, fragman efekti ("" = fragmansiz), vurus basi efekt, yuz tepkisi)
 RITIMLER = (
@@ -1851,7 +1988,8 @@ def plan_kur(klipler, a, kalip=None):
     _, gecisler, gses, carpan, fragman, adet, tepkili_mi = RITIMLER[kalip % len(RITIMLER)]
     parcalar, onceki, kullanilan = [], "sade", son_efektler()
     tepkili = random.choice([i for i, k in enumerate(klipler) if k.get("tur") == "komik"] or range(len(klipler)) or [0])
-    kendi_sesi = ses_listesi("vurus") or ses_listesi("gecis")  # kendi seslerini yuklediysen onlar calar
+    kendi_sesi = [x for x in ses_listesi("vurus") + ses_listesi("gecis")
+                  if not x.startswith(("efektler/paket/", "efektler/turkce_meme/"))]  # kendi yukledigin sesler calar
     gecis = lambda: random.choice(gecisler) if a["gecis"] else "oto"
     ortak = {"filtre": filtre, "stil": stil, "gses": "oto" if kendi_sesi or not a["gecis_sesi"] else gses}
     if a["fragman"] and fragman:
@@ -1875,8 +2013,8 @@ def plan_kur(klipler, a, kalip=None):
 def proje_oku(ad):
     proje = json.loads((KOK / "editler" / f"{ad}.json").read_text(encoding="utf-8"))
     for p in proje.get("parcalar", []):
-        if p.get("vurus"):  # emoji efektleri kaldirildi
-            p["vurus"] = "+".join(v for v in p["vurus"].split("+") if v != "emoji" and not v.startswith("e_")) or "sade"
+        if p.get("vurus"):  # emoji ve yazi efektleri kaldirildi
+            p["vurus"] = "+".join(v for v in p["vurus"].split("+") if v != "emoji" and not v.startswith(("e_", "y_"))) or "sade"
     return proje
 
 
@@ -1949,9 +2087,7 @@ def klip_havuzu(klipler):
 
 def render(ad, a, is_klasoru):
     """Kayitli kurguyu videoya cevirir: editler/<ad>.json -> editler/<ad>.mp4"""
-    font = next(p for p in (Path("C:/Windows/Fonts/arialbd.ttf"),
-                            Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")) if p.exists())
-    shutil.copy(font, is_klasoru / "font.ttf")
+    shutil.copy(yazi_tipi(a), is_klasoru / "font.ttf")
     import marka
     r = marka.rozet(marka_klasoru())
     if r:
@@ -2547,7 +2683,7 @@ def calis(saat=None, ek_linkler="", gonder=None, oyun=None, yayin=None, secili=N
             cikti = VIDEOLAR / f"{damga}_{ad}_{sira}-{cesit}.mp4"
             sure = edit_yap(secilen, ayar, cikti, is_klasoru, klipler, oyun)
             log(f"EDIT HAZIR: {cikti.name} ({sure:.0f} sn, {cikti.stat().st_size / 1e6:.0f} MB)")
-            nereye.append(teslim(a, cikti, f"**{oyun}** editi {sira}/3, {cesit} ({sure:.0f} sn, {len(secilen)} klip)", gonder))
+            nereye.append(teslim(a, cikti, f"**{oyun}** editi {sira}/{len(cesitler)}, {cesit} ({sure:.0f} sn, {len(secilen)} klip)", gonder))
     for eski in (KOK / "calisma").iterdir():  # indirilenler 3 gun sonra silinir
         if eski.is_dir() and time.time() - eski.stat().st_mtime > 3 * 86400:
             shutil.rmtree(eski, ignore_errors=True)

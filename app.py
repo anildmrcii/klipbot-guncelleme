@@ -1100,12 +1100,12 @@ class Pencere(QMainWindow):
             return [(f"{x}x", x) for x in kb.HIZLAR]
         if ad == "vurus":
             liste = [("Efektsiz" if x == "sade" else TEMEL_EFEKTLER.get(x, x.capitalize()), x) for x in kb.VURUS_ADLARI if x not in kb.EFEKTLER] + [(e[1], k) for k, e in kb.EFEKTLER.items()]
-            return liste + [(Path(x).stem, x) for x in kb.efekt_listesi()]
+            return liste + [(Path(x).stem, x) for x in kb.efekt_listesi() if "/paket_renk/" not in x]
         if ad == "gecis":
             return [("Otomatik", "oto"), ("Düz kesme", "kes")] + [(yazi, x) for _, g in kb.GECIS_GRUPLARI.values() for x, yazi in g.items()]
         if ad == "filtre":
-            return [("Filtresiz", "")] + [(FILTRE_ADLARI.get(x, x), x) for x in kb.FILTRELER] + [(Path(x).stem, x) for x in kb.efekt_listesi()]
-        sesler = [(Path(x).stem, x) for x in kb.ses_listesi("gecis" if ad == "gses" else "vurus")]
+            return [("Filtresiz", "")] + [(FILTRE_ADLARI.get(x, x), x) for x in kb.FILTRELER] + [(Path(x).stem, x) for x in kb.efekt_listesi() if kb.OZEL_TURLERI[Path(x).suffix.lower()] is None]
+        sesler = [(f"{Path(x).parent.name}: {Path(x).stem}", x) for x in kb.ses_listesi("gecis" if ad == "gses" else "vurus")]
         return [("Otomatik", "oto"), ("Sessiz", "yok")] + hazir_ses + sesler
 
     def parca_sec(self, i):
@@ -1546,9 +1546,9 @@ class Pencere(QMainWindow):
                             ("kamera", "Kamera kutusu (x,y,en,boy)"), ("rozet_yeri", "Logo yeri"), ("hareketli_banner", "Video sonunda hareketli banner"))),
         ("Discord", (("discord_token", "Bot anahtarı (kendin yapıştır, kimseyle paylaşma)"), ("kaynak_kanal", "Klip kanalı ID"),
                      ("hedef_kanal", "Editlerin gideceği kanal ID"), ("oto_gonder", "Editleri otomatik gönder"), ("boyut_mb", "Dosya sınırı (MB)"))),
-        ("Video çıktısı", (("bicim", "Biçim"), ("muzik", "Müzik"), ("muzik_ses", "Müzik düzeyi"), ("gecis", "Geçişler"),
+        ("Video çıktısı", (("bicim", "Biçim"), ("yazi_tipi", "Videodaki yazı tipi"), ("muzik", "Müzik"), ("muzik_ses", "Müzik düzeyi"), ("gecis", "Geçişler"),
                            ("gecis_sesi", "Geçiş sesi"), ("vurus_sesi", "Vuruş sesi"), ("fragman", "Başta kısa fragman"),
-                           ("sohbet_goster", "Sohbet mesajlarını göster"), ("kanca_yazi", "Açılış yazısı"))),
+                           ("sohbet_goster", "Sohbet mesajlarını göster"))),
     )
 
     def s_ayarlar(self):
@@ -1566,7 +1566,17 @@ class Pencere(QMainWindow):
             f.setSpacing(8)
             for ad, yazi in alanlar:
                 eski = kb.VARSAYILAN[ad]
-                if ad in ("rozet_yeri", "bicim"):
+                if ad == "yazi_tipi":
+                    g = QComboBox()
+                    g.addItem("Varsayılan")
+                    for baslik_, adlar in (("Başlık", ("Anton", "Bebas Neue", "Archivo Black")), ("Eğlenceli", ("Bangers", "Bungee")),
+                                           ("El yazısı", ("Pacifico",)), ("Oyun", ("Press Start 2P", "VT323")),
+                                           ("Korku ve glitch", ("Nosifer", "Rubik Glitch")), ("Sade", ("Poppins",))):
+                        g.addItem(f"— {baslik_} —")
+                        g.model().item(g.count() - 1).setEnabled(False)
+                        g.addItems(adlar)
+                    g.setCurrentText(a[ad] or "Varsayılan")
+                elif ad in ("rozet_yeri", "bicim"):
                     g = QComboBox()
                     g.addItems(list(kb.ROZET_YERLERI) if ad == "rozet_yeri" else ["dikey", "yatay"])
                     g.setCurrentText(a[ad])
@@ -1825,7 +1835,7 @@ class Pencere(QMainWindow):
         adimlar = [
             ("KlipBot'a hoş geldin", "KlipBot yayınlarını ve kliplerini izler, en iyi anları seçer, dikey kısa videolar hazırlar."),
             ("Nasıl çalışır", "1. Topla: Twitch ve Kick klipleri, geçmiş yayınlar, elle linkler.\n2. Anla: sesi dinler, kareleri ve sohbeti inceler.\n"
-                              "3. Kurgula: 3 farklı edit hazırlar.\n4. Teslim: Discord'a gönderir ya da masaüstündeki KlipBot klasörüne koyar."),
+                              "3. Kurgula: klip sayısına göre 1-3 farklı edit hazırlar.\n4. Teslim: Discord'a gönderir ya da masaüstündeki KlipBot klasörüne koyar."),
             ("Kanallar", "Twitch ve Kick kullanıcı adların."),
             ("İndirme", "Yapay zeka dosyaları büyüktür (birkaç GB). Arka planda iner; pencereyi kapatma."),
             ("Discord (isteğe bağlı)", "Editleri Discord'a göndermek istersen bot anahtarını Ayarlar > Discord'dan kendin gir."),
