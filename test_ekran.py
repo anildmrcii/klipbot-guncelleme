@@ -27,7 +27,7 @@ for boy in (1010, 660):  # buyuk pencereden kucuge donulebilmeli
 assert w.navlar["kurulum"].mapTo(w, __import__("PySide6").QtCore.QPoint(0, w.navlar["kurulum"].height())).y() <= w.height()
 assert app.edit_bilgisi(app.editler()[0]) == (8.0, 3.0, 1)
 
-w.git("kurgu")
+w.git("kurgu"); w.kurgu_ac("e")
 g = w.g_doseme["vurus"]
 d = next(g.itemAt(i).widget() for i in range(g.count()) if g.itemAt(i).widget().veri != "sade")
 d.click()

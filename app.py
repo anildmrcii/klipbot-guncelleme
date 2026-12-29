@@ -132,7 +132,7 @@ def arka_planda(*a, is_=None):
     if not KILIT.acquire(blocking=False):
         return False
     kb.DURUM.update(aktif=True, adim=0, yuzde=0, detay="başlıyor", sonuc="", bulunan=[], su_an=None,
-                    oyunlar=None, yayinlar=None, bolumler=None, son_edit=None, iptal=False, duraklat=False)
+                    oyunlar=None, yayinlar=None, bolumler=None, son_edit=None, kurgulanan=None, iptal=False, duraklat=False)
 
     def calistir():
         uyanik_tut(True)
@@ -382,6 +382,7 @@ class Pencere(QMainWindow):
         self.setCentralWidget(orta)
         self.menuler()
 
+        self.yigin.currentChanged.connect(self.hepsini_durdur)
         self.saat = QTimer(self)
         self.saat.timeout.connect(self.tik)
         self.saat.start(300)
@@ -392,6 +393,14 @@ class Pencere(QMainWindow):
         self.git("panel")
 
     # ---------- cerceve ----------
+    def hepsini_durdur(self, *_):
+        for o in self.findChildren(Oynatici):
+            o.oynat.pause()
+        if self.g_bekleyen:  # yuklenen klip hazir olunca calmaya baslamasin
+            self.g_bekleyen = (self.g_bekleyen[0], False)
+        self.ornek_ses.stop()
+        self.g_oynat_tusu.setText("▶ Oynat")
+
     def git(self, ad):
         self.navlar[ad].setChecked(True)
         self.yigin.setCurrentIndex([a for a, _ in SAYFALAR].index(ad))
@@ -515,7 +524,8 @@ class Pencere(QMainWindow):
         eski = kb.ayarlar().get("tema") or "Grafit"
         if ad != eski and self.sor(f"{ad} teması için program yeniden açılsın mı?"):
             self.ayar_yaz(tema=ad)
-            self.yeniden()
+            self.yeniden = True  # renkler acilista uygulanir
+            self.close()
         for a, d in self.tema_tuslari.items():
             d.setChecked(a == (kb.ayarlar().get("tema") or "Grafit"))
 
@@ -941,8 +951,7 @@ class Pencere(QMainWindow):
         self.a_bar.setValue(d["yuzde"])
         self.a_dur.setText("Devam et" if d.get("duraklat") else "Duraklat")
         self.a_dur.setEnabled(d["aktif"])
-        if self.yigin.currentWidget() is not self.yigin.widget(3):
-            self.a_oynat.oynat.pause()
+        if SAYFALAR[self.yigin.currentIndex()][0] != "analiz":
             return
         bulunan, su_an = list(d.get("bulunan") or []), d.get("su_an")
         imza = [(x["ad"], x["durum"]) for x in bulunan] + [su_an]
@@ -954,7 +963,8 @@ class Pencere(QMainWindow):
                     self.a_liste.setItem(i, j, QTableWidgetItem(t))
             if su_an is not None and su_an < len(bulunan):
                 self.a_liste.selectRow(su_an)
-                self.a_oynat.ac(bulunan[su_an]["yol"])
+                if self.a_oynat.oynat.playbackState() != QMediaPlayer.PlayingState:  # izlerken klip degismesin, kendi baslamasin
+                    self.a_oynat.ac(bulunan[su_an]["yol"], basla=False)
         try:
             with open(kb.KOK / "klipbot.log", "rb") as f:
                 f.seek(max(0, f.seek(0, 2) - 6000))
@@ -1091,7 +1101,16 @@ class Pencere(QMainWindow):
         for u_ in ulasim:
             u_.setStyleSheet("padding:4px 7px")
         self.g_program_oynat = ulasim[2]
-        program_kart = bolme(300, satir(etiket("Program", "altbaslik", False), None, guvenli), self.g_program,
+        self.g_bitmis = Oynatici(160)
+        self.g_bitmis.ses_cubugu.setFixedWidth(60)
+        self.g_bitmis.oynat.positionChanged.connect(self.bitmis_konumu)
+        self.g_bitmis.oynat.playbackStateChanged.connect(lambda _: self.program_guncelle())
+        self.g_bitmis_yer = None  # parcalarin videodaki yerleri; None: taslak onizleme
+        self.g_program_yigin = QStackedWidget()
+        self.g_program_yigin.addWidget(self.g_program)
+        self.g_program_yigin.addWidget(self.g_bitmis)
+        self.g_program_adi = etiket("Program", "altbaslik", False)
+        program_kart = bolme(300, satir(self.g_program_adi, None, guvenli), self.g_program_yigin,
                              satir(self.g_tc, None, *ulasim, None, self.g_sure, bosluk=3))
 
         # sag: inceleme sekmeleri
@@ -1485,6 +1504,68 @@ class Pencere(QMainWindow):
             self.g_kaynak_ekrani.koy(resim)
             self.g_program.koy(resim)
 
+    def aktif_oynatici(self):
+        return (self.g_bitmis if self.g_bitmis_yer else self.g_oynat).oynat
+
+    def bitmis_yukle(self):
+        """Acik editin videosu uretilmis ve kurgu degismemisse program ekraninda o oynar."""
+        yer = None
+        if self.kurgu_adi and not self.g_gecmis:
+            proje, yol = kb.proje_oku(self.kurgu_adi), kb.VIDEOLAR / f"{self.kurgu_adi}.mp4"
+            z = proje.get("zamanlar") or []
+            if yol.is_file() and len(z) == len(self.parcalar) and set(proje.get("kapali", ())) == self.g_zaman.kapali:
+                yer = z
+        self.g_bitmis_yer = yer
+        if yer:
+            self.g_bitmis.ac(yol, basla=False)
+        else:
+            self.g_bitmis.birak()
+        self.g_program_yigin.setCurrentIndex(int(bool(yer)))
+        self.g_program_adi.setText("Program · bitmiş" if yer else "Program · taslak")
+        self.g_program_adi.setToolTip("Bitmiş video oynuyor" if yer else "Efekt, geçiş ve sesleri görmek için Videoyu oluştur'a bas")
+
+    def bitmis_sar(self, i, ic, cal):
+        o, z = self.g_bitmis.oynat, self.g_zaman
+        uz = max(0.1, z.baslangic(i + 1) - z.baslangic(i))
+        if self.g_bitmis_yer[i]:
+            bas, sure = self.g_bitmis_yer[i]
+            o.setPosition(int((bas + min(1.0, ic / uz) * sure) * 1000))
+        self.g_oynat.oynat.pause()
+        (o.play if cal else o.pause)()
+        self.g_oynat_tusu.setText("❚❚ Durdur" if cal else "▶ Oynat")
+
+    def bitmis_konumu(self, ms):
+        o, z = self.g_bitmis.oynat, self.g_zaman
+        if not self.g_bitmis_yer or o.playbackState() != QMediaPlayer.PlayingState:
+            return
+        for i, yer in reversed(list(enumerate(self.g_bitmis_yer))):
+            if yer and ms / 1000 >= yer[0]:
+                uz = z.baslangic(i + 1) - z.baslangic(i)
+                z.konum = z.baslangic(i) + min(1.0, (ms / 1000 - yer[0]) / max(0.1, yer[1])) * uz
+                break
+        z.update()
+        self.saati_yaz()
+        self.program_guncelle()
+        self.g_kaydirma.ensureVisible(int(z.x(z.konum)), 0, 60, 0)
+
+    def kurgu_tik(self):
+        """Kurgu asamasinda o an islenen edit ve parca zaman cizgisinde gosterilir."""
+        d = kb.DURUM
+        ad, i = d.get("kurgulanan"), d.get("parca")
+        if not d["aktif"] or not ad or i is None or self.g_gecmis:
+            return
+        if SAYFALAR[self.yigin.currentIndex()][0] != "kurgu" or self.imza.get("kurgu") == (ad, i):
+            return
+        if self.kurgu_adi != ad:
+            self.y_kurgu()
+            self.kurgu_ac(ad)
+        if i < len(self.parcalar):
+            self.imza["kurgu"] = (ad, i)
+            self.g_zaman.konum = self.g_zaman.baslangic(i)
+            self.parca_sec(i)
+            self.konuma_git(self.g_zaman.konum, cal=False)
+            self.g_zaman.update()
+
     def program_guncelle(self):
         """Program ve kaynak ekranlarinin yazi/yuz kutusu bilgisini tazeler."""
         a = kb.ayarlar()
@@ -1523,7 +1604,7 @@ class Pencere(QMainWindow):
         kod = lambda s: f"{int(s // 60):02d}:{int(s % 60):02d}:{int(s * 60) % 60:02d}"
         self.g_tc.setText(kod(self.g_zaman.konum))
         self.g_sure.setText(kod(self.g_zaman.toplam()))
-        self.g_program_oynat.setText("❚❚" if self.g_oynat.oynat.playbackState() == QMediaPlayer.PlayingState else "▶")
+        self.g_program_oynat.setText("❚❚" if self.aktif_oynatici().playbackState() == QMediaPlayer.PlayingState else "▶")
         self.g_program.aile = self.yazi_aile(a.get("yazi_tipi") or "")
         self.g_kaynak_ekrani.update()
         self.g_program.update()
@@ -1604,6 +1685,8 @@ class Pencere(QMainWindow):
         kume = self.g_zaman.kapali if ne == "kapali" else self.g_zaman.kilitli
         kume.symmetric_difference_update({kat})
         self.g_zaman.update()
+        if ne == "kapali":
+            self.bitmis_yukle()
         self.program_guncelle()
 
     def isaret_koy(self):
@@ -1644,7 +1727,7 @@ class Pencere(QMainWindow):
 
     def seviye_goster(self):
         deger = 0.0
-        if self.parcalar and self.g_oynat.oynat.playbackState() == QMediaPlayer.PlayingState:
+        if self.parcalar and self.aktif_oynatici().playbackState() == QMediaPlayer.PlayingState:
             i, ic = self.g_zaman.parca_at(self.g_zaman.konum)
             p = self.parcalar[i]
             db = self.seviyeler.get(p.get("klip")) or []
@@ -1733,10 +1816,14 @@ class Pencere(QMainWindow):
         self.g_zaman.muzik = "kendi müziğin" if var else ""
         self.g_zaman.adlar = {**{k: e[1] for k, e in kb.EFEKTLER.items()}, **TEMEL_EFEKTLER}
         self.doseme_doldur()
+        taslak = [x for x in adlar if not (kb.VIDEOLAR / f"{x}.mp4").is_file()]
         if self.kurgu_adi in adlar:
             self.g_edit.setCurrentText(self.kurgu_adi)
-        elif adlar:
-            self.kurgu_ac(adlar[0])
+        elif taslak:
+            self.kurgu_ac(taslak[0])
+        else:  # bitmis editler listeden secilerek acilir
+            self.g_edit.setPlaceholderText("Edit seç")
+            self.g_edit.setCurrentIndex(-1)
 
     def kural_kaydet(self):
         self.ayar_yaz(kurallar=self.g_kural.toPlainText().strip())
@@ -1763,6 +1850,7 @@ class Pencere(QMainWindow):
         self.parca_sec(0)
         self.yazi_listeleri()
         self.surum_tuslari()
+        self.bitmis_yukle()
         self.u_proje.setText(f"{ad} · 1080×1920 · 60 fps" if kb.ayarlar()["bicim"] == "dikey" else f"{ad} · 1920×1080 · 60 fps")
         en = self.g_kaydirma.viewport().width() - Zaman.SOL - 30  # proje cizgiye sigsin
         self.g_olcek.setValue(int(en / max(1.0, self.g_zaman.toplam())))
@@ -1843,6 +1931,8 @@ class Pencere(QMainWindow):
         self.g_gecmis.append((json.dumps(self.parcalar), self.secili, anahtar))
         del self.g_gecmis[:-100]
         self.g_ileri.clear()
+        if self.g_bitmis_yer:
+            QTimer.singleShot(0, self.bitmis_yukle)
 
     def _gecmisten(self, al, koy):
         if al:
@@ -1929,7 +2019,10 @@ class Pencere(QMainWindow):
             return
         i, ic = self.g_zaman.parca_at(sn)
         p, o = self.parcalar[i], self.g_oynat.oynat
-        cal = o.playbackState() == QMediaPlayer.PlayingState if cal is None else cal
+        cal = self.aktif_oynatici().playbackState() == QMediaPlayer.PlayingState if cal is None else cal
+        if self.g_bitmis_yer:
+            self.program_guncelle()
+            return self.bitmis_sar(i, ic, cal)
         self.g_calan = i
         self.program_guncelle()
         yol = kb.KOK / "editler" / "klipler" / p["klip"]
@@ -1960,7 +2053,7 @@ class Pencere(QMainWindow):
         o.setPosition(ms)
 
     def cizgi_oynat(self):
-        o = self.g_oynat.oynat
+        o = self.aktif_oynatici()
         if o.playbackState() == QMediaPlayer.PlayingState:
             o.pause()
             return self.g_oynat_tusu.setText("▶ Oynat")
@@ -1975,6 +2068,8 @@ class Pencere(QMainWindow):
         if o.playbackState() != QMediaPlayer.PlayingState or self.g_bekleyen or not 0 <= self.g_calan < len(self.parcalar):
             return
         p = self.parcalar[self.g_calan]
+        if ms / 1000 < p["bas"] - 1:  # sarma yutulmus: yeniden sar, yoksa cizgi parca basinda bekler
+            return o.setPosition(int(p["bas"] * 1000))
         if ms / 1000 >= p["son"]:
             if self.g_calan + 1 >= len(self.parcalar):
                 o.pause()
@@ -2014,6 +2109,8 @@ class Pencere(QMainWindow):
         ad = self.kurgu_kaydet(sessiz=True)
         if ad:
             self.g_oynat.birak()
+            self.g_bitmis_yer = None
+            self.g_bitmis.birak()  # Windows acik dosyanin ustune yazdirmaz
             self.baslat(ad, is_=kb.olustur)
 
     def ses_ekle(self):
@@ -2048,7 +2145,7 @@ class Pencere(QMainWindow):
         self.e_izgara = QGridLayout(izgara)
         self.e_izgara.setContentsMargins(0, 0, 0, 0)
         self.e_izgara.setSpacing(14)
-        for i in range(3):
+        for i in range(4):
             self.e_izgara.setColumnStretch(i, 1)
         self.edit_kartlari = []
         ekle(v, self.e_bos, izgara, None)
@@ -2068,7 +2165,7 @@ class Pencere(QMainWindow):
             v.setContentsMargins(10, 10, 10, 12)
             v.setSpacing(8)
             k.yol = yol
-            k.resim = Resim(330, n, sag=f"{int(sure) // 60:02d}:{int(sure) % 60:02d}" if sure else "", oynat=True)
+            k.resim = Resim(200, n, sag=f"{int(sure) // 60:02d}:{int(sure) % 60:02d}" if sure else "", oynat=True)
             k.resim.koy(kapak(yol))
             k.resim.tiklandi.connect(lambda p=yol: self.oynat_penceresi(p))
             ad = etiket(x["ad"], "altbaslik", False)
@@ -2086,7 +2183,7 @@ class Pencere(QMainWindow):
             ekle(v, k.resim, bas, etiket(f"{adet} parça" if adet else "Proje dosyası yok", "soluk"),
                  satir(duzenle, dugme("Discord'a gönder", lambda p=yol: self.gonder(p), "ana"), diger, bosluk=8))
             self.edit_kartlari.append(k)
-            self.e_izgara.addWidget(k, n // 3, n % 3)
+            self.e_izgara.addWidget(k, n // 4, n % 4)
         self.e_bos.setVisible(not liste)
 
     def edit_sec(self, ad):
@@ -2139,6 +2236,8 @@ class Pencere(QMainWindow):
     def edit_sil(self, p):
         if self.sor(f"'{p.stem}' kalıcı olarak silinsin mi?"):
             self.birak()
+            self.g_bitmis_yer = None
+            self.g_bitmis.birak()
             try:
                 for dosya in (p, kb.KOK / "editler" / f"{p.stem}.json"):
                     dosya.unlink(missing_ok=True)
@@ -2723,11 +2822,14 @@ class Pencere(QMainWindow):
             pass
         self.kaynak_tik()
         self.analiz_tik()
+        self.kurgu_tik()
         if not self.k_tusu.isEnabled():
             self.paket_durumu()
         if self.imza.get("aktif") and not aktif:  # is bitti: acik sayfa tazelensin
             if d.get("son_edit") and not self.g_gecmis:  # yeni edit Kurgu'da acilir; kaydedilmemis is ezilmez
                 self.kurgu_ac(d["son_edit"])
+            else:
+                self.bitmis_yukle()
             yenile = getattr(self, "y_" + SAYFALAR[self.yigin.currentIndex()][0], None)
             if yenile:
                 yenile()

@@ -129,5 +129,7 @@ for n in ("1-en-iyiler", "2-komik"):
 w.kurgu_ac("g_Oyun_1-en-iyiler")
 assert [d.text() for d in w.g_surumler if not d.isHidden()] == ["En iyiler", "Komik"]
 w.g_surumler[1].click(); assert w.kurgu_adi == "g_Oyun_2-komik"
+z = kb.proje_oku(ad2)["zamanlar"]
+assert len(z) == len(kb.proje_oku(ad2)["parcalar"]) and z[0][0] == 0 and all(x and x[1] > 0 for x in z) and z == sorted(z), z
 print("CIZGI TAMAM")
 os._exit(0)

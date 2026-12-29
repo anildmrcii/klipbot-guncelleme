@@ -1942,7 +1942,7 @@ def vurusa_oturt(sureler, gecisler, aralik, faz):
     return yeni
 
 
-def birlestir(parcalar, cikti, a, kodek, gecis=0.3, turler_=(), secimler=(), sesler=()):
+def birlestir(parcalar, cikti, a, kodek, gecis=0.3, turler_=(), secimler=(), sesler=(), zaman=None):
     if not a["gecis"]:
         gecis = 0.04  # duz kesme
     secimler = list(secimler) or ["oto"] * len(parcalar)  # her parcaya hangi gecisle girilecek
@@ -1978,6 +1978,11 @@ def birlestir(parcalar, cikti, a, kodek, gecis=0.3, turler_=(), secimler=(), ses
             if ses != "yok":
                 anlar.append((toplam - d, ses, tip))
         v, s, toplam = f"v{i}", f"s{i}", toplam + sureler[i] - d
+    if zaman is not None:  # her girdinin videodaki (baslangic, sure)
+        yer = 0.0
+        for i, uz in enumerate(sureler):
+            zaman.append((round(yer, 3), round(uz, 3)))
+            yer += uz - (gecisler[i + 1] if i + 1 < len(sureler) else 0)
     if muzik:
         log("muzik:", muzik.name)
         girdi += ["-stream_loop", "-1", "-i", muzik]
@@ -2257,6 +2262,7 @@ def render(ad, a, is_klasoru):
         if "fx" in kapali:
             p["vses"] = p["gses"] = "yok"
     kodek, ciktilar, secimler, gsesler = kodlayici(), [], [], []
+    yapilan, zaman = [], []
     for i, p in enumerate(proje["parcalar"]):
         meta = proje["havuz"][p["klip"]]
         k = {**meta, "yol": KOK / "editler" / "klipler" / p["klip"], "ses": p["ses"]}
@@ -2273,6 +2279,7 @@ def render(ad, a, is_klasoru):
                       p.get("hiz", 1.0), p.get("filtre", ""), p.get("yazi", ""), p.get("vses", "oto"),
                       [meta["sohbet"][n][1:] for n in p.get("yorum", [])], p.get("stil", 0), p, p.get("anim", "pop"))
             ciktilar.append(hedef)
+            yapilan.append(i)
             secimler.append(p.get("gecis", "oto"))
             gsesler.append(p.get("gses", "oto"))
         except Exception as h:
@@ -2286,6 +2293,7 @@ def render(ad, a, is_klasoru):
         hazirla(outro, is_klasoru / "kapanis.mp4", a, kodek)
     else:
         kapanis_kur(a, is_klasoru / "kapanis.mp4", kodek)
+    onde = int(intro.exists())
     if intro.exists():
         ciktilar.insert(0, hazirla(intro, is_klasoru / "intro.mp4", a, kodek))
         secimler.insert(0, "oto")
@@ -2293,8 +2301,10 @@ def render(ad, a, is_klasoru):
     VIDEOLAR.mkdir(parents=True, exist_ok=True)
     cikti = VIDEOLAR / f"{ad}.mp4"
     sure = birlestir(ciktilar + [is_klasoru / "kapanis.mp4"], cikti, a, kodek,
-                     turler_=[p["tur"] for p in proje["parcalar"]], secimler=secimler + ["oto"], sesler=gsesler + ["oto"])
-    proje_yaz(ad, {**proje_oku(ad), "sure": round(sure, 1)})
+                     turler_=[p["tur"] for p in proje["parcalar"]], secimler=secimler + ["oto"], sesler=gsesler + ["oto"], zaman=zaman)
+    yerler = dict(zip(yapilan, zaman[onde:]))
+    proje_yaz(ad, {**proje_oku(ad), "sure": round(sure, 1),
+                  "zamanlar": [yerler.get(n) for n in range(len(proje["parcalar"]))]})
     return sure
 
 
@@ -2327,6 +2337,7 @@ def edit_yap(klipler, a, cikti, is_klasoru, havuz=None, oyun=""):
     kalip = kalip_sec()
     log("edit kalıbı:", kalip_adi(kalip))
     proje_yaz(cikti.stem, {"oyun": oyun, "kalip": kalip, "parcalar": plan_kur(klipler, a, kalip), "havuz": klip_havuzu(havuz or klipler)})
+    DURUM.update(kurgulanan=cikti.stem, parca=None)
     return render(cikti.stem, a, is_klasoru)
 
 

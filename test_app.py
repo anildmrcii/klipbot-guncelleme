@@ -27,7 +27,7 @@ S = Path("/tmp/build/ekran"); S.mkdir(exist_ok=True)
 for ad, _ in app.SAYFALAR:
     w.git(ad); [ (q.processEvents(), time.sleep(0.05)) for _ in range(8) ]; w.grab().save(str(S / f"{ad}.png"))
 # 4) kurgu duzenle -> yeni surum
-w.git("kurgu"); w.parca_sec(1); w.parca_yaz("yazi", "YENI"); w.parca_tasi(-1); ad = w.kurgu_kaydet()
+w.git("kurgu"); w.kurgu_ac(next(x["ad"] for x in app.editler() if x["proje"])); w.parca_sec(1); w.parca_yaz("yazi", "YENI"); w.parca_tasi(-1); ad = w.kurgu_kaydet()
 p = kb.proje_oku(ad)["parcalar"]; assert p[0]["yazi"] == "YENI" and ad.endswith("_v2"), p
 w.asistan(); q.processEvents(); w._asistan.grab().save(str(S / "asistan.png"))
 # 5) ayar formu: bozuk anahtar kaydedilmez
