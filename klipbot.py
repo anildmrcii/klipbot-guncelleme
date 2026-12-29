@@ -27,7 +27,7 @@ VARSAYILAN = {
     "discord_token": "", "kaynak_kanal": "", "hedef_kanal": "", "boyut_mb": 100,
     "otomatik": False, "seviye": "otomatik",
     "rozet_yeri": "sag-alt", "hareketli_banner": True, "sohbet_goster": True, "fragman": True, "efekt": True, "oto_gonder": True, "kurallar": "",
-    "bicim": "dikey", "yazi_tipi": "", "muzik": True, "muzik_ses": 30, "gecis": True, "gecis_sesi": True, "vurus_sesi": True,
+    "tema": "Grafit", "bicim": "dikey", "yazi_tipi": "", "muzik": True, "muzik_ses": 30, "gecis": True, "gecis_sesi": True, "vurus_sesi": True,
     "kamera_zoom": True, "yuz_tepkisi": True,
     "fx_tekrar": True, "fx_kademe": True, "fx_parazit": True, "fx_sarsinti": True,
     "fx_buyutec": True, "fx_donenyuz": True, "fx_renkbar": True, "fx_negatif": True, "fx_ayna": True,
