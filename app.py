@@ -1466,6 +1466,25 @@ class Pencere(QMainWindow):
                 return self.uyar(f"Sesler eklenemedi: {h}")
             self.uyar(f"{n} ses eklendi. Kurgu > Ses sekmesinde görünür.")
 
+    def ses_klasoru(self):
+        yol = QFileDialog.getExistingDirectory(self, "Ses klasörü")
+        if not yol:
+            return
+        try:
+            n = kb.ses_klasoru_bagla(Path(yol).as_posix())
+        except OSError as h:
+            return self.uyar(f"Klasör eklenemedi: {h}")
+        self.genis_doldur()
+        self.uyar(f"{n} ses bağlandı. Kurgu > Ses sekmesinde arayabilirsin." if n else "Bu klasörde ses dosyası yok.")
+
+    def ses_klasoru_sil(self):
+        try:
+            kb.ses_klasoru_bagla("")
+        except OSError as h:
+            return self.uyar(f"Kaldırılamadı: {h}")
+        self.genis_doldur()
+        self.uyar("Bağlantı kaldırıldı; dosyaların yerinde duruyor.")
+
     def marka_video(self, ad):
         yol, _ = QFileDialog.getOpenFileName(self, "Video seç", "", "Video (*.mp4 *.mov *.mkv *.webm)")
         if not yol:
@@ -2791,6 +2810,8 @@ class Pencere(QMainWindow):
              etiket("Hazır paketler", "altbaslik"), self.k_paketler(),
              etiket("Türkçe meme sesleri telifli olabildiği için programla gelmez; kendi klasörünü bir kerede ekleyebilirsin.", "soluk"),
              satir(dugme("Meme sesi klasörü ekle", self.meme_klasoru), None),
+             etiket("Büyük bir ses paketin varsa (örneğin Sonniss) klasörünü bağla: kopyalanmaz, Kurgu > Ses aramasında çıkar ve yapay zekâ da seçer.", "soluk"),
+             satir(dugme("Ses klasörü ekle", self.ses_klasoru), dugme("Klasör bağlantısını kaldır", self.ses_klasoru_sil), None),
              etiket("Giriş ve çıkış videosu", "altbaslik"),
              etiket("Seçtiğin video her editin başına ya da sonuna eklenir. Çıkış videosu hazır kapanış kartının yerine geçer.", "soluk"),
              satir(dugme("Giriş videosu seç", lambda: self.marka_video("intro")), dugme("Çıkış videosu seç", lambda: self.marka_video("outro")),

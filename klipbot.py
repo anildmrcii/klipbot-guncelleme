@@ -27,7 +27,7 @@ VARSAYILAN = {
     "discord_token": "", "kaynak_kanal": "", "hedef_kanal": "", "boyut_mb": 100,
     "otomatik": False, "seviye": "otomatik",
     "rozet_yeri": "sag-alt", "hareketli_banner": True, "sohbet_goster": True, "fragman": True, "efekt": True, "oto_gonder": True, "kurallar": "",
-    "tema": "Grafit", "paket_kapali": "", "bicim": "dikey", "yazi_tipi": "", "muzik": True, "muzik_ses": 30, "gecis": True, "gecis_sesi": True, "vurus_sesi": True,
+    "tema": "Grafit", "paket_kapali": "", "ses_klasoru": "", "bicim": "dikey", "yazi_tipi": "", "muzik": True, "muzik_ses": 30, "gecis": True, "gecis_sesi": True, "vurus_sesi": True,
     "kamera_zoom": True, "yuz_tepkisi": True,
     "fx_tekrar": True, "fx_kademe": True, "fx_parazit": True, "fx_sarsinti": True,
     "fx_buyutec": True, "fx_donenyuz": True, "fx_renkbar": True, "fx_negatif": True, "fx_ayna": True,
@@ -466,11 +466,29 @@ def _genis(kok):
                         if p.suffix.lower() in (".wav", ".ogg", ".mp3", ".m4a", ".flac")))
 
 
+@functools.lru_cache(2)
+def _klasor_sesleri(klasor):
+    return tuple(sorted((p.relative_to(klasor).as_posix(), p.as_posix()) for p in Path(klasor).rglob("*")
+                        if p.suffix.lower() in (".wav", ".ogg", ".mp3", ".m4a", ".flac")))
+
+
 def ses_genis(tur):
-    """Buyuk ses kutuphanesi; gecis sesi adindan anlasilir."""
-    if not (KOK / "efektler" / "genis" / "tamam").exists():
-        return []
-    return [x for x in _genis(KOK) if bool(GENIS_GECIS.search(x)) == (tur == "gecis")]
+    """Buyuk ses kutuphanesi ve baglanan ses klasoru (tam yolla, kopyalanmaz); gecis sesi adindan anlasilir."""
+    gecis = tur == "gecis"
+    sonuc = [x for x in _genis(KOK) if bool(GENIS_GECIS.search(x)) == gecis] if (KOK / "efektler" / "genis" / "tamam").exists() else []
+    klasor = ayarlar()["ses_klasoru"]
+    if klasor and Path(klasor).is_dir():  # disk cikariliysa liste bos kalir
+        sonuc += [tam for ad, tam in _klasor_sesleri(klasor) if bool(GENIS_GECIS.search(ad)) == gecis]
+    return sonuc
+
+
+def ses_klasoru_bagla(klasor):
+    """Klasoru kaydeder ("" = baglantiyi kaldir); bulunan ses sayisi."""
+    _klasor_sesleri.cache_clear()
+    n = len(_klasor_sesleri(klasor)) if klasor else 0
+    if n or not klasor:
+        kaydet({**ayarlar(), "ses_klasoru": klasor})
+    return n
 
 
 def meme_ekle(klasor):
@@ -510,9 +528,11 @@ def ses_sec(secim):
         return meme[secim]
     if secim not in SES_TURLERI:
         return None
-    aday = [x for x in ses_listesi("vurus") if re.search(SES_TURLERI[secim], x, re.I)
-            and not re.search("BB_|drum(?!roll)|loop|music|/pads/", x, re.I)]  # muzik ornekleri efekt degil
-    secili = [x for x in aday if x.startswith("efektler/paket/")]  # ayiklanmis kucuk paket once
+    kok = ayarlar()["ses_klasoru"]
+    ic = lambda x: Path(x).relative_to(kok).as_posix() if Path(x).is_absolute() else x  # ust klasor adlari eslesmesin
+    aday = [x for x in ses_listesi("vurus") if re.search(SES_TURLERI[secim], ic(x), re.I)
+            and not re.search("BB_|drum(?!roll)|loop|music|(^|/)pads/", ic(x), re.I)]  # muzik ornekleri efekt degil
+    secili = [x for x in aday if x.startswith("efektler/paket/") or Path(x).is_absolute()]  # ayiklanmis paket ve senin klasorun once
     return random.choice(secili or aday) if aday else None
 
 
@@ -2350,7 +2370,7 @@ def plan_kur(klipler, a, kalip=None):
     parcalar, onceki, kullanilan = [], "sade", son_efektler()
     tepkili = random.choice([i for i, k in enumerate(klipler) if k.get("tur") == "komik"] or range(len(klipler)) or [0])
     kendi_sesi = [x for x in ses_listesi("vurus") + ses_listesi("gecis")
-                  if not x.startswith(("efektler/paket/", "efektler/genis/", "efektler/turkce_meme/"))]  # kendi yukledigin sesler calar
+                  if not x.startswith(("efektler/paket/", "efektler/genis/", "efektler/turkce_meme/")) and not Path(x).is_absolute()]  # kendi yukledigin sesler calar
     gecis = lambda: random.choice(gecisler) if a["gecis"] else "oto"
     ortak = {"filtre": filtre, "stil": stil, "gses": "oto" if kendi_sesi or not a["gecis_sesi"] else gses}
     if a["fragman"] and fragman:
