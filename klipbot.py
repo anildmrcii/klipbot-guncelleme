@@ -482,6 +482,8 @@ def sonniss_indir(bildir, inenler=None):
             if bizim:
                 arsiv = hedef / "paket.zip"
                 yz.indir(adres, arsiv, bildir)
+            if not zipfile.is_zipfile(arsiv):  # sunucu zip yerine bot denetimi sayfasi dondurebilir
+                raise RuntimeError("sunucu dosya yerine sayfa döndü (bot denetimi)")
             with zipfile.ZipFile(arsiv) as z:
                 for u in z.infolist():
                     parcalar = u.filename.split("/")  # ".." ve surucu adi yok: klasorun disina yazilamaz
@@ -641,7 +643,15 @@ def patlama_indir(bildir, klasor="paket_patlama", paketler=None):
     (hedef / "tamam").write_text("ok")
 
 
+PAKET_KILIDI = threading.Lock()  # acilista ve dugmeden ayni anda iki indirme ayni dosyaya yazmasin
+
+
 def paket_indir():
+    with PAKET_KILIDI:  # ikinci cagri birincinin bitmesini bekler, sonra eksik kalani kontrol eder
+        _paket_indir()
+
+
+def _paket_indir():
     """Hazir ses, gorsel efekt, renk ve yazi tipi paketlerini bir kere indirir. Model ses ve animasyon secer; gerisi elle."""
     import zipfile, yz
     (KOK / "efektler" / "turkce_meme").mkdir(parents=True, exist_ok=True)  # kullanicinin kendi sesleri

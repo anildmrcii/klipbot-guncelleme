@@ -59,4 +59,15 @@ try:
 except RuntimeError as h:
     assert "beklenen dosya degil" in str(h), h
 assert not list((kb.KOK / "efektler/test_patlama").iterdir()), list((kb.KOK / "efektler/test_patlama").iterdir())
+# sunucu zip yerine sayfa dondururse acik mesaj; ayni anda iki cagri tek seferde calisir
+def sayfa(url, hedef, bildir):
+    hedef.write_bytes(b"<html>challenge</html>")
+sys.modules["yz"] = types.SimpleNamespace(indir=sayfa)
+kb.KOK = Path(tempfile.mkdtemp())  # temiz klasor: onceki testin tamam isaretleri yok
+kacmis = Path(tempfile.mkdtemp())
+try:
+    gercek_sonniss(None, kacmis)
+    raise AssertionError("hata beklenirdi")
+except RuntimeError as h:
+    assert "sayfa" in str(h) and "Indirilenler" in str(h), h
 print("PAKET TAMAM")
