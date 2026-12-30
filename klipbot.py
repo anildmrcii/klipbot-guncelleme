@@ -486,6 +486,48 @@ def meme_ekle(klasor):
     return n
 
 
+# yapay zekanin secebildigi ses turleri: dosya yolunda aranan desen
+SES_TURLERI = {"gulme": "laugh", "komik": "boing|slide-whistle|squeak|cartoon", "basarisiz": "fail|sad-trombone|buzzer|(?<![a-z])(lose|wrong|error)",
+               "basari": "fanfare|success|victory|applause|clapping", "saskinlik": "record.?scratch|ba-dum|gong|drumroll",
+               "patlama": "explo", "darbe": "punch|thud|(?<![a-z])(slap|impact)", "dusme": "(?<![a-z])fall", "korna": "(?<![a-z])horn"}
+
+
+def meme_adlari():
+    """Kullanicinin kendi meme sesleri: ad -> yol (modele en fazla 60 ad gider)."""
+    return {p.stem[:40]: p.relative_to(KOK).as_posix() for p in sorted((KOK / "efektler" / "turkce_meme").glob("*"))[:60]
+            if p.suffix.lower() in (".mp3", ".wav", ".ogg", ".m4a")}
+
+
+def animasyon_adlari():
+    return {Path(x).stem: x for x in efekt_listesi() if Path(x).parent.name in ("paket_patlama", "paket_animasyon")
+            and not Path(x).stem.startswith(("Parçacık", "Sahne"))}  # adindan ne oldugu anlasilmayanlar
+
+
+def ses_sec(secim):
+    """Modelin sectigi meme adi ya da ses turu -> dosya; yoksa None."""
+    meme = meme_adlari()
+    if secim in meme:
+        return meme[secim]
+    if secim not in SES_TURLERI:
+        return None
+    aday = [x for x in ses_listesi("vurus") if re.search(SES_TURLERI[secim], x, re.I)
+            and not re.search("BB_|drum(?!roll)|loop|music|/pads/", x, re.I)]  # muzik ornekleri efekt degil
+    secili = [x for x in aday if x.startswith("efektler/paket/")]  # ayiklanmis kucuk paket once
+    return random.choice(secili or aday) if aday else None
+
+
+def paket_sorusu(a):
+    soru = ""
+    if a["vurus_sesi"]:
+        soru += ('\nJSON\'a "ses" alani da ekle: patlama aninda calinacak ses. Turler: ' + ", ".join(SES_TURLERI)
+                 + (". Yayincinin kendi meme sesleri (uygunsa once bunlar, adi aynen yaz): " + " | ".join(meme_adlari()) if meme_adlari() else "")
+                 + '. Yakismiyorsa "".')
+    if a["efekt"] and animasyon_adlari():
+        soru += ('\nJSON\'a "animasyon" alani da ekle: patlama aninda goruntuye binecek animasyon, yalniz gercekten yakisiyorsa: '
+                 + ", ".join(animasyon_adlari()) + '. Yakismiyorsa "".')
+    return soru
+
+
 def patlama_indir(bildir, klasor="paket_patlama", paketler=None):
     """Kareleri saydam videoya (.mov) cevirir; 8x8 sayfa ya da klasordeki kare dizisi."""
     import hashlib, io, zipfile, yz
@@ -532,7 +574,7 @@ def patlama_indir(bildir, klasor="paket_patlama", paketler=None):
 
 
 def paket_indir():
-    """Hazir ses, gorsel efekt, renk ve yazi tipi paketlerini bir kere indirir. Elle secilir; otomatik kurgu kullanmaz."""
+    """Hazir ses, gorsel efekt, renk ve yazi tipi paketlerini bir kere indirir. Model ses ve animasyon secer; gerisi elle."""
     import zipfile, yz
     (KOK / "efektler" / "turkce_meme").mkdir(parents=True, exist_ok=True)  # kullanicinin kendi sesleri
     bildir = lambda ad, var, toplam: DURUM.update(model=f"Efekt paketleri indiriliyor (bir kere) · {var / 1e6:.0f} MB")
@@ -1178,6 +1220,7 @@ def yapay_zeka(klipler, a):
                              + "\n".join(f"{i}) [{m[0]:.0f}] {m[2]}" for i, m in enumerate(k["sohbet"]))
                              + '\nJSON\'a "sohbet" alani da ekle: ana uyan, komik ya da etkili en fazla 2 mesajin numarasi (liste). '
                                "Kisisel bilgi iceren mesaji secme; uygun yoksa bos liste.")
+                soru += paket_sorusu(a)
                 try:
                     sure = bilgi(k["yol"])[0]
                     onemli = [o[0] for o in k["olay"]] + yuksek
@@ -1186,6 +1229,7 @@ def yapay_zeka(klipler, a):
                         soru = "Son resim tam kare degil, yayincinin yuz kamerasinin yakin gorunumudur.\n" + soru
                     cevap = model.sor(soru, resimler)
                     k.update(yanit_isle(cevap, sure, k["tepe"]))
+                    k["ses_sec"], k["animasyon"] = str(cevap.get("ses") or ""), str(cevap.get("animasyon") or "")
                     k["yorum"] = yorum_numaralari(cevap.get("sohbet"), len(k.get("sohbet", [])))
                     isle(k, f"{k['tur']} · {k['yz']:.0f}/10")
                     log(f"yapay zeka hizi: {getattr(model, 'hiz', 0):.0f} parca/sn ({getattr(model, 'model', '?')}"
@@ -2208,7 +2252,7 @@ def birlestir(parcalar, cikti, a, kodek, gecis=0.3, turler_=(), secimler=(), ses
     return toplam
 
 
-KLIP_ALANLARI = ("sohbet", "yorum", "efektler", "db", "baslik", "kaynak", "tur", "neden", "puan", "sure", "tepe", "patlama", "kurulum", "cumleler", "kanca")
+KLIP_ALANLARI = ("ses_sec", "animasyon", "sohbet", "yorum", "efektler", "db", "baslik", "kaynak", "tur", "neden", "puan", "sure", "tepe", "patlama", "kurulum", "cumleler", "kanca")
 OYUN_YAKIN = ("tekrar", "kademe", "sarsinti", "negatif", "ayna", "yavaszum", "donme",
               *(e[0] for e in KATALOG["Şekil ve hareket"]))  # goruntunun kendisini oynatanlar
 VURUS_ADLARI = ("sade", "tekrar", "kademe", "parazit", "sarsinti", "buyutec", "donenyuz", "renkbar", "negatif", "ayna",
@@ -2320,8 +2364,14 @@ def plan_kur(klipler, a, kalip=None):
         vurus = kalip_efekti(k, tur, havuz, adet, a, onceki, kullanilan) if a["efekt"] else "sade"
         onceki = vurus
         kullanilan.update(vurus.split("+"))
+        anim = animasyon_adlari().get(k.get("animasyon")) if a["efekt"] else None
+        if anim:
+            vurus = "+".join([*(v for v in vurus.split("+") if v != "sade"), anim])
+        secim, ses = k.get("ses_sec"), None
+        if a["vurus_sesi"] and (secim in meme_adlari() or not kendi_sesi):  # ice aktardigin sesler tur seciminden once gelir
+            ses = ses_sec(secim)
         parcalar.append({"klip": k["yol"].name, "bas": bas, "son": son, "tur": tur, "vurus": vurus, "gecis": k.get("gecis") if a["gecis"] and k.get("gecis") else gecis(),
-                         "vses": "oto" if kendi_sesi or not a["vurus_sesi"] or vurus == "sade" else vses,
+                         "vses": ses or ("oto" if kendi_sesi or not a["vurus_sesi"] or vurus == "sade" else vses),
                          "yorum": k.get("yorum", []) if a["sohbet_goster"] else [],
                          "tepki": tepkili_mi and a["efekt"] and a["yuz_tepkisi"] and i == tepkili, "ses": 100, **ortak})
     return parcalar

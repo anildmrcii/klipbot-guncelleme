@@ -19,7 +19,7 @@ Depo herkese açık: ayarlar.json, token, webhook, anahtar asla commit edilmez.
 
 ## Test
 `QT_QPA_PLATFORM=offscreen python3 test_X.py` (ffmpeg, PySide6, Pillow gerekir). Çıkış koduna bak.
-Hepsini koş: test_cizgi amd yayin tema app olcek gorsel yeniden guncelle ekran kalip (kalip birkaç dakika).
+Hepsini koş: test_secim test_cizgi amd yayin tema app olcek gorsel yeniden guncelle ekran kalip (kalip birkaç dakika).
 test_cizgi ekran görüntüsünü /tmp/build/ekran/ içine yazar; klasör yoksa oluştur.
 
 ## Kurallar
@@ -32,6 +32,8 @@ test_cizgi ekran görüntüsünü /tmp/build/ekran/ içine yazar; klasör yoksa 
 ## Son durum
 - Yüz takibi (YuNet, ilk kullanımda iner): sabit duran yüz panelde kesiliyorsa kamera kutusu yüze kayar. Gerçek yayın klibinde denenmedi.
 - Paketler: büyük ses kütüphanesi (2 GB, efektler/genis), OpenGameArt animasyonları. Meme sesleri telifli: depoya konmaz, klasörden eklenir.
+- Model klip başına ses (kendi meme sesleri ya da tür) ve animasyon seçer (paket_sorusu, ses_sec). Gerçek modelle denenmedi.
+- Giriş/çıkış videosu Kütüphane sayfasından seçilir (marka/intro.mp4, outro.mp4).
 - Edit başlamadan istek penceresi açılır (WP Ragnar tarzı hazır metin, "kurallar" ayarı). "Klipleri tara" yalnız listeler; seçip "Devam et" ile işlenir.
 - Ses efektleri: sesince, seskalin, eko (patlama anında 2.5 sn, klibin sesi). Gerçek yayın klibinde kulakla denenmedi.
 - 100 edit kalıbı (10 tarz x 10 ritim), son 30 tekrar etmez.

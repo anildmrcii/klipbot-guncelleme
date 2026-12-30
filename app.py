@@ -1466,6 +1466,23 @@ class Pencere(QMainWindow):
                 return self.uyar(f"Sesler eklenemedi: {h}")
             self.uyar(f"{n} ses eklendi. Kurgu > Ses sekmesinde görünür.")
 
+    def marka_video(self, ad):
+        yol, _ = QFileDialog.getOpenFileName(self, "Video seç", "", "Video (*.mp4 *.mov *.mkv *.webm)")
+        if not yol:
+            return
+        try:
+            kb.bilgi(Path(yol))  # video degilse burada durur
+            kb.marka_klasoru().mkdir(exist_ok=True)
+            shutil.copy(yol, kb.marka_klasoru() / f"{ad}.mp4")
+        except Exception as h:
+            return self.uyar(f"Video eklenemedi: {str(h)[-200:]}")
+        self.uyar("Eklendi; sonraki editlerde görünecek.")
+
+    def marka_video_sil(self):
+        for ad in ("intro", "outro"):
+            (kb.marka_klasoru() / f"{ad}.mp4").unlink(missing_ok=True)
+        self.uyar("Giriş ve çıkış videosu kaldırıldı.")
+
     def anim_sec(self, veri):
         self.parca_yaz("anim", veri)
         self.anim_boya()
@@ -2773,7 +2790,11 @@ class Pencere(QMainWindow):
              etiket("Konuşma tanıma modeli ilk editte kendiliğinden iner.", "bilgi"),
              etiket("Hazır paketler", "altbaslik"), self.k_paketler(),
              etiket("Türkçe meme sesleri telifli olabildiği için programla gelmez; kendi klasörünü bir kerede ekleyebilirsin.", "soluk"),
-             satir(dugme("Meme sesi klasörü ekle", self.meme_klasoru), None), None)
+             satir(dugme("Meme sesi klasörü ekle", self.meme_klasoru), None),
+             etiket("Giriş ve çıkış videosu", "altbaslik"),
+             etiket("Seçtiğin video her editin başına ya da sonuna eklenir. Çıkış videosu hazır kapanış kartının yerine geçer.", "soluk"),
+             satir(dugme("Giriş videosu seç", lambda: self.marka_video("intro")), dugme("Çıkış videosu seç", lambda: self.marka_video("outro")),
+                   dugme("Videoları kaldır", self.marka_video_sil), None), None)
         return s
 
     # (klasor, ad, kaynak, lisans, dosya deseni)
