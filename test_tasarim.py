@@ -42,7 +42,9 @@ w.k_secim["efektler/paket_renk"].click(); assert app.kb.ayarlar()["paket_kapali"
 hata = []; sys.excepthook = lambda *a: hata.append(a[1])  # cizim hatalari burada gorunur
 w.git("kurgu"); w.grab(); k.grab(); w.g_buyuk.grab(); assert not hata, hata
 for ad, _ in app.SAYFALAR:
-    w.git(ad); w.rehber(); q.processEvents(); w.rehber_penceresi.close()
+    w.git(ad); w.rehber(); q.processEvents(); k = w.rehber_penceresi
+    while k.ileri.text() != 'Bitir': k.ileri.click()
+    k.ileri.click(); assert not k.isVisible()
     if os.path.isdir("/tmp/build/ekran"):
         w.grab().save(f"/tmp/build/ekran/{os.environ.get('EK', '')}{ad}.png")
 print("TASARIM TAMAM"); os._exit(0)

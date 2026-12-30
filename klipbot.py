@@ -1,6 +1,6 @@
 """KlipBot: gunun kliplerini toplar, en iyi anlari secer, dikey edit yapar."""
 from concurrent.futures import ThreadPoolExecutor
-import array, datetime, hashlib, json, math, os, random, re, shutil, subprocess, sys, textwrap, threading, time
+import array, datetime, functools, hashlib, json, math, os, random, re, shutil, subprocess, sys, textwrap, threading, time
 from pathlib import Path
 
 KOK = Path(__file__).resolve().parent
@@ -416,15 +416,87 @@ PATLAMA = (
 )
 
 
-def patlama_indir(bildir):
-    """Kareleri saydam videoya (.mov) cevirir; 8x8 sayfa ya da klasordeki kare dizisi."""
-    import hashlib, io, zipfile, yz
-    from PIL import Image
-    hedef = KOK / "efektler" / "paket_patlama"
+# OpenGameArt, CC0: hazir animasyonlar. Sayi: kare kenari (0 = klasordeki kare dizisi)
+ANIMASYON = (
+    ("Free%20Pixel%20Effects%20Pack.zip", "831566871401a9c27246a26f7a760bb9db72a140e88ff134748fb023d30ca1fe", 100,
+     {"Darbe halkası": "10_weaponhit_spritesheet.png", "Küçük ateş": "11_fire_spritesheet.png", "Bulutsu patlama": "12_nebula_spritesheet.png", "Kızıl girdap": "13_vortex_spritesheet.png", "Yıldız ışıltısı": "14_phantom_spritesheet.png", "Yükleniyor halkası": "15_loading_spritesheet.png", "Güneş patlaması": "16_sunburn_spritesheet.png", "Zehir küresi": "17_felspell_spritesheet.png", "Gece alevi": "18_midnight_spritesheet.png", "Buz patlaması": "19_freezing_spritesheet.png", "Büyü saçılması": "1_magicspell_spritesheet.png", "Sihir kabarcığı": "20_magicbubbles_spritesheet.png", "Mor sekiz": "2_magic8_spritesheet.png", "Mavi alev": "3_bluefire_spritesheet.png", "Büyü hazırlığı": "4_casting_spritesheet.png", "Büyü vuruşu": "5_magickahit_spritesheet.png", "Alev kırbacı": "6_flamelash_spritesheet.png", "Ateş çemberi": "7_firespin_spritesheet.png", "Kalkan halkası": "8_protectioncircle_spritesheet.png", "Parlak alev": "9_brightfire_spritesheet.png"}),
+    ("para_CC0_particlefx-1.zip", "5c0be385e907d3c0db99b82be0fae43174b3cfe3a8b45d7734585c685dd1187f", 128,
+     {"Parçacık 1": "particlefx_01.png", "Parçacık 2": "particlefx_02.png", "Parçacık 3": "particlefx_03.png", "Parçacık 4": "particlefx_04.png", "Parçacık 5": "particlefx_05.png", "Parçacık 6": "particlefx_06.png", "Parçacık 7": "particlefx_07.png", "Parçacık 8": "particlefx_08.png", "Parçacık 9": "particlefx_09.png", "Parçacık 10": "particlefx_10.png", "Parçacık 11": "particlefx_11.png", "Parçacık 12": "particlefx_12.png", "Parçacık 13": "particlefx_13.png", "Parçacık 14": "particlefx_14.png"}),
+    ("para_CC0_particlefx-2.zip", "469676f3fc08509e4ec824147d179a51a9a71c380a3d0fd142cf8e30355f50f8", 128,
+     {"Sahne 1": "air_bubbles_01.png", "Sahne 2": "air_bubbles_02.png", "Sahne 3": "fire_01.png", "Sahne 4": "fire_01b.png", "Sahne 5": "fire_01c.png", "Sahne 6": "fire_02.png", "Sahne 7": "lighter_flame_01.png", "Sahne 8": "teleporter_01.png", "Sahne 9": "teleporter_hit.png"}),
+    ("FX.zip", "8d0c09487ab0337867e90333e9c26e455760b31414bf503bedcde94b0cddbc30", 0,
+     {"Mavi büyü": "fx1_blue_topEffect/", "Kılıç ateşi": "fx2_swordFire/", "Ateş topu": "fx3_fireBall/", "Ateş mührü": "fx4_sign_of_fire/", "Ateş makası": "fx5_fire_scissors/", "Alev yutan": "fx6_eaterFire/", "Enerji topu": "fx7_energyBall/", "Yıldırım topu": "fx8_lighteningBall/", "Yağmur": "fx9_rainOnGround/", "Kara patlama": "fx10_blackExplosion/"}),
+    ("FIRE.zip", "1f105f171df08bac5d116d44baead8219a31cce25244a136f3db24ccee46d1f8", 0,
+     {"Büyük ateş": "fire_1_40/fire_1f_", "Arka ateş": "fire_1_40/fire_1b_"}),
+)
+
+# 7.863 CC0 / kamu mali ses, commit sabit (Robj1925/free-sfx-library), yaklasik 2 GB
+GENIS_ADRESI = "https://codeload.github.com/Robj1925/free-sfx-library/zip/813cc8a0956de622a273504a2d173e1462894e3b"
+GENIS_GECIS = re.compile("whoosh|transition|riser|swoosh|sweep", re.I)
+
+
+def genis_indir(bildir, adres=GENIS_ADRESI):
+    import zipfile, yz
+    hedef = KOK / "efektler" / "genis"
     if (hedef / "tamam").exists():
         return
     hedef.mkdir(parents=True, exist_ok=True)
-    for dosya, ozet, efektler in PATLAMA:
+    arsiv = hedef / "paket.zip"
+    yz.indir(adres, arsiv, bildir)
+    try:
+        with zipfile.ZipFile(arsiv) as z:
+            for u in z.namelist():  # nokta ile baslayan parca yok: klasorun disina yazilamaz
+                m = re.fullmatch(r"[^/]+/sounds/((?:[^./\\:][^/\\:]*/)+[^./\\:][^/\\:]*\.(?:wav|ogg|mp3|m4a|flac))", u)
+                if not m:
+                    continue
+                try:
+                    (hedef / m[1]).parent.mkdir(parents=True, exist_ok=True)
+                    (hedef / m[1]).write_bytes(z.read(u))
+                except OSError as h:  # cok uzun Windows yolu: o ses atlanir, gerisi insin
+                    if h.errno == 28:  # disk doldu
+                        raise
+        (hedef / "tamam").write_text("ok")
+    finally:
+        arsiv.unlink()
+
+
+@functools.lru_cache(2)
+def _genis(kok):
+    return tuple(sorted(p.relative_to(kok).as_posix() for p in (kok / "efektler" / "genis").rglob("*")
+                        if p.suffix.lower() in (".wav", ".ogg", ".mp3", ".m4a", ".flac")))
+
+
+def ses_genis(tur):
+    """Buyuk ses kutuphanesi; gecis sesi adindan anlasilir."""
+    if not (KOK / "efektler" / "genis" / "tamam").exists():
+        return []
+    return [x for x in _genis(KOK) if bool(GENIS_GECIS.search(x)) == (tur == "gecis")]
+
+
+def meme_ekle(klasor):
+    """Secilen klasordeki butun sesleri Turkce meme klasorune kopyalar; eklenen sayisi."""
+    hedef = KOK / "efektler" / "turkce_meme"
+    hedef.mkdir(parents=True, exist_ok=True)
+    n = 0
+    for p in sorted(Path(klasor).rglob("*")):
+        if p.is_file() and p.suffix.lower() in (".mp3", ".wav", ".ogg", ".m4a") and p.stat().st_size < 20e6 \
+                and not (hedef / p.name).exists():
+            shutil.copy(p, hedef / p.name)
+            n += 1
+    return n
+
+
+def patlama_indir(bildir, klasor="paket_patlama", paketler=None):
+    """Kareleri saydam videoya (.mov) cevirir; 8x8 sayfa ya da klasordeki kare dizisi."""
+    import hashlib, io, zipfile, yz
+    from PIL import Image
+    hedef = KOK / "efektler" / klasor
+    if (hedef / "tamam").exists():
+        return
+    hedef.mkdir(parents=True, exist_ok=True)
+    dogal = lambda u: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", u)]
+    for dosya, ozet, *kenar, efektler in paketler or PATLAMA:
+        kenar = kenar[0] if kenar else None  # None: eski 8x8 sayfa
         arsiv = hedef / "paket.zip"
         yz.indir(f"https://opengameart.org/sites/default/files/{dosya}", arsiv, bildir)
         try:
@@ -435,11 +507,15 @@ def patlama_indir(bildir):
                     cikti = ["-c:v", "qtrle", hedef / f"{ad}.mov"]
                     if yol.endswith(".png"):
                         (hedef / "sayfa.png").write_bytes(z.read(yol))
+                        kac = 8
+                        if kenar:
+                            with Image.open(hedef / "sayfa.png") as sayfa:
+                                kac = sayfa.width // kenar
                         calistir(["ffmpeg", "-v", "error", "-y", "-i", hedef / "sayfa.png",
-                                  "-vf", "untile=8x8,setpts=N/(42*TB)", "-r", "42", *cikti])
+                                  "-vf", f"format=rgba,untile={kac}x{kac},setpts=N/(42*TB)", "-r", "42", *cikti])
                         continue
                     kareler = [Image.open(io.BytesIO(z.read(u))).convert("RGBA")
-                               for u in sorted(z.namelist()) if u.startswith(yol) and u.endswith(".png")]
+                               for u in sorted(z.namelist(), key=dogal) if u.startswith(yol) and u.endswith(".png")]
                     en, boy = (max(k.size[i] for k in kareler) + 1 & ~1 for i in (0, 1))
                     for n, k in enumerate(kareler):  # kareler farkli boyutta: ortalanir
                         tuval = Image.new("RGBA", (en, boy))
@@ -488,6 +564,10 @@ def paket_indir():
                 yz.indir(adres, hedef, bildir)  # yarim kalan .yarim olarak durur, tamamlaninca adi gelir
         if "efektler/paket_patlama" not in istenmeyen:
             patlama_indir(bildir)
+        if "efektler/paket_animasyon" not in istenmeyen:
+            patlama_indir(bildir, "paket_animasyon", ANIMASYON)
+        if "efektler/genis" not in istenmeyen:  # en buyugu en sonda: yarida kalirsa digerleri inmis olur
+            genis_indir(bildir)
     finally:
         DURUM.update(model="")
 
@@ -1368,7 +1448,7 @@ def ses_listesi(tur):
     ek = [] if tur == "gecis" else sorted((KOK / "efektler" / "turkce_meme").glob("*"))
     ek += [p for p in sorted((KOK / "efektler" / "paket").glob("*/*.mp3"))
            if (p.parent.name in GECIS_KATEGORI) == (tur == "gecis")]
-    return kendi + [p.relative_to(KOK).as_posix() for p in ek
+    return kendi + ses_genis(tur) + [p.relative_to(KOK).as_posix() for p in ek
                     if p.suffix.lower() in (".mp3", ".wav", ".ogg", ".m4a")]
 
 
@@ -1405,7 +1485,7 @@ OZEL_TURLERI = {".cube": None, ".3dl": None, ".mp4": "mov", ".mov": "mov", ".web
 
 
 def efekt_listesi():
-    return [p.relative_to(KOK).as_posix() for k in ("efektler/benim", "efektler/gecici/efekt", "efektler/paket_katman", "efektler/paket_patlama", "efektler/paket_renk")
+    return [p.relative_to(KOK).as_posix() for k in ("efektler/benim", "efektler/gecici/efekt", "efektler/paket_katman", "efektler/paket_patlama", "efektler/paket_animasyon", "efektler/paket_renk")
             for p in sorted((KOK / k).glob("*")) if p.suffix.lower() in OZEL_TURLERI]
 
 
@@ -1532,6 +1612,92 @@ def vurus_ani(k, bas, son):
 ELLE_ALANLARI = ("an", "ses_an", "yazi_bas", "yazi_sure")  # zaman cizgisinde suruklenen konumlar
 
 
+YUNET_ADRESI = "https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx"
+YUNET_OZET = "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
+YUZ_KUTULARI = {}
+YUZ_KILIDI = threading.Lock()
+
+
+def yuzleri_bul(yol, sure, adet=8):
+    """Klipten esit aralikli karelerdeki yuzler: [[(x, y, en, boy) oran], ...] (16:9 goruntu)."""
+    import hashlib, numpy as np, onnxruntime, requests
+    model = KOK / "yapay_zeka" / "yunet.onnx"
+    if not model.exists():
+        veri = requests.get(YUNET_ADRESI, timeout=30).content
+        if hashlib.sha256(veri).hexdigest() != YUNET_OZET:
+            raise RuntimeError("yuz modeli beklenen dosya degil")
+        model.parent.mkdir(parents=True, exist_ok=True)
+        model.write_bytes(veri)
+    ham = subprocess.run(["ffmpeg", "-v", "error", "-i", str(yol), "-vf",
+                          f"fps={adet}/{max(sure, 1):.3f},scale=640:360,pad=640:640", "-frames:v", str(adet),
+                          "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], capture_output=True, check=True,
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+    oturum = onnxruntime.InferenceSession(str(model), providers=["CPUExecutionProvider"])
+    sonuc = []
+    for kare in np.frombuffer(ham, np.uint8).reshape(-1, 640, 640, 3):
+        cikti = dict(zip((o.name for o in oturum.get_outputs()),
+                         oturum.run(None, {"input": kare.transpose(2, 0, 1)[None].astype(np.float32)})))
+        yuzler = []
+        for adim in (8, 16, 32):
+            puan = np.sqrt(cikti[f"cls_{adim}"][0, :, 0].clip(0, 1) * cikti[f"obj_{adim}"][0, :, 0].clip(0, 1))
+            for i in np.flatnonzero(puan > 0.7):
+                dx, dy, dw, dh = cikti[f"bbox_{adim}"][0, i]
+                satir, sutun = divmod(int(i), 640 // adim)
+                en, boy = float(np.exp(dw)) * adim, float(np.exp(dh)) * adim
+                x, y = (sutun + float(dx)) * adim - en / 2, (satir + float(dy)) * adim - boy / 2
+                yuzler.append((float(puan[i]), (x / 640, y / 360, en / 640, boy / 360)))
+        secilen = []
+        for _, y in sorted(yuzler, reverse=True):  # ayni yuzun ust uste kutulari tek sayilir
+            if all(abs(y[0] - s[0]) > y[2] / 2 or abs(y[1] - s[1]) > y[3] / 2 for s in secilen):
+                secilen.append(y)
+        sonuc.append(secilen)
+    return sonuc
+
+
+def kutu_oturt(kareler, kutu):
+    """Kamerada sabit duran yuz panelde kesiliyorsa kutuyu yuze kaydirir; yoksa kutu aynen kalir."""
+    x, y, w, h = kutu
+    merkez = lambda f: (f[0] + f[2] / 2, f[1] + f[3] / 2)
+    kumeler = []
+    for f in (f for kare in kareler for f in kare):
+        cx, cy = merkez(f)
+        kume = [next((g for g in kare if abs(merkez(g)[0] - cx) < 0.04 and abs(merkez(g)[1] - cy) < 0.06), None)
+                for kare in kareler]
+        kume = [g for g in kume if g]
+        if len(kume) >= max(2, 0.6 * len(kareler)):  # oyun karakteri yer degistirir, yayinci sabit durur
+            kumeler.append(kume)
+    if not kumeler:
+        return kutu
+    uzak = lambda k: abs(merkez(k[0])[0] - x - w / 2) + abs(merkez(k[0])[1] - y - h / 2)
+    fx, fy, fw, fh = (sorted(f[i] for f in min(kumeler, key=uzak))[len(min(kumeler, key=uzak)) // 2] for i in range(4))
+    oran = (16 / 9) / (1080 / 640)  # panelin en/boyu: kutunun boyu = en * oran
+    boy_ = min(h, w * oran)  # panel kutunun ustunu altini ortadan kirpar
+    ust = y + (h - boy_) / 2
+    if x <= fx - fw * 0.15 and fx + fw * 1.15 <= x + w and ust <= fy - fh * 0.2 and fy + fh * 1.1 <= ust + boy_:
+        return kutu
+    en = min(1.0, 1 / oran, max(w, fw * 2.2, fh * 1.9 / oran))
+    boy = en * oran
+    return (min(max(fx + fw / 2 - en / 2, 0.0), 1 - en), min(max(fy + fh / 2 - boy / 2, 0.0), 1 - boy), en, boy)
+
+
+def yuz_kutusu(yol, kutu, bekle=True):
+    """Bu klip icin kamera kutusu. bekle=False: arayuz donmasin diye arkada hesaplanir."""
+    anahtar = (str(yol), kutu)
+    if anahtar in YUZ_KUTULARI:
+        return YUZ_KUTULARI[anahtar]
+    if not bekle:
+        if not YUZ_KILIDI.locked():
+            threading.Thread(target=yuz_kutusu, args=(yol, kutu), daemon=True).start()
+        return kutu
+    with YUZ_KILIDI:
+        try:
+            YUZ_KUTULARI[anahtar] = kutu_oturt(yuzleri_bul(yol, bilgi(yol)[0]), kutu)
+        except Exception as h:  # model inemedi ya da klip okunamadi: elle secilen kutu kullanilir
+            log("yuz takibi atlandi:", str(h)[-200:])
+            return kutu
+    return YUZ_KUTULARI[anahtar]
+
+
 def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=1.0, filtre="", yazi="", vses="oto", yorumlar=(), stil=0, elle_an=None, anim="pop"):
     """Tek klipten dikey parca: kurulum efektsiz, patlama aninda vurus, ardindan yuz tepkisi."""
     _, en, boy, sesli = bilgi(k["yol"])
@@ -1568,7 +1734,7 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=
     yaklas = kamerali and sesli and a["efekt"] and a["kamera_zoom"] and tur != "kanca"
     sigdir = f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2"
     if kamerali:
-        x, y, w, h = (float(n) for n in a["kamera"].split(","))
+        x, y, w, h = yuz_kutusu(k["yol"], tuple(float(n) for n in a["kamera"].split(",")))
         kes = f"crop=iw*{w}:ih*{h}:iw*{x}:ih*{y}"
         ayri = not genis and any(v in OYUN_YAKIN for v in vuruslar)  # oyun yakinlasirken yuz kadraj disina itilmesin
         buyut = ""
@@ -1796,7 +1962,7 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=
     sesler = []
     ses_an = z1 if elle_an.get("ses_an") is None else max(0.0, min(elle_an["ses_an"], uz - 0.1))
     if vses in ses_listesi("vurus"):  # klibe elle secilen ses, efekt olmasa da calar
-        sesler.append((["-i", KOK / vses], ses_an, 0.9))
+        sesler.append((["-t", "10", "-i", KOK / vses], ses_an, 0.9))  # uzun muzik dongusu klibi kaplamasin
     elif vses in GECIS_SESLERI:  # hazir seslerden elle secilen
         sesler.append((["-f", "lavfi", "-i", GECIS_SESLERI[vses][2]], ses_an, 0.9))
     elif vses != "yok" and any(v not in SES_EFEKTLERI for v in vuruslar) and a["vurus_sesi"]:
@@ -2140,7 +2306,7 @@ def plan_kur(klipler, a, kalip=None):
     parcalar, onceki, kullanilan = [], "sade", son_efektler()
     tepkili = random.choice([i for i, k in enumerate(klipler) if k.get("tur") == "komik"] or range(len(klipler)) or [0])
     kendi_sesi = [x for x in ses_listesi("vurus") + ses_listesi("gecis")
-                  if not x.startswith(("efektler/paket/", "efektler/turkce_meme/"))]  # kendi yukledigin sesler calar
+                  if not x.startswith(("efektler/paket/", "efektler/genis/", "efektler/turkce_meme/"))]  # kendi yukledigin sesler calar
     gecis = lambda: random.choice(gecisler) if a["gecis"] else "oto"
     ortak = {"filtre": filtre, "stil": stil, "gses": "oto" if kendi_sesi or not a["gecis_sesi"] else gses}
     if a["fragman"] and fragman:

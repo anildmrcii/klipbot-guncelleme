@@ -168,6 +168,50 @@ def menu_ikonu(ad, renk):
     return i
 
 
+class RehberResmi(QWidget):
+    """Rehber adiminin hareketli cizimi: kesme, yuze yaklasma ya da gecis."""
+
+    def __init__(self):
+        super().__init__()
+        self.tur, self.an = "kes", 0.0
+        self.setFixedHeight(130)
+        self.saat = QTimer(self, interval=30, timeout=self.ilerlet)
+        self.saat.start()
+
+    def ilerlet(self):
+        self.an = (self.an + 0.018) % 1.0
+        self.update()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        W, H = self.width(), self.height()
+        git = abs(self.an * 2 - 1)  # 1 -> 0 -> 1
+        def kutu(x, y, en, boy, renk):
+            p.setBrush(QColor(renk))
+            p.drawRoundedRect(QRectF(x, y, en, boy), 6, 6)
+        if self.tur == "kes":  # cizgi yaklasir, klip ikiye ayrilir
+            ara = 14 * max(0.0, self.an - 0.5) * 2
+            kutu(20, H / 2 - 18, W / 2 - 20 - ara / 2, 36, MAVI)
+            kutu(W / 2 + ara / 2, H / 2 - 18, W / 2 - 20 - ara / 2, 36, MAVI)
+            p.setPen(QPen(QColor(SARI), 3, Qt.DashLine))
+            p.drawLine(QPointF(W / 2, H * min(1.0, self.an * 2) - H), QPointF(W / 2, H * min(1.0, self.an * 2)))
+        elif self.tur == "yakin":
+            kat = 1 + 0.35 * (1 - git)
+            p.setClipRect(QRectF(W / 2 - 75, 12, 150, H - 24))
+            kutu(W / 2 - 75, 12, 150, H - 24, MOR)
+            p.translate(W / 2, H / 2)
+            p.scale(kat, kat)
+            p.setBrush(QColor("#f4d0ae"))
+            p.drawEllipse(QPointF(0, -10), 18, 18)
+            kutu(-30, 14, 60, 40, "#1f2337")
+        else:  # iki klip arasindan gecen perde
+            kutu(20, 28, W / 2 - 28, H - 56, MINT)
+            kutu(W / 2 + 8, 28, W / 2 - 28, H - 56, KIRMIZI)
+            kutu(20 + (W - 58) * (1 - git), 14, 18, H - 28, SARI)
+
+
 class Anahtar(QCheckBox):
     """Ac/kapa dugmesi: topuz saga/sola gecer, ustunde ACIK / KAPALI yazar."""
     EN, BOY = 104, 34

@@ -28,16 +28,27 @@ EFEKT: Yalnız patlama anına koy, hazırlığın üstüne efekt binmesin. Ani �
 SES EFEKTİ: İnce ses (sesince) komik çığlık ve panikte. Kalın ses (seskalin) dramatik lafta ve ağır failde. Eko unutulmayacak lafta. Her klibe koyma, editte en fazla iki üç kez.
 GEÇİŞ: Çoğunlukla düz kesme. Konu değişirken parazit, parlama ya da zum. Aynı geçiş arka arkaya gelmesin."""
 
-REHBER = {
-    "panel": "Genel durum: işlenen klipler ve hazır editler.\nBaşlamak için Kaynak sayfasına geç.",
-    "kaynak": "Kanalını tara, klipleri seç ve edit hazırlat.\nHer edit farklı klipler kullanır.",
-    "analiz": "Yapay zeka klipleri dinler, izler ve puanlar.\nBurada hangi adımda olduğunu görürsün.",
-    "kurgu": "1. Üstten edit seç.\n2. Zaman çizgisinde parçayı seç.\n3. Soldan efekt, geçiş, ses, filtre uygula.\n4. Sağdan yazıyı ve zamanını düzelt.\n5. Videoyu oluştur.\n\nKısayollar: Space oynat · S böl · Delete sil · Ctrl+Z geri al",
-    "editler": "Hazır videolar. İzle, Discord'a gönder ya da sil.",
-    "zeka": "Bilgisayarına uygun yapay zeka modelini seç.",
-    "ayarlar": "Kanal, Discord, video biçimi, yazı tipi ve tema.\nYayıncı kamerası için: Kanal ve marka > Kareden seç.\nDeğişiklikler Kaydet ile geçerli olur.",
-    "gecmis": "Daha önce yapılan işler.",
-    "kurulum": "Eksik dosyaları buradan indir.",
+# sayfa -> adimlar: (baslik, metin, hareketli cizim: kes / yakin / gecis)
+REHBER_ADIM = {
+    "panel": [("Genel durum", "İşlenen klipler ve hazır editler burada.", "gecis"),
+              ("Başlamak için", "Kaynak sayfasına geç ya da 'Otomatik başlat'a bas.", "kes")],
+    "kaynak": [("Tara", "Zamanı seç; klipleri ya da geçmiş yayınları tara.", "gecis"),
+               ("Seç", "Beğendiklerini işaretle. Tarama tek başına edit yapmaz.", "kes"),
+               ("İsteğini yaz", "Açılan pencerede nasıl bir edit istediğini değiştir, 'Devam et'e bas.", "yakin")],
+    "analiz": [("Dinle ve izle", "Yapay zeka klipleri dinler, izler ve puanlar.", "gecis"),
+               ("Takip et", "Hangi adımda olduğunu üstten görürsün; duraklatabilir ya da iptal edebilirsin.", "kes")],
+    "kurgu": [("Kes ve sırala", "Parçayı seç; S ile böl, sürükleyip yerini değiştir.", "kes"),
+              ("Yayıncıya yakınlaş", "Sağda Dönüştür > Ölçek. Baklava düğmesi anahtar kare koyar. Yüz kutusu yüzü kendi bulur.", "yakin"),
+              ("Geçiş ve ses", "Soldaki Efekt, Geçiş, Ses ve Filtre sekmelerinden tıklayıp uygula.", "gecis"),
+              ("Bitir", "Yazıyı ve zamanını düzelt, 'Videoyu oluştur'a bas.\nKısayollar: Space oynat · S böl · Delete sil · Ctrl+Z geri al", "kes")],
+    "editler": [("Hazır videolar", "İzle, düzenle, dışa aktar, Discord'a gönder ya da sil.", "gecis")],
+    "zeka": [("Model seç", "Bilgisayarına uygun modeli seç; 'Otomatik' çoğu zaman doğrusudur.", "gecis")],
+    "ayarlar": [("Kanal ve görünüm", "Kanal, Discord, video biçimi, yazı tipi ve tema burada.", "gecis"),
+                ("Yayıncı kamerası", "Kanal ve marka > Kareden seç. Yüz kutudan taşarsa program kutuyu yüze kaydırır.", "yakin"),
+                ("Kaydet", "Değişiklikler 'Kaydet' ile geçerli olur.", "kes")],
+    "kurulum": [("Kütüphane", "Ses, efekt, animasyon ve yazı tipi paketleri buradan iner.", "gecis"),
+                ("Meme sesleri", "Kendi klasörünü 'Meme sesi klasörü ekle' ile bir kerede al.", "kes")],
+    "gecmis": [("Geçmiş", "Daha önce incelenen klipler, puanları ve gerekçeleri.", "kes")],
 }
 
 
@@ -409,14 +420,41 @@ class Pencere(QMainWindow):
             yenile()
 
     def rehber(self):
-        """Acik sayfanin kisa kullanim bilgisi; yumusakca belirir, disari tiklayinca kapanir."""
+        """Acik sayfanin adim adim, hareketli rehberi; disari tiklayinca kapanir."""
         ad = SAYFALAR[self.yigin.currentIndex()][0]
+        adimlar = REHBER_ADIM[ad]
+        if getattr(self, "rehber_penceresi", None):
+            self.rehber_penceresi.deleteLater()  # kapali rehberin saati bosa donmesin
         k = self.rehber_penceresi = QFrame(self, Qt.Popup)
         k.setObjectName("kart")
         k.setFixedWidth(340)
         v = QVBoxLayout(k)
-        v.addWidget(etiket(dict(SAYFALAR)[ad], "altbaslik"))
-        v.addWidget(etiket(REHBER[ad], "soluk"))
+        baslik, metin = etiket("", "altbaslik"), etiket("", "soluk")
+        metin.setMinimumHeight(74)
+        metin.setAlignment(Qt.AlignTop)
+        resim = RehberResmi()
+        noktalar = [dugme("●", ipucu=f"{n + 1}. adım", ad="cip") for n in range(len(adimlar))]
+        ileri = k.ileri = dugme("İleri", ad="ana")
+        k.adim = 0
+
+        def goster(n):
+            k.adim = n
+            bas, yazi, resim.tur = adimlar[n]
+            baslik.setText(bas)
+            metin.setText(yazi)
+            resim.an = 0.0
+            for i, d in enumerate(noktalar):
+                d.setStyleSheet(f"color:{SARI if i == n else SOLUK};padding:0 4px")
+            ileri.setText("Bitir" if n == len(adimlar) - 1 else "İleri")
+        for n, d in enumerate(noktalar):
+            d.clicked.connect(lambda _=False, n=n: goster(n))
+        ileri.clicked.connect(lambda: k.close() if k.adim == len(adimlar) - 1 else goster(k.adim + 1))
+        v.addWidget(etiket(f"{dict(SAYFALAR)[ad]} rehberi", "altbaslik"))
+        v.addWidget(resim)
+        v.addWidget(baslik)
+        v.addWidget(metin)
+        v.addLayout(satir(*noktalar, None, ileri, bosluk=2))
+        goster(0)
         k.adjustSize()
         alt = self.rehber_tusu.mapToGlobal(self.rehber_tusu.rect().bottomRight())
         k.move(alt.x() - k.width(), alt.y() + 6)
@@ -1074,6 +1112,17 @@ class Pencere(QMainWindow):
         sol.addTab(k, "Medya")
         for ad, baslik in (("vurus", "Efekt"), ("gecis", "Geçiş"), ("vses", "Ses"), ("filtre", "Filtre")):
             k, self.g_doseme[ad] = liste()
+            if ad == "vses":
+                w = QWidget()
+                wv = QVBoxLayout(w)
+                wv.setContentsMargins(0, 0, 0, 0)
+                self.g_genis_yazi = etiket("", "soluk")
+                self.g_genis = QListWidget()
+                self.g_genis.itemClicked.connect(self.genis_sec)
+                wv.addWidget(k, 1)
+                wv.addWidget(self.g_genis_yazi)
+                wv.addWidget(self.g_genis, 1)
+                k = w
             sol.addTab(k, baslik)
         yazi_sayfa = QWidget()
         yv = QVBoxLayout(yazi_sayfa)
@@ -1384,6 +1433,38 @@ class Pencere(QMainWindow):
             for i in range(g.count()):
                 w = g.itemAt(i).widget()
                 w.setVisible(ara in (w.toolTip() or w.text()).casefold())
+        self.genis_doldur()
+
+    def genis_doldur(self):
+        """Buyuk kutuphane: binlerce ses oldugu icin kart degil liste; aramaya uyan ilk 200."""
+        ara = self.g_ara.text().casefold().split()
+        tum = kb.ses_genis("vurus")
+        uyan = [x for x in tum if all(a in x.casefold() for a in ara)]
+        self.g_genis.clear()
+        for x in uyan[:200]:
+            o = QListWidgetItem(f"{Path(x).stem}  ·  {Path(x).parent.name}")
+            o.setData(Qt.UserRole, x)
+            o.setToolTip("Tıkla: dinle ve seçili parçaya ekle")
+            self.g_genis.addItem(o)
+        self.g_genis_yazi.setText(f"Büyük kütüphane: {len(uyan)} ses" + (" (ilk 200; yukarıdan ara)" if len(uyan) > 200 else "")
+                                  if tum else "Büyük ses kütüphanesi Kütüphane sayfasından iner.")
+
+    def genis_sec(self, o):
+        x = o.data(Qt.UserRole)
+        self.ornek_ses.setSource(QUrl.fromLocalFile(str(kb.KOK / x)))
+        self.ornek_ses.play()
+        if self.parcalar:
+            self.parca_yaz("vses", x)
+            self.doseme_doldur()
+
+    def meme_klasoru(self):
+        yol = QFileDialog.getExistingDirectory(self, "Meme seslerinin olduğu klasör")
+        if yol:
+            try:
+                n = kb.meme_ekle(yol)
+            except OSError as h:
+                return self.uyar(f"Sesler eklenemedi: {h}")
+            self.uyar(f"{n} ses eklendi. Kurgu > Ses sekmesinde görünür.")
 
     def anim_sec(self, veri):
         self.parca_yaz("anim", veri)
@@ -1602,6 +1683,10 @@ class Pencere(QMainWindow):
             kutu = tuple(float(n) for n in a["kamera"].split(",")) if a["kamera"].strip() else None
         except ValueError:
             kutu = None
+        if kutu and self.parcalar:  # videoda kullanilacak kutunun aynisi: yuz takibi
+            klip = kb.KOK / "editler" / "klipler" / self.parcalar[self.g_zaman.parca_at(self.g_zaman.konum)[0]]["klip"]
+            if klip.is_file():
+                kutu = kb.yuz_kutusu(klip, kutu, bekle=False)
         self.g_kaynak_ekrani.kutu = self.g_program.kutu = kutu
         yazi, gecen = "", 9.0
         if self.parcalar:
@@ -1843,6 +1928,7 @@ class Pencere(QMainWindow):
         var = kb.ayarlar()["muzik"] and any(f.is_file() for f in (kb.KOK / "muzik").rglob("*"))
         self.g_zaman.muzik = "kendi müziğin" if var else ""
         self.g_zaman.adlar = {**{k: e[1] for k, e in kb.EFEKTLER.items()}, **TEMEL_EFEKTLER}
+        self.genis_doldur()
         self.doseme_doldur()
         taslak = [x for x in adlar if not (kb.VIDEOLAR / f"{x}.mp4").is_file()]
         if self.kurgu_adi in adlar:
@@ -1895,7 +1981,8 @@ class Pencere(QMainWindow):
             return [("Otomatik", "oto"), ("Düz kesme", "kes")] + [(yazi, x) for _, g in kb.GECIS_GRUPLARI.values() for x, yazi in g.items()]
         if ad == "filtre":
             return [("Filtresiz", "")] + [(FILTRE_ADLARI.get(x, x), x) for x in kb.FILTRELER] + [(Path(x).stem, x) for x in kb.efekt_listesi() if kb.OZEL_TURLERI[Path(x).suffix.lower()] is None]
-        sesler = [(f"{Path(x).parent.name}: {Path(x).stem}", x) for x in kb.ses_listesi("gecis" if ad == "gses" else "vurus")]
+        sesler = [(f"{Path(x).parent.name}: {Path(x).stem}", x) for x in kb.ses_listesi("gecis" if ad == "gses" else "vurus")
+                  if ad == "gses" or not x.startswith("efektler/genis/")]  # binlerce ses kart olmaz, asagida aranir
         return [("Otomatik", "oto"), ("Sessiz", "yok")] + hazir_ses + sesler
 
     def parca_sec(self, i):
@@ -2684,13 +2771,17 @@ class Pencere(QMainWindow):
         ekle(v, self.q_liste, satir(dugme("Eksikleri indir", self.model_indir, "ana"),
                                     dugme("Kurulum asistanını aç", self.asistan), None),
              etiket("Konuşma tanıma modeli ilk editte kendiliğinden iner.", "bilgi"),
-             etiket("Hazır paketler", "altbaslik"), self.k_paketler(), None)
+             etiket("Hazır paketler", "altbaslik"), self.k_paketler(),
+             etiket("Türkçe meme sesleri telifli olabildiği için programla gelmez; kendi klasörünü bir kerede ekleyebilirsin.", "soluk"),
+             satir(dugme("Meme sesi klasörü ekle", self.meme_klasoru), None), None)
         return s
 
     # (klasor, ad, kaynak, lisans, dosya deseni)
     PAKET_SATIRLARI = (("efektler/paket", "Ses efektleri", "sat0oshi/free-sound-effects", "CC0", "*.mp3"),
                        ("efektler/paket_katman", "Geçiş ve ışık katmanları", "aiboom light leaks", "CC0", "*.mp4"),
                        ("efektler/paket_patlama", "Patlama ve duman", "OpenGameArt", "CC0", "*.mov"),
+                       ("efektler/paket_animasyon", "Animasyonlar", "OpenGameArt", "CC0", "*.mov"),
+                       ("efektler/genis", "Büyük ses kütüphanesi (2 GB)", "Robj1925/free-sfx-library", "CC0", "*.*"),
                        ("efektler/paket_renk", "Renk paletleri", "ANVEAI/motion-pack", "CC0", "*.cube"),
                        ("efektler/yazi", "Yazı tipleri", "Google Fonts", "OFL", "*.ttf"))
 

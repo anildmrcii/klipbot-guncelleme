@@ -30,6 +30,8 @@ test_cizgi ekran görüntüsünü /tmp/build/ekran/ içine yazar; klasör yoksa 
 - Sırlar sohbete yazılmaz; token/şifre alanlarını kullanıcı kendisi doldurur. Testte Discord'a gönderim yapma.
 
 ## Son durum
+- Yüz takibi (YuNet, ilk kullanımda iner): sabit duran yüz panelde kesiliyorsa kamera kutusu yüze kayar. Gerçek yayın klibinde denenmedi.
+- Paketler: büyük ses kütüphanesi (2 GB, efektler/genis), OpenGameArt animasyonları. Meme sesleri telifli: depoya konmaz, klasörden eklenir.
 - Edit başlamadan istek penceresi açılır (WP Ragnar tarzı hazır metin, "kurallar" ayarı). "Klipleri tara" yalnız listeler; seçip "Devam et" ile işlenir.
 - Ses efektleri: sesince, seskalin, eko (patlama anında 2.5 sn, klibin sesi). Gerçek yayın klibinde kulakla denenmedi.
 - 100 edit kalıbı (10 tarz x 10 ritim), son 30 tekrar etmez.

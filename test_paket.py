@@ -14,7 +14,8 @@ def indir(url, hedef, bildir):
                    "x/sfx/ui/click-tap-medium.mp3", "x/docs/clips/01_A/leak.mp4", "x/index.html"):
             z.writestr(ad, b"1")
 sys.modules["yz"] = types.SimpleNamespace(indir=indir)
-kb.patlama_indir = lambda bildir: None  # gercek arsiv ister; ag testi ayri
+kb.patlama_indir = lambda *a: None  # gercek arsiv ister; ag testi ayri
+kb.genis_indir = lambda bildir: None
 kb.paket_indir()
 (kb.KOK / "efektler/turkce_meme/yok artik.mp3").write_bytes(b"1")
 assert kb.ses_listesi("vurus") == ["efektler/turkce_meme/yok artik.mp3", "efektler/paket/meme/a-b.mp3"], kb.ses_listesi("vurus")
