@@ -17,13 +17,6 @@ ses = [random.uniform(20, 60) for _ in range(400)]
 assert kb.ayni_ses(ses[:250], ses[120:])
 assert not kb.ayni_ses(ses[:200], [random.uniform(20, 60) for _ in range(200)])
 
-# Klipleri tara -> edit baslar (yalniz klip bulunduysa)
-cagri = []
-kb.oyunlari_tara = lambda s, n: kb.TARAMA.update(oyunlar={"x": {}} if s == 24 else {})
-kb.calis = lambda s: cagri.append(s)
-kb.tara_ve_isle(12); kb.tara_ve_isle(24)
-assert cagri == [24], cagri
-
 # Discord yoksa masaustu; bagliysa Discord
 T = Path(tempfile.mkdtemp()); v = T / "v.mp4"; v.write_bytes(b"x")
 kb.masaustu = lambda: T / "masa"

@@ -19,15 +19,14 @@ SURUM = time.strftime("%d.%m.%Y %H:%M", time.localtime(Path(__file__).stat().st_
 SAYFALAR = [("panel", "Panel"), ("kaynak", "Kaynak"), ("analiz", "Analiz"), ("kurgu", "Kurgu"),
             ("editler", "Editler"), ("kurulum", "Kütüphane"), ("zeka", "Zeka"), ("ayarlar", "Ayarlar"), ("gecmis", "Geçmiş")]
 ADIM_KISA = ["Ara", "İndir", "Ses çöz", "Konuşma", "Görüntü", "Kurgu", "Birleştir", "Teslim"]
-KURAL_SABLONU = """Klip seçimi: gülme, bağırma, şaşırma, ani ölüm, son saniye kurtuluş ve yayıncının sohbetle atışması öncelikli. Sessiz yürüme, menü, envanter ve bekleme anlarına düşük puan ver.
-Kesim: olayın hemen öncesinden başla (2-3 sn hazırlık), tepki bitince kes. Cümleyi ortasından bölme.
-Sıra: en güçlü an ilk 3 saniyede; en komik an sona. Aynı tür iki klibi arka arkaya koyma.
-Tekrar: her edit farklı klipler ve farklı sıra kullansın.
-Yayıncı: yüzü kadrajda tam görünsün. Yakınlaşmayı yalnız bağırma, gülme ve şaşırmada yap; her klipte yapma.
-Efekt: klip başına en fazla bir vurgu efekti; sakin anda efekt koyma.
-Geçiş: çoğunlukla düz kesme; konu değişince kısa geçiş ve hafif geçiş sesi.
-Ses: konuşma her zaman müzik ve efekt sesinden önde olsun.
-Yazı: duyulanı tahmin edip yazıya dökme; emin olmadığın cümleyi yazma."""
+KURAL_SABLONU = """WP Ragnar "Funny Moment" tarzı bir edit istiyorum: klipler art arda dizilmiş olmasın, her anın hazırlığı, patlaması ve tepkisi olsun.
+
+SEÇİM: Gülme, bağırma, şaşırma, saçma ölüm, rezil olma, son saniye kurtuluş ve sohbetle atışma önce gelsin. Sessiz yürüme, menü, envanter ve bekleme düşük puan alsın. İki iyi an dokuz boş andan iyidir.
+KESİM: Olay başlamadan 2-3 saniye önce başla. Hazırlığı kesme. Gülme, laf ve tepki bitmeden bitirme. Cümleyi ortadan bölme.
+SIRA: Güçlü bir an başta, en komik an sonda. Aynı tür iki an arka arkaya gelmesin.
+EFEKT: Yalnız patlama anına koy, hazırlığın üstüne efekt binmesin. Ani ölüm ve hata: parazit. Utanç verici fail: renkbar. Küçük ama önemli ayrıntı: buyutec. Patlama ve bağırma: sarsinti. Yayıncının komik yüzü: donenyuz. Şaşkınlık: kademe. Çok iyi vuruş: tekrar. Sakin anda efekt yok. Aynı efekti üst üste kullanma.
+SES EFEKTİ: İnce ses (sesince) komik çığlık ve panikte. Kalın ses (seskalin) dramatik lafta ve ağır failde. Eko unutulmayacak lafta. Her klibe koyma, editte en fazla iki üç kez.
+GEÇİŞ: Çoğunlukla düz kesme. Konu değişirken parazit, parlama ya da zum. Aynı geçiş arka arkaya gelmesin."""
 
 REHBER = {
     "panel": "Genel durum: işlenen klipler ve hazır editler.\nBaşlamak için Kaynak sayfasına geç.",
@@ -223,7 +222,8 @@ class Isci:
 
 TEMEL_EFEKTLER = {"sarsinti": "Sarsıntı", "bulanik": "Bulanık", "kirmizi": "Kırmızı", "flas": "Flaş", "buyutec": "Büyüteç",
                   "renkbar": "Renk barı", "yavaszum": "Yavaş zum", "piksel": "Piksel", "donenyuz": "Dönen yüz", "donme": "Dönme",
-                  "siyahbeyaz": "Siyah beyaz", "cizgi": "Çizgi film", "kademe": "Kademeli zum"}
+                  "siyahbeyaz": "Siyah beyaz", "cizgi": "Çizgi film", "kademe": "Kademeli zum",
+                  "sesince": "Ses inceltme", "seskalin": "Ses kalınlaştırma", "eko": "Eko"}
 
 
 FILTRE_ADLARI = {"sb": "Siyah beyaz", "sinematik": "Sinematik", "canli": "Canlı", "sicak": "Sıcak", "soguk": "Soğuk", "vhs": "VHS"}
@@ -582,10 +582,36 @@ class Pencere(QMainWindow):
         if not arka_planda(*a, is_=is_):
             return self.uyar("Şu an başka bir iş sürüyor. Bitmesini bekle ya da iptal et.")
         if git:
+            self.son_is = (a, is_)
             self.git(git)
 
+    def yeniden_baslat(self):
+        if self.istek_penceresi():
+            a, is_ = getattr(self, "son_is", ((), None))
+            self.baslat(*a, is_=is_)
+
+    def istek_penceresi(self):
+        """Edit baslamadan once: yapay zekadan nasil bir edit istendigi. Vazgecilirse False."""
+        if kb.DURUM["aktif"]:
+            self.uyar("Şu an başka bir iş sürüyor. Bitmesini bekle ya da iptal et.")
+            return False
+        d = QDialog(self)
+        d.setWindowTitle("Nasıl bir edit istiyorsun?")
+        d.resize(720, 560)
+        metin = QPlainTextEdit(kb.ayarlar()["kurallar"] or KURAL_SABLONU)
+        v = QVBoxLayout(d)
+        v.addWidget(etiket("Yapay zeka klipleri seçerken ve efekt, geçiş ve ses efekti önerirken buna bakar. İstediğin gibi değiştir.", "soluk"))
+        v.addWidget(metin, 1)
+        v.addLayout(satir(dugme("Hazır metne dön", lambda: metin.setPlainText(KURAL_SABLONU)), None,
+                          dugme("Vazgeç", d.reject), dugme("Devam et", d.accept, "ana")))
+        if not d.exec():
+            return False
+        self.ayar_yaz(kurallar=metin.toPlainText().strip())
+        return True
+
     def otomatik_edit(self):
-        self.baslat()
+        if self.istek_penceresi():
+            self.baslat()
 
     def duraklat(self):
         if kb.DURUM["aktif"]:
@@ -837,7 +863,8 @@ class Pencere(QMainWindow):
         secim = {}
         for oyun, sira in self.secilen:
             secim.setdefault(oyun, set()).add(sira)
-        self.baslat(None, "", None, None, None, secim)
+        if self.istek_penceresi():
+            self.baslat(None, "", None, None, None, secim)
 
     def klip_resmi(self, k, url):
         """Klip gorseli bir kez iner; kart yeniden dizilse de saklanir."""
@@ -853,14 +880,14 @@ class Pencere(QMainWindow):
 
     def tara(self, ne):
         self.ayar_yaz(saat=self.k_saat.currentData())
-        self.baslat(self.k_saat.currentData(), ne, is_=kb.tara_ve_isle if ne == "klip" else kb.oyunlari_tara,
-                    git="analiz" if ne == "klip" else None)
+        self.baslat(self.k_saat.currentData(), ne, is_=kb.oyunlari_tara, git=None)
 
     def link_isle(self):
         metin = self.k_link.toPlainText().strip()
         if not metin:
             return self.uyar("Önce en az bir klip linki yapıştır.")
-        self.baslat(None, metin)
+        if self.istek_penceresi():
+            self.baslat(None, metin)
 
     def kaynak_tik(self):
         oyunlar, yayinlar = kb.DURUM.get("oyunlar"), kb.DURUM.get("yayinlar")
@@ -914,7 +941,7 @@ class Pencere(QMainWindow):
         self.isci(indir, koy)
 
     def yayin_secildi(self, secim):
-        if self.sor(f"'{secim[1]}' bölümünden edit hazırlansın mı?"):
+        if self.istek_penceresi():
             self.baslat(None, "", None, None, secim)
 
     # ---------- analiz ----------
@@ -925,8 +952,9 @@ class Pencere(QMainWindow):
             e.setAlignment(Qt.AlignCenter)
         self.a_bar = QProgressBar()
         self.a_dur = dugme("Duraklat", self.duraklat)
+        self.a_iptal = dugme("İptal et", self.iptal, "tehlike")
         ekle(v, satir(*self.a_adimlar, bosluk=6), self.a_bar,
-             satir(self.a_dur, dugme("İptal et", self.iptal, "tehlike"), dugme("Yeniden başlat", self.otomatik_edit), None),
+             satir(self.a_dur, self.a_iptal, dugme("Yeniden başlat", self.yeniden_baslat), None),
              etiket("Duraklatma adımlar arasında devreye girer: o an işlenen klip bitince bekler.", "soluk"))
         self.a_oynat = Oynatici(300)
         self.a_liste = QTableWidget(0, 3)
@@ -951,6 +979,7 @@ class Pencere(QMainWindow):
         self.a_bar.setValue(d["yuzde"])
         self.a_dur.setText("Devam et" if d.get("duraklat") else "Duraklat")
         self.a_dur.setEnabled(d["aktif"])
+        self.a_iptal.setEnabled(d["aktif"])
         if SAYFALAR[self.yigin.currentIndex()][0] != "analiz":
             return
         bulunan, su_an = list(d.get("bulunan") or []), d.get("su_an")
@@ -1751,8 +1780,7 @@ class Pencere(QMainWindow):
 
     def istekle_edit(self):
         self.ayar_yaz(kurallar=self.g_kural.toPlainText().strip())
-        if self.sor("Bu isteğe göre yeni bir edit hazırlansın mı?"):
-            self.otomatik_edit()
+        self.otomatik_edit()
 
     def doseme_doldur(self):
         """Efekt / gecis / ses / filtre kutulari: uzerine gel, ornegi oynar; tikla, secili parcaya uygula."""
@@ -2300,7 +2328,7 @@ class Pencere(QMainWindow):
         akis = satir(bosluk=10)
         for i, (ad, alt, renk) in enumerate((("Dinle", "Konuşma yazıya dökülür (Whisper)", MAVI), ("Duy", "Gülme ve bağırma bulunur (YAMNet)", SARI),
                                              ("İzle", "Kareler ve yüz tepkisi okunur", KIRMIZI), ("Karar ver", "Klipler karşılaştırılıp sıralanır", MOR),
-                                             ("Kurgula", "Efekt, yazı, ses yerleştirilir", MINT))):
+                                             ("Kurgula", "Efekt, geçiş, ses yerleştirilir", MINT))):
             no = etiket(str(i + 1), "", False)
             no.setFixedSize(28, 28)
             no.setAlignment(Qt.AlignCenter)
@@ -2394,6 +2422,9 @@ class Pencere(QMainWindow):
                     g = QSpinBox()
                     g.setRange(1, 100000)
                     g.setValue(a[ad])
+                elif ad == "kurallar":
+                    g = QPlainTextEdit(a[ad])
+                    g.setFixedHeight(160)
                 else:
                     g = QLineEdit("" if ad == "discord_token" else a[ad])
                     if ad == "discord_token":
@@ -2526,7 +2557,7 @@ class Pencere(QMainWindow):
             elif isinstance(g, QComboBox):
                 g.setCurrentText(a[ad])
             else:
-                g.setText("" if ad == "discord_token" else a[ad])
+                (g.setPlainText if isinstance(g, QPlainTextEdit) else g.setText)("" if ad == "discord_token" else a[ad])
 
     def kamera_sec(self):
         klasor = kb.KOK / "editler" / "klipler"
@@ -2551,12 +2582,17 @@ class Pencere(QMainWindow):
             kb.kaydet({**kb.ayarlar(), **k})
         except OSError as h:
             self.uyar(f"Ayar kaydedilemedi: {h}")
+        if "kurallar" in k:  # istegin gorundugu iki kutu da guncel kalsin, biri digerini ezmesin
+            for kutu_ in (getattr(self, "g_kural", None), getattr(self, "ay", {}).get("kurallar")):
+                if kutu_ is not None and kutu_.toPlainText().strip() != k["kurallar"]:
+                    kutu_.setPlainText(k["kurallar"])
 
     def ayar_formu_kaydet(self, sessiz=False):
         yeni = {}
         for ad, g in self.ay.items():
             yeni[ad] = (g.isChecked() if isinstance(g, QCheckBox) else g.value() if isinstance(g, QSpinBox)
-                        else g.currentText() if isinstance(g, QComboBox) else g.text().strip())
+                        else g.currentText() if isinstance(g, QComboBox)
+                        else g.toPlainText().strip() if isinstance(g, QPlainTextEdit) else g.text().strip())
         hatalar = []
         anahtar = yeni.pop("discord_token")
         if anahtar and anahtar.count(".") != 2:

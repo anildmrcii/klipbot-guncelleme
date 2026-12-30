@@ -32,6 +32,7 @@ VARSAYILAN = {
     "fx_tekrar": True, "fx_kademe": True, "fx_parazit": True, "fx_sarsinti": True,
     "fx_buyutec": True, "fx_donenyuz": True, "fx_renkbar": True, "fx_negatif": True, "fx_ayna": True,
     "fx_yavaszum": True, "fx_donme": True, "fx_bulanik": True, "fx_piksel": True, "fx_siyahbeyaz": True, "fx_kirmizi": True, "fx_vinyet": True, "fx_cizgi": True, "fx_flas": True,
+    "fx_sesince": True, "fx_seskalin": True, "fx_eko": True,
 }
 
 
@@ -139,7 +140,7 @@ def log(*m):
 
 # ---------- ilerleme ----------
 ADIMLAR = [("Klipleri ara", 0), ("İndir", 5), ("Ses analizi", 30), ("Konuşmayı dinle", 35),
-           ("Yapay zekâ değerlendirmesi", 50), ("Kurgu", 62), ("Birleştir", 88), ("Discord'a gönder", 98)]
+           ("Yapay zekâ değerlendirmesi", 50), ("Kurgu", 62), ("Birleştir", 88), ("Teslim et", 98)]
 DURUM = {"aktif": False, "adim": 0, "yuzde": 0, "detay": "", "sonuc": ""}
 
 
@@ -899,7 +900,8 @@ def yanit_isle(c, sure, tepe):
             "neden": str(c.get("neden") or "")[:200],
             "kanca": " ".join(str(c.get("kanca") or "").split()[:5])[:32],
             **({"efektler": [v for v in dict.fromkeys(map(str, c["efektler"])) if v in VURUS_ADLARI[1:]][:2]}
-               if isinstance(c.get("efektler"), list) else {})}
+               if isinstance(c.get("efektler"), list) else {}),
+            **({"gecis": c["gecis"]} if c.get("gecis") in GECIS_ONERILERI else {})}
 
 
 def yorum_numaralari(x, adet):
@@ -922,7 +924,14 @@ sarsinti: patlama, carpisma, bagirma | parazit: hata, ani olum, bir sey ters git
 buyutec: ekranda kucuk ama onemli ayrinti | renkbar: utanc verici fail
 negatif: sok edici darbe | ayna: sacma, kafa karistiran durum | yavaszum: gerilim tirmaniyor | vinyet: korku, sessiz gerilim
 siyahbeyaz: kaybetme, olum, huzunlu an | kirmizi: hasar, tehlike, sinirlenme | bulanik: afallama | donme: bas donmesi, kaos
-piksel: rezil olma | cizgi: absurt an | flas: zafer, buyuk vurus"""
+piksel: rezil olma | cizgi: absurt an | flas: zafer, buyuk vurus
+sesince: komik ciglik, panik, cocuk gibi sizlanma | seskalin: dramatik ya da kotu adam lafi, agir fail | eko: unutulmaz laf, iz birakan bagiris"""
+
+# klibin sesini patlama aninda 2.5 sn degistirir; kalip rastgele secmez, yapay zeka ya da sen secersin
+SES_EFEKTLERI = {"sesince": "asetrate=64800,aresample=48000,atempo=0.740741",
+                 "seskalin": "asetrate=36000,aresample=48000,atempo=1.333333",
+                 "eko": "aecho=0.8:0.8:90|180:0.45|0.25"}
+GECIS_ONERILERI = ("kes", "fadewhite", "pixelize", "hblur", "zoomin", "slideleft", "fadeblack")
 
 
 def indirme_metni(ad, var, toplam, hiz, simdi):
@@ -972,7 +981,7 @@ def model_indir(deneme=5):
 
 def kural_metni(a):
     k = a.get("kurallar", "").strip()[:4000]
-    return f"Yayincinin zevki; turu ve puani once buna gore ver:\n{k}\n\n" if k else ""
+    return f"Yayincinin istedigi edit; tur, puan, efekt ve gecis secerken once buna uy:\n{k}\n\n" if k else ""
 
 
 def kare_anlari(tepe, onemli, sure):
@@ -1081,6 +1090,7 @@ def yapay_zeka(klipler, a):
                     '"patlama": saka/olay/tepkinin zirve yaptigi saniye, '
                     '"neden": "tek kisa Turkce cumle", '
                     '"efektler": patlama anina yakisan en fazla 2 efekt adi (liste); o an sakinse bos liste [], '
+                    '"gecis": bu ana girerken gecis (kes, fadewhite=parlama, pixelize=parazit, hblur=bulanik, zoomin=zum, slideleft=kayma, fadeblack=kararma), '
                     '"kanca": "izleyiciyi merakta birakan en fazla 4 kelimelik Turkce baslik"}\n'
                     "Ozel bir sey olmuyorsa tur siradan olsun.")
                 if k.get("sohbet"):
@@ -1458,7 +1468,7 @@ def boyut(a):
 
 def vurus_sec(tur, onceki, kapali=()):
     """Ture uygun vurus efekti; bir oncekinin aynisi asla gelmez."""
-    adaylar = VURUSLAR.get(tur, VURUS_ADLARI[1:])
+    adaylar = VURUSLAR.get(tur) or [v for v in VURUS_ADLARI[1:] if v not in SES_EFEKTLERI]
     acik = [v for v in adaylar if v not in kapali]
     return random.choice([v for v in acik if v != onceki] or acik or ["sade"])
 
@@ -1466,7 +1476,7 @@ def vurus_sec(tur, onceki, kapali=()):
 def efekt_havuzu(tur):
     """Ture yakisan butun efektler: temel liste + katalogdakiler."""
     if tur not in VURUSLAR:
-        return VURUS_ADLARI[1:]
+        return tuple(v for v in VURUS_ADLARI[1:] if v not in SES_EFEKTLERI)
     harf = {"komik": "k", "fail": "f", "gergin": "g", "aksiyon": "a"}[tur]
     return (*VURUSLAR[tur], *(n for n, e in EFEKTLER.items() if harf in e[3]))
 
@@ -1608,7 +1618,7 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=
                 f"[{cikis}n][{cikis}z]overlay=enable='{pencere}'[{cikis}]"]
 
     # zum yapanlar once, sonra kamera yerine konur, ustune binenler en son: hicbiri kameranin altinda kalmaz
-    sirali = sorted(vuruslar, key=lambda v: v not in OYUN_YAKIN)
+    sirali = sorted((v for v in vuruslar if v not in SES_EFEKTLERI), key=lambda v: v not in OYUN_YAKIN)
     ust_sira = sum(v in OYUN_YAKIN for v in sirali)
     temel_z1, temel_z2, son_efekt, giris = z1, z2, z2, ana
     ek_sesler = []  # iceri aktarilan video efektlerinin sesi
@@ -1761,6 +1771,13 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=
     girdi = ["-ss", f"{bas:.3f}", "-t", f"{uz:.3f}", "-i", k["yol"],
              "-f", "lavfi", "-t", f"{uz:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
     n, v_son, s_son = 2, "vv", "s"
+    for i, ad in enumerate(v for v in vuruslar if v in SES_EFEKTLERI):
+        a1, a2 = t, t + 2.5
+        f += [f"[{s_son}]asplit[sk{i}][se{i}]",
+              f"[sk{i}]volume=0:enable='between(t,{a1:.3f},{a2:.3f})'[sa{i}]",
+              f"[se{i}]atrim={a1:.3f}:{a2:.3f},asetpts=PTS-STARTPTS,{SES_EFEKTLERI[ad]},adelay={int(a1 * 1000)}:all=1[sb{i}]",
+              f"[sa{i}][sb{i}]amix=inputs=2:duration=first:normalize=0[sv{i}]"]
+        s_son = f"sv{i}"
     if (cikti.parent / "rozet.png").exists():
         x, y = ROZET_YERLERI.get(a["rozet_yeri"], ROZET_YERLERI["sag-alt"])
         girdi += ["-i", "rozet.png"]
@@ -1782,7 +1799,7 @@ def parca_kur(k, a, cikti, kodek, bas, son, tur, vurus="sade", tepki=False, hiz=
         sesler.append((["-i", KOK / vses], ses_an, 0.9))
     elif vses in GECIS_SESLERI:  # hazir seslerden elle secilen
         sesler.append((["-f", "lavfi", "-i", GECIS_SESLERI[vses][2]], ses_an, 0.9))
-    elif vses != "yok" and vurus != "sade" and a["vurus_sesi"]:
+    elif vses != "yok" and any(v not in SES_EFEKTLERI for v in vuruslar) and a["vurus_sesi"]:
         ozel = rastgele(f"efektler/ses/{tur}", *turler) or rastgele("efektler/ses", *turler)
         sesler.append((["-t", "10", "-i", ozel] if ozel else
                        ["-f", "lavfi", "-i", "aevalsrc=0.9*sin(2*PI*(45+90*exp(-9*t))*t)*exp(-4*t):s=48000:d=0.9"], ses_an, 0.9))
@@ -2029,7 +2046,7 @@ KLIP_ALANLARI = ("sohbet", "yorum", "efektler", "db", "baslik", "kaynak", "tur",
 OYUN_YAKIN = ("tekrar", "kademe", "sarsinti", "negatif", "ayna", "yavaszum", "donme",
               *(e[0] for e in KATALOG["Şekil ve hareket"]))  # goruntunun kendisini oynatanlar
 VURUS_ADLARI = ("sade", "tekrar", "kademe", "parazit", "sarsinti", "buyutec", "donenyuz", "renkbar", "negatif", "ayna",
-               "yavaszum", "donme", "bulanik", "piksel", "siyahbeyaz", "kirmizi", "vinyet", "cizgi", "flas", *EFEKTLER)
+               "yavaszum", "donme", "bulanik", "piksel", "siyahbeyaz", "kirmizi", "vinyet", "cizgi", "flas", "sesince", "seskalin", "eko", *EFEKTLER)
 
 
 # ---------- edit kaliplari: 10 tarz x 10 ritim = 100 kalip ----------
@@ -2111,6 +2128,7 @@ def kalip_efekti(k, tur, havuz, adet, a, onceki, kullanilan):
         taze = [v for v in kalan if v not in kullanilan and v not in onceki.split("+")] or kalan
         onerilen = [v for v in taze if v in k.get("efektler", ())]  # modelin onerisi kaliba uyuyorsa o
         secim.append(random.choice(onerilen or taze))
+    secim += [v for v in k.get("efektler", ()) if v in SES_EFEKTLERI and a.get("fx_" + v, True) and v not in secim][:1]
     return "+".join(secim) or "sade"
 
 
@@ -2136,7 +2154,7 @@ def plan_kur(klipler, a, kalip=None):
         vurus = kalip_efekti(k, tur, havuz, adet, a, onceki, kullanilan) if a["efekt"] else "sade"
         onceki = vurus
         kullanilan.update(vurus.split("+"))
-        parcalar.append({"klip": k["yol"].name, "bas": bas, "son": son, "tur": tur, "vurus": vurus, "gecis": gecis(),
+        parcalar.append({"klip": k["yol"].name, "bas": bas, "son": son, "tur": tur, "vurus": vurus, "gecis": k.get("gecis") if a["gecis"] and k.get("gecis") else gecis(),
                          "vses": "oto" if kendi_sesi or not a["vurus_sesi"] or vurus == "sade" else vses,
                          "yorum": k.get("yorum", []) if a["sohbet_goster"] else [],
                          "tepki": tepkili_mi and a["efekt"] and a["yuz_tepkisi"] and i == tepkili, "ses": 100, **ortak})
@@ -2460,13 +2478,6 @@ def oyunlari_tara(saat=None, ne=None):
     bulunan = [f"{len(yayinlar)} yayın kaydı"] * (ne != "klip") + [f"klip bulunan {len(oyunlar)} oyun"] * (ne != "yayin")
     bitir((f"Tarama bitti: {', '.join(bulunan)}. Birini seç." if oyunlar or yayinlar
            else f"Son {a['saat']} saatte yayın kaydı bulunamadı." if ne == "yayin" else f"Yeni klip yok: son {a['saat']} saatte işlenmemiş klip bulunamadı.") + not_)
-
-
-def tara_ve_isle(saat=None, ne="klip"):
-    """'Klipleri tara': listeler, ardindan bulunanlari edit edip teslim eder."""
-    oyunlari_tara(saat, ne)
-    if TARAMA.get("oyunlar"):
-        calis(saat)
 
 
 # ---------- yayin kayitlari ----------
@@ -2845,7 +2856,11 @@ def calis(saat=None, ek_linkler="", gonder=None, oyun=None, yayin=None, secili=N
     puanla(klipler)
     if tara:
         gruplar = grupla(klipler)
-    else:  # elle verilen ya da secilen klipler tek edit
+    elif isinstance(secili, dict):  # secilen kartlar: her oyun ayri, secilen hic atlanmaz
+        gruplar = {}
+        for k in klipler:
+            gruplar.setdefault(k["oyun"] or "Karisik", []).append(k)
+    else:  # elle verilen linkler tek edit
         adlar = [k["oyun"] for k in klipler if k["oyun"]]
         gruplar = {oyun or (max(set(adlar), key=adlar.count) if adlar else "Karisik"): klipler}
     editler = {o: cesitle(g, a) for o, g in gruplar.items()}

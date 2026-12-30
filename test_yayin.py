@@ -19,8 +19,8 @@ assert k.zaman.text() == "26 Ara Cmt  ·  22:04 – 03:30", k.zaman.text()
 assert k.dugmeler["Just Chatting"].text() == "Just Chatting\n39 dk  ·  %12  ·  22:04 – 22:30  +1", k.dugmeler["Just Chatting"].text()
 assert not w.yayin_kartlari[1].dugmeler
 istenen = []; w.baslat = lambda *a, **kw: istenen.append(a)
-w.sor = lambda m: False; k.dugmeler["Counter-Strike"].click(); assert not istenen
-w.sor = lambda m: True; k.dugmeler["Counter-Strike"].click(); assert istenen == [(None, "", None, None, (0, "Counter-Strike"))], istenen
+w.istek_penceresi = lambda: False; k.dugmeler["Counter-Strike"].click(); assert not istenen
+w.istek_penceresi = lambda: True; k.dugmeler["Counter-Strike"].click(); assert istenen == [(None, "", None, None, (0, "Counter-Strike"))], istenen
 assert w.yigin.currentWidget().horizontalScrollBar().maximum() == 0
 w.yayin_kartlari[0].parentWidget().grab().save("/tmp/build/ekran/yayin.png"); # secilen sure: pencere disindaki yayinda durur, Kick klipleri sayfa sayfa okunur
 kb = app.kb

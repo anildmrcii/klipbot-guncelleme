@@ -30,6 +30,8 @@ test_cizgi ekran görüntüsünü /tmp/build/ekran/ içine yazar; klasör yoksa 
 - Sırlar sohbete yazılmaz; token/şifre alanlarını kullanıcı kendisi doldurur. Testte Discord'a gönderim yapma.
 
 ## Son durum
+- Edit başlamadan istek penceresi açılır (WP Ragnar tarzı hazır metin, "kurallar" ayarı). "Klipleri tara" yalnız listeler; seçip "Devam et" ile işlenir.
+- Ses efektleri: sesince, seskalin, eko (patlama anında 2.5 sn, klibin sesi). Gerçek yayın klibinde kulakla denenmedi.
 - 100 edit kalıbı (10 tarz x 10 ritim), son 30 tekrar etmez.
 - Movavi mantığında zaman çizgisi: kırp, böl, sürükle, geri al, yakınlaştır. Oynatıcı ham klipleri oynatır;
   efektler "Videoyu oluştur" sonrası görünür. Tek video katmanı var.
