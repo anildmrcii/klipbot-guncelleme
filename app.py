@@ -2299,8 +2299,6 @@ class Pencere(QMainWindow):
         self.e_izgara = QGridLayout(izgara)
         self.e_izgara.setContentsMargins(0, 0, 0, 0)
         self.e_izgara.setSpacing(14)
-        for i in range(4):
-            self.e_izgara.setColumnStretch(i, 1)
         self.edit_kartlari = []
         ekle(v, self.e_bos, izgara, None)
         return s
@@ -2315,6 +2313,7 @@ class Pencere(QMainWindow):
             yol = x["video"]
             k = QFrame()
             k.setObjectName("kart")
+            k.setFixedWidth(260)  # kart ekrani doldurmasin: sabit genislik, sol hizali
             v = QVBoxLayout(k)
             v.setContentsMargins(10, 10, 10, 12)
             v.setSpacing(8)

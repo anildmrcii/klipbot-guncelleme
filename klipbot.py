@@ -2618,7 +2618,31 @@ def render(ad, a, is_klasoru):
     yerler = dict(zip(yapilan, zaman[onde:]))
     proje_yaz(ad, {**proje_oku(ad), "sure": round(sure, 1),
                   "zamanlar": [yerler.get(n) for n in range(len(proje["parcalar"]))]})
+    try:
+        kapak_resmi(ad, a)
+    except (RuntimeError, OSError, KeyError, StopIteration) as h:  # kapak olmasa da video tamam
+        log("kapak resmi yapilamadi:", str(h)[-150:])
     return sure
+
+
+def kapak_resmi(ad, a):
+    """Edit kapagi: en guclu anin karesi, ustune kisa baslik. Videonun yaninda <ad>.jpg olur."""
+    import tempfile
+    proje = proje_oku(ad)
+    secim = next((p for p in proje["parcalar"] if p["tur"] == "kanca"), proje["parcalar"][0])
+    k = proje["havuz"][secim["klip"]]
+    an = min(max(k.get("patlama", k["tepe"]), secim["bas"]), secim["son"] - 0.2)
+    metin = (k.get("kanca") or k.get("baslik") or ad)[:32].replace("i", "İ").upper()  # Türkçe büyük harf
+    w, h = boyut(a)
+    (KOK / "calisma").mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=KOK / "calisma") as tmp:
+        shutil.copy(yazi_tipi(a), Path(tmp) / "font.ttf")
+        (Path(tmp) / "kapak.txt").write_text(metin, encoding="utf-8")
+        vf = (f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},"
+              f"drawtext=fontfile=font.ttf:textfile=kapak.txt:fontsize={h // 16}:fontcolor=yellow:"
+              f"borderw=10:bordercolor=black:x=(w-tw)/2:y=h*0.62")
+        calistir(["ffmpeg", "-v", "error", "-y", "-ss", f"{an:.2f}", "-i", KOK / "editler" / "klipler" / secim["klip"],
+                  "-frames:v", "1", "-vf", vf, "-q:v", "3", VIDEOLAR / f"{ad}.jpg"], cwd=tmp)
 
 
 def onizleme(video):

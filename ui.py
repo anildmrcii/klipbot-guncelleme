@@ -904,6 +904,8 @@ class Zaman(QWidget):
 def kapak(yol, an=1.0):
     """Videodan bir kare (onbellekli); alinamazsa bos resim."""
     yol = Path(yol)
+    if yol.with_suffix(".jpg").is_file():  # edit kapagi varsa o
+        return QPixmap(str(yol.with_suffix(".jpg")))
     try:
         hedef = kb.KOK / "calisma" / "kapak" / f"{yol.stem}_{int(yol.stat().st_mtime)}.jpg"
         if not hedef.exists():
