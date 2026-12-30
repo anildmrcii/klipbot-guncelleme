@@ -1967,7 +1967,10 @@ class Pencere(QMainWindow):
         self.genis_doldur()
         self.doseme_doldur()
         taslak = [x for x in adlar if not (kb.VIDEOLAR / f"{x}.mp4").is_file()]
-        if self.kurgu_adi in adlar:
+        akim = kb.DURUM.get("kurgulanan") if kb.DURUM.get("aktif") else None
+        if akim in adlar:  # o an islenen edit, eski bitmis edit degil
+            self.kurgu_ac(akim)
+        elif self.kurgu_adi in adlar and (not kb.DURUM.get("aktif") or self.kurgu_adi in taslak):
             self.g_edit.setCurrentText(self.kurgu_adi)
         elif taslak:
             self.kurgu_ac(taslak[0])
