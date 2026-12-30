@@ -87,6 +87,18 @@ for i, ad_ in enumerate(adlar):
     if os.path.isdir("/tmp/build/ekran"):
         w.g_sag.grab().save(f"/tmp/build/ekran/denetci_{i}.png")
 
+# buyuk kutuphane (Sonniss) kart ve liste olmaz: program donuyordu
+son_ = Path(T) / "efektler" / "sonniss" / "p"; son_.mkdir(parents=True); (son_.parent / "tamam").write_text("1")
+for i in range(3000):
+    (son_ / (f"whoosh_{i}.wav" if i % 5 == 0 else f"impact_{i}.wav")).write_bytes(b"")
+kb._genis.cache_clear()
+assert len(kb.ses_genis("vurus")) == 2400 and len(kb.ses_genis("gecis")) == 600
+for ad_ in ("vses", "gses"):
+    secenek_ = w.secenekler(ad_)
+    assert len(secenek_) < 300 and not any("efektler/sonniss" in str(v) for _, v in secenek_), (ad_, len(secenek_))
+t0 = time.time(); w.parca_sec(0); q.processEvents(); assert time.time() - t0 < 3, time.time() - t0
+shutil.rmtree(son_.parent); kb._genis.cache_clear()
+
 # --- gercek video: dondurma + bip + normalize + secilen kapak ---
 kb.masaustu = lambda: Path(T) / "masaustu"
 kb.DURUM.update(aktif=True)

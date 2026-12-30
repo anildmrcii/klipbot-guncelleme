@@ -2184,8 +2184,9 @@ class Pencere(QMainWindow):
             return [("Otomatik", "oto"), ("Düz kesme", "kes")] + [(yazi, x) for _, g in kb.GECIS_GRUPLARI.values() for x, yazi in g.items()]
         if ad == "filtre":
             return [("Filtresiz", "")] + [(FILTRE_ADLARI.get(x, x), x) for x in kb.FILTRELER] + [(Path(x).stem, x) for x in kb.efekt_listesi() if kb.OZEL_TURLERI[Path(x).suffix.lower()] is None]
-        sesler = [(f"{Path(x).parent.name}: {Path(x).stem}", x) for x in kb.ses_listesi("gecis" if ad == "gses" else "vurus")
-                  if ad == "gses" or not x.startswith("efektler/genis/")]  # binlerce ses kart olmaz, asagida aranir
+        tur = "gecis" if ad == "gses" else "vurus"
+        buyuk = set(kb.ses_genis(tur))  # genis, Sonniss ve baglanan klasor: binlerce ses kart/liste olmaz, ayri listede aranir
+        sesler = [(f"{Path(x).parent.name}: {Path(x).stem}", x) for x in kb.ses_listesi(tur) if x not in buyuk]
         return [("Otomatik", "oto"), ("Sessiz", "yok")] + hazir_ses + sesler
 
     def parca_sec(self, i):
@@ -2689,10 +2690,14 @@ class Pencere(QMainWindow):
         return s
 
     def y_editler(self):
-        bosalt(self.e_izgara)
         liste = [(x, *edit_bilgisi(x)) for x in editler() if x["video"]]
         if self.e_sirala.currentData() == "puan":
             liste.sort(key=lambda t: -(t[1] or 0))
+        imza = [(str(x["video"]), x["video"].stat().st_mtime if x["video"].exists() else 0, puan) for x, puan, *_ in liste]
+        if imza == self.imza.get("editler") and self.edit_kartlari:  # degismediyse kartlar (ve secimler) yerinde kalir
+            return
+        self.imza["editler"] = imza
+        bosalt(self.e_izgara)
         self.edit_kartlari = []
         for n, (x, puan, sure, adet) in enumerate(liste):
             yol = x["video"]

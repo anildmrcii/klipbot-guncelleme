@@ -521,14 +521,19 @@ def _klasor_sesleri(klasor):
                         if p.suffix.lower() in (".wav", ".ogg", ".mp3", ".m4a", ".flac")))
 
 
+_SES_GENIS = {}
+
+
 def ses_genis(tur):
     """Buyuk ses kutuphanesi ve baglanan ses klasoru (tam yolla, kopyalanmaz); gecis sesi adindan anlasilir."""
     gecis = tur == "gecis"
-    sonuc = [x for x in _genis(KOK) if bool(GENIS_GECIS.search(x)) == gecis]
-    klasor = ayarlar()["ses_klasoru"]
-    if klasor and Path(klasor).is_dir():  # disk cikariliysa liste bos kalir
-        sonuc += [tam for ad, tam in _klasor_sesleri(klasor) if bool(GENIS_GECIS.search(ad)) == gecis]
-    return sonuc
+    tum, klasor = _genis(KOK), ayarlar()["ses_klasoru"]
+    baglı = _klasor_sesleri(klasor) if klasor and Path(klasor).is_dir() else ()  # disk cikariliysa liste bos kalir
+    eski = _SES_GENIS.get(gecis)  # on binlerce adda her cagrida yeniden suzmesin; liste degisince (yeni nesne) yenilenir
+    if not eski or eski[0] is not tum or eski[1] is not baglı:
+        _SES_GENIS[gecis] = (tum, baglı, [x for x in tum if bool(GENIS_GECIS.search(x)) == gecis] +
+                             [tam for ad, tam in baglı if bool(GENIS_GECIS.search(ad)) == gecis])
+    return list(_SES_GENIS[gecis][2])
 
 
 def ses_klasoru_bagla(klasor):

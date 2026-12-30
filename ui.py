@@ -921,18 +921,39 @@ class Zaman(QWidget):
             p_.drawText(kutu_, Qt.AlignCenter, self.KATMAN_TUSU[kat] if ne == "kapali" else "K")
 
 
+_KAPAKLAR = {}  # (dosya, degisme zamani) -> kucuk resim
+
+
+def _kucuk_resim(yol, boy=420):
+    """Buyuk kapagi (1080x1920) kucuk acar ve bellekte tutar: Editler her acilista tam boy cozmesin."""
+    try:
+        anahtar = (str(yol), yol.stat().st_mtime)
+    except OSError:
+        return QPixmap()
+    if anahtar not in _KAPAKLAR:
+        from PySide6.QtGui import QImageReader
+        okuyucu = QImageReader(str(yol))
+        b = okuyucu.size()
+        if b.isValid() and b.height() > boy:
+            okuyucu.setScaledSize(QSize(max(1, b.width() * boy // b.height()), boy))
+        _KAPAKLAR[anahtar] = QPixmap.fromImage(okuyucu.read())
+        if len(_KAPAKLAR) > 400:
+            _KAPAKLAR.pop(next(iter(_KAPAKLAR)))
+    return _KAPAKLAR[anahtar]
+
+
 def kapak(yol, an=1.0):
     """Videodan bir kare (onbellekli); alinamazsa bos resim."""
     yol = Path(yol)
     if yol.with_suffix(".jpg").is_file():  # edit kapagi varsa o
-        return QPixmap(str(yol.with_suffix(".jpg")))
+        return _kucuk_resim(yol.with_suffix(".jpg"))
     try:
         hedef = kb.KOK / "calisma" / "kapak" / f"{yol.stem}_{int(yol.stat().st_mtime)}.jpg"
         if not hedef.exists():
             hedef.parent.mkdir(parents=True, exist_ok=True)
             kb.calistir(["ffmpeg", "-v", "error", "-y", "-ss", str(an), "-i", yol, "-frames:v", "1",
                          "-vf", "scale=320:-2", hedef])
-        return QPixmap(str(hedef))
+        return _kucuk_resim(hedef)
     except (RuntimeError, OSError) as h:
         kb.log("kapak alinamadi:", str(h)[-150:])
         return QPixmap()
