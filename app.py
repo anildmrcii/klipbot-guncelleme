@@ -2810,7 +2810,7 @@ class Pencere(QMainWindow):
              etiket("Hazır paketler", "altbaslik"), self.k_paketler(),
              etiket("Türkçe meme sesleri telifli olabildiği için programla gelmez; kendi klasörünü bir kerede ekleyebilirsin.", "soluk"),
              satir(dugme("Meme sesi klasörü ekle", self.meme_klasoru), None),
-             etiket("Büyük bir ses paketin varsa (örneğin Sonniss) klasörünü bağla: kopyalanmaz, Kurgu > Ses aramasında çıkar ve yapay zekâ da seçer.", "soluk"),
+             etiket("Kendi büyük ses paketin varsa klasörünü bağla: kopyalanmaz, Kurgu > Ses aramasında çıkar ve yapay zekâ da seçer.", "soluk"),
              satir(dugme("Ses klasörü ekle", self.ses_klasoru), dugme("Klasör bağlantısını kaldır", self.ses_klasoru_sil), None),
              etiket("Giriş ve çıkış videosu", "altbaslik"),
              etiket("Seçtiğin video her editin başına ya da sonuna eklenir. Çıkış videosu hazır kapanış kartının yerine geçer.", "soluk"),
@@ -2824,6 +2824,7 @@ class Pencere(QMainWindow):
                        ("efektler/paket_patlama", "Patlama ve duman", "OpenGameArt", "CC0", "*.mov"),
                        ("efektler/paket_animasyon", "Animasyonlar", "OpenGameArt", "CC0", "*.mov"),
                        ("efektler/genis", "Büyük ses kütüphanesi (2 GB)", "Robj1925/free-sfx-library", "CC0", "*.*"),
+                       ("efektler/sonniss", "Sonniss 2026 sesleri (7,5 GB)", "sonniss.com", "Telifsiz", "*.*"),
                        ("efektler/paket_renk", "Renk paletleri", "ANVEAI/motion-pack", "CC0", "*.cube"),
                        ("efektler/yazi", "Yazı tipleri", "Google Fonts", "OFL", "*.ttf"))
 

@@ -33,7 +33,7 @@ test_cizgi ekran görüntüsünü /tmp/build/ekran/ içine yazar; klasör yoksa 
 - Yüz takibi (YuNet, ilk kullanımda iner): sabit duran yüz panelde kesiliyorsa kamera kutusu yüze kayar. Gerçek yayın klibinde denenmedi.
 - Paketler: büyük ses kütüphanesi (2 GB, efektler/genis), OpenGameArt animasyonları. Meme sesleri telifli: depoya konmaz, klasörden eklenir.
 - Model klip başına ses (kendi meme sesleri ya da tür) ve animasyon seçer (paket_sorusu, ses_sec). Gerçek modelle denenmedi.
-- Ses klasörü bağlama (ayar ses_klasoru, tam yol, kopyasız). Sonniss lisansı dağıtmaya izin vermez: programla indirme/gömme yok.
+- Ses klasörü bağlama (ayar ses_klasoru, tam yol, kopyasız). Sonniss 2026 paketi (sonniss_indir): kullanıcının bilgisayarı doğrudan Sonniss'ten indirir; depoya konmaz. Sunucu veri merkezinden 403 (bot denetimi) verdi, ev bağlantısından denenmedi; reddederse İndirilenler'deki zip'ler kullanılır. Denetimi aşmaya çalışma.
 - Giriş/çıkış videosu Kütüphane sayfasından seçilir (marka/intro.mp4, outro.mp4).
 - Edit başlamadan istek penceresi açılır (WP Ragnar tarzı hazır metin, "kurallar" ayarı). "Klipleri tara" yalnız listeler; seçip "Devam et" ile işlenir.
 - Ses efektleri: sesince, seskalin, eko (patlama anında 2.5 sn, klibin sesi). Gerçek yayın klibinde kulakla denenmedi.

@@ -16,6 +16,7 @@ def indir(url, hedef, bildir):
 sys.modules["yz"] = types.SimpleNamespace(indir=indir)
 kb.patlama_indir = lambda *a: None  # gercek arsiv ister; ag testi ayri
 kb.genis_indir = lambda bildir: None
+gercek_sonniss, kb.sonniss_indir = kb.sonniss_indir, lambda bildir: None
 kb.paket_indir()
 (kb.KOK / "efektler/turkce_meme/yok artik.mp3").write_bytes(b"1")
 assert kb.ses_listesi("vurus") == ["efektler/turkce_meme/yok artik.mp3", "efektler/paket/meme/a-b.mp3"], kb.ses_listesi("vurus")
@@ -28,4 +29,22 @@ assert kb.yazi_tipi({"yazi_tipi": "yok"}).name != "yok.ttf"
 assert kb.yazi_metni({"yazi_tipi": "Bangers"}, "iyi ışık") == "İyİ ışık" and kb.yazi_metni({"yazi_tipi": "Anton"}, "iyi") == "iyi"
 n = len(inen); kb.paket_indir()
 assert len(inen) == n  # ikinci kez indirmez
+# Sonniss: parca parca acilir, disari yazilmaz, sunucu reddederse ne yapilacagi soylenir
+def red(url, hedef, bildir):
+    raise OSError("403 Forbidden")
+inenler = Path(tempfile.mkdtemp())
+sys.modules["yz"] = types.SimpleNamespace(indir=red)
+try:
+    gercek_sonniss(None, inenler)
+    raise AssertionError("hata beklenirdi")
+except RuntimeError as h:
+    assert "Indirilenler" in str(h), h
+for n, url in enumerate(kb.SONNISS):
+    with zipfile.ZipFile(inenler / url.rsplit("/", 1)[1], "w") as z:
+        for ad in (f"V/Boom {n}.wav", "../kacak.wav", "V/x.exe"):
+            z.writestr(ad, b"1")
+gercek_sonniss(None, inenler)  # indirilmis parcalar kullanilir, silinmez
+kb._genis.cache_clear()
+assert len([x for x in kb.ses_listesi("vurus") if x.startswith("efektler/sonniss/")]) == 5, kb.ses_listesi("vurus")
+assert not list(kb.KOK.rglob("kacak.wav")) and not list(kb.KOK.rglob("*.exe")) and len(list(inenler.glob("*.zip"))) == 5
 print("PAKET TAMAM")

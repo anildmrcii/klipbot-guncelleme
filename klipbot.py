@@ -456,14 +456,61 @@ def genis_indir(bildir, adres=GENIS_ADRESI):
                     if h.errno == 28:  # disk doldu
                         raise
         (hedef / "tamam").write_text("ok")
+        _genis.cache_clear()
     finally:
         arsiv.unlink()
 
 
+# Sonniss GDC 2026 (7,5 GB, telifsiz; lisansi dagitmaya izin vermez): kullanicinin bilgisayari dogrudan Sonniss'ten indirir
+SONNISS = tuple(f"https://downloads.sonniss.com/Sonniss.com-GDC2026-GameAudioBundle{n}of5.zip" for n in range(1, 6))
+
+
+def sonniss_indir(bildir, inenler=None):
+    """Parcalari indirip efektler/sonniss'e acar. Indirilenler klasorunde duran parca yeniden indirilmez, silinmez."""
+    import zipfile, yz
+    hedef = KOK / "efektler" / "sonniss"
+    if (hedef / "tamam").exists():
+        return
+    hedef.mkdir(parents=True, exist_ok=True)
+    for n, adres in enumerate(SONNISS, 1):
+        if (hedef / f"tamam{n}").exists():
+            continue
+        ad = adres.rsplit("/", 1)[1]
+        arsiv = (inenler or Path.home() / "Downloads") / ad
+        bizim = not arsiv.exists()
+        try:
+            if bizim:
+                arsiv = hedef / "paket.zip"
+                yz.indir(adres, arsiv, bildir)
+            with zipfile.ZipFile(arsiv) as z:
+                for u in z.infolist():
+                    parcalar = u.filename.split("/")  # ".." ve surucu adi yok: klasorun disina yazilamaz
+                    if (u.is_dir() or any(x in ("", "..", ".") or re.search(r'[\\:*?"<>|]', x) for x in parcalar)
+                            or not u.filename.lower().endswith((".wav", ".ogg", ".mp3", ".flac"))):
+                        continue
+                    yol = hedef.joinpath(*parcalar)
+                    try:
+                        yol.parent.mkdir(parents=True, exist_ok=True)
+                        with z.open(u) as kaynak, open(yol, "wb") as f:  # dosyalar buyuk: bellege alinmaz
+                            shutil.copyfileobj(kaynak, f)
+                    except OSError as h:
+                        if h.errno == 28:  # disk doldu
+                            raise
+        except Exception as h:
+            raise RuntimeError(f"Sonniss sesleri inmedi ({str(h)[:120]}). gdc.sonniss.com adresinden 5 parcayi "
+                               "tarayicinla indir, Indirilenler klasorunde birak ve 'Secilenleri indir'e tekrar bas.")
+        finally:
+            if bizim:
+                (hedef / "paket.zip").unlink(missing_ok=True)
+        (hedef / f"tamam{n}").write_text("ok")
+    (hedef / "tamam").write_text("ok")
+    _genis.cache_clear()
+
+
 @functools.lru_cache(2)
 def _genis(kok):
-    return tuple(sorted(p.relative_to(kok).as_posix() for p in (kok / "efektler" / "genis").rglob("*")
-                        if p.suffix.lower() in (".wav", ".ogg", ".mp3", ".m4a", ".flac")))
+    return tuple(sorted(p.relative_to(kok).as_posix() for k in ("genis", "sonniss") if (kok / "efektler" / k / "tamam").exists()
+                        for p in (kok / "efektler" / k).rglob("*") if p.suffix.lower() in (".wav", ".ogg", ".mp3", ".m4a", ".flac")))
 
 
 @functools.lru_cache(2)
@@ -475,7 +522,7 @@ def _klasor_sesleri(klasor):
 def ses_genis(tur):
     """Buyuk ses kutuphanesi ve baglanan ses klasoru (tam yolla, kopyalanmaz); gecis sesi adindan anlasilir."""
     gecis = tur == "gecis"
-    sonuc = [x for x in _genis(KOK) if bool(GENIS_GECIS.search(x)) == gecis] if (KOK / "efektler" / "genis" / "tamam").exists() else []
+    sonuc = [x for x in _genis(KOK) if bool(GENIS_GECIS.search(x)) == gecis]
     klasor = ayarlar()["ses_klasoru"]
     if klasor and Path(klasor).is_dir():  # disk cikariliysa liste bos kalir
         sonuc += [tam for ad, tam in _klasor_sesleri(klasor) if bool(GENIS_GECIS.search(ad)) == gecis]
@@ -532,7 +579,7 @@ def ses_sec(secim):
     ic = lambda x: Path(x).relative_to(kok).as_posix() if Path(x).is_absolute() else x  # ust klasor adlari eslesmesin
     aday = [x for x in ses_listesi("vurus") if re.search(SES_TURLERI[secim], ic(x), re.I)
             and not re.search("BB_|drum(?!roll)|loop|music|(^|/)pads/", ic(x), re.I)]  # muzik ornekleri efekt degil
-    secili = [x for x in aday if x.startswith("efektler/paket/") or Path(x).is_absolute()]  # ayiklanmis paket ve senin klasorun once
+    secili = [x for x in aday if x.startswith(("efektler/paket/", "efektler/sonniss/")) or Path(x).is_absolute()]  # ayiklanmis paket ve senin klasorun once
     return random.choice(secili or aday) if aday else None
 
 
@@ -630,6 +677,8 @@ def paket_indir():
             patlama_indir(bildir, "paket_animasyon", ANIMASYON)
         if "efektler/genis" not in istenmeyen:  # en buyugu en sonda: yarida kalirsa digerleri inmis olur
             genis_indir(bildir)
+        if "efektler/sonniss" not in istenmeyen:
+            sonniss_indir(bildir)
     finally:
         DURUM.update(model="")
 
@@ -2370,7 +2419,7 @@ def plan_kur(klipler, a, kalip=None):
     parcalar, onceki, kullanilan = [], "sade", son_efektler()
     tepkili = random.choice([i for i, k in enumerate(klipler) if k.get("tur") == "komik"] or range(len(klipler)) or [0])
     kendi_sesi = [x for x in ses_listesi("vurus") + ses_listesi("gecis")
-                  if not x.startswith(("efektler/paket/", "efektler/genis/", "efektler/turkce_meme/")) and not Path(x).is_absolute()]  # kendi yukledigin sesler calar
+                  if not x.startswith(("efektler/paket/", "efektler/genis/", "efektler/sonniss/", "efektler/turkce_meme/")) and not Path(x).is_absolute()]  # kendi yukledigin sesler calar
     gecis = lambda: random.choice(gecisler) if a["gecis"] else "oto"
     ortak = {"filtre": filtre, "stil": stil, "gses": "oto" if kendi_sesi or not a["gecis_sesi"] else gses}
     if a["fragman"] and fragman:
