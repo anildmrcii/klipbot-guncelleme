@@ -1970,7 +1970,13 @@ class Pencere(QMainWindow):
         akim = kb.DURUM.get("kurgulanan") if kb.DURUM.get("aktif") else None
         if akim in adlar:  # o an islenen edit, eski bitmis edit degil
             self.kurgu_ac(akim)
-        elif self.kurgu_adi in adlar and (not kb.DURUM.get("aktif") or self.kurgu_adi in taslak):
+        elif kb.DURUM.get("aktif"):  # is henuz kurguya gelmedi: eski edit acik kalmasin
+            self.kurgu_adi, self.parcalar = None, []
+            self.g_zaman.doldur([], 0)
+            self.g_edit.setCurrentIndex(-1)
+            self.g_edit.setPlaceholderText("Yeni edit hazırlanıyor…")
+            self.g_form.setEnabled(False)
+        elif self.kurgu_adi in adlar:
             self.g_edit.setCurrentText(self.kurgu_adi)
         elif taslak:
             self.kurgu_ac(taslak[0])

@@ -22,6 +22,9 @@ w.kurgu_ac("eski")
 kb.DURUM.update(aktif=True, kurgulanan="yeni", parca=None)
 w.y_kurgu()
 assert w.kurgu_adi == "yeni", w.kurgu_adi
+kb.DURUM.update(aktif=True, kurgulanan=None)  # is kurguya gelmedi: eski edit acik kalmaz
+w.y_kurgu()
+assert w.kurgu_adi is None and not w.parcalar, w.kurgu_adi
 kb.DURUM.update(aktif=False, kurgulanan=None)
 w.y_kurgu()
 assert w.kurgu_adi == "yeni" or w.kurgu_adi == "eski", w.kurgu_adi  # bosta: serbest
