@@ -17,4 +17,8 @@ o.ses_cubugu.setValue(30)
 assert abs(o.ses.volume() - 0.3) < 0.01 and not o.ses.isMuted()
 o.ses_cubugu.setValue(0)
 assert o.ses.isMuted()
+g = ui.Gosterge("GPU", "#ffffff"); g.show(); g.koy(None)
+assert not g.isVisible()  # deger yoksa "%None" yazmasin
+g.gizli = True; g.koy(40); assert not g.isVisible()
+g.gizli = False; g.koy(40); assert g.isVisible()
 print("TAMAM"); os._exit(0)

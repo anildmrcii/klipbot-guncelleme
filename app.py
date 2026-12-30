@@ -19,6 +19,9 @@ SURUM = time.strftime("%d.%m.%Y %H:%M", time.localtime(Path(__file__).stat().st_
 SAYFALAR = [("panel", "Panel"), ("kaynak", "Kaynak"), ("analiz", "Analiz"), ("kurgu", "Kurgu"),
             ("editler", "Editler"), ("kurulum", "Kütüphane"), ("zeka", "Zeka"), ("ayarlar", "Ayarlar"), ("gecmis", "Geçmiş")]
 ADIM_KISA = ["Ara", "İndir", "Ses çöz", "Konuşma", "Görüntü", "Kurgu", "Birleştir", "Teslim"]
+SAYFA_ALT = {"panel": "Genel durum ve hızlı başlat", "kaynak": "Yayın ve klip seçimi", "analiz": "Yapay zekanın o an ne yaptığı",
+             "kurgu": "", "editler": "Hazır videolar", "kurulum": "Ses, efekt, animasyon ve yazı tipi paketleri",
+             "zeka": "Yerel model, kurallar ve teslim", "ayarlar": "Kanal, görünüm, efektler, güncelleme", "gecmis": "İncelenen klipler ve puanları"}
 KURAL_SABLONU = """WP Ragnar "Funny Moment" tarzı bir edit istiyorum: klipler art arda dizilmiş olmasın, her anın hazırlığı, patlaması ve tepkisi olsun.
 
 SEÇİM: Gülme, bağırma, şaşırma, saçma ölüm, rezil olma, son saniye kurtuluş ve sohbetle atışma önce gelsin. Sessiz yürüme, menü, envanter ve bekleme düşük puan alsın. İki iyi an dokuz boş andan iyidir.
@@ -381,15 +384,20 @@ class Pencere(QMainWindow):
         self.imza = {}  # degismeyen listeleri yeniden cizmemek icin
 
         self.yigin = QStackedWidget()
-        self.setMenuWidget(self.ust_cubuk())
         orta = QWidget()
-        v = QVBoxLayout(orta)
-        v.setContentsMargins(0, 0, 0, 0)
-        v.setSpacing(0)
+        d = QHBoxLayout(orta)
+        d.setContentsMargins(0, 0, 0, 0)
+        d.setSpacing(0)
+        d.addWidget(self.serit())
+        sag = QVBoxLayout()
+        sag.setContentsMargins(0, 0, 0, 0)
+        sag.setSpacing(0)
+        sag.addWidget(self.ust_cubuk())
         for ad, _ in SAYFALAR:
             self.yigin.addWidget(getattr(self, "s_" + ad)())
-        v.addWidget(self.yigin, 1)
-        v.addWidget(self.durum_seridi())
+        sag.addWidget(self.yigin, 1)
+        sag.addWidget(self.durum_seridi())
+        d.addLayout(sag, 1)
         self.setCentralWidget(orta)
         self.menuler()
 
@@ -415,6 +423,8 @@ class Pencere(QMainWindow):
     def git(self, ad):
         self.navlar[ad].setChecked(True)
         self.yigin.setCurrentIndex([a for a, _ in SAYFALAR].index(ad))
+        self.u_baslik.setText(dict(SAYFALAR)[ad])
+        self.u_proje.setText(getattr(self, "kurgu_alt", "") if ad == "kurgu" else SAYFA_ALT[ad])
         yenile = getattr(self, "y_" + ad, None)
         if yenile:
             yenile()
@@ -465,98 +475,155 @@ class Pencere(QMainWindow):
         anim.setEndValue(1.0)
         anim.start()
 
-    def ust_cubuk(self):
-        """Tasarimdaki iki satir: menu + baslik + tema + Rehber; geri/yinele + ortali sayfa sekmeleri + gostergeler."""
+    def serit(self):
+        """Soldaki ikon seridi: logo, sayfalar, altta surum."""
         u = QFrame()
-        u.setObjectName("ust")
+        u.setObjectName("yan")
+        u.setFixedWidth(60)
         v = QVBoxLayout(u)
-        v.setContentsMargins(0, 0, 0, 0)
-        v.setSpacing(0)
-        h = QHBoxLayout()
-        h.setContentsMargins(8, 3, 8, 3)
-        h.setSpacing(4)
+        v.setContentsMargins(8, 10, 8, 10)
+        v.setSpacing(4)
         lg = QLabel()
-        lg.setPixmap(logo(20))
-        self.mbar = QMenuBar()
-        self.mbar.setStyleSheet("QMenuBar::item{padding:4px 7px}")
-        self.mbar.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Preferred)
-        self.u_proje = etiket("", "soluk", False)
-        self.u_proje.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        self.u_proje.setAlignment(Qt.AlignCenter)
-        for w in (lg, self.mbar):
-            h.addWidget(w)
-        h.addWidget(self.u_proje, 1)
-        self.tema_yazisi = etiket("Tema", "soluk", False)
-        h.addWidget(self.tema_yazisi)
-        self.tema_tuslari = {}
-        for ad, degerler in TEMALAR.items():
-            d = dugme(ad, lambda a=ad: self.tema_sec(a), ad="cip")
-            nokta = QPixmap(10, 10)
-            nokta.fill(QColor(degerler.split()[9]))
-            d.setIcon(QIcon(nokta))
-            d.setCheckable(True)
-            d.setChecked(ad == (kb.ayarlar().get("tema") or "Grafit"))
-            d.setStyleSheet("padding:3px 8px;font-size:12px")
-            h.addWidget(d)
-            self.tema_tuslari[ad] = d
-        self.rehber_tusu = dugme("Rehber", self.rehber, ipucu="Bu sayfa nasıl kullanılır?")
-        self.rehber_tusu.setStyleSheet("padding:3px 10px;font-size:12px")
-        h.addWidget(self.rehber_tusu)
-        v.addLayout(h)
-
-        h = QHBoxLayout()
-        h.setContentsMargins(10, 2, 10, 0)
-        h.setSpacing(2)
-        h.addWidget(dugme("↶ Geri", lambda: (self.git("kurgu"), self.geri_al()), ipucu="Kurguda geri al"))
-        h.addWidget(dugme("↷ Yinele", lambda: (self.git("kurgu"), self.ileri_al()), ipucu="Kurguda yinele"))
-        h.addStretch(1)
+        lg.setPixmap(logo(30))
+        lg.setAlignment(Qt.AlignCenter)
+        lg.setToolTip(f"KlipBot · {SURUM}")
+        v.addWidget(lg)
+        v.addSpacing(8)
         self.navlar = {}
         grup = QButtonGroup(self)
-        for ad, baslik in SAYFALAR:
+        for n, (ad, baslik) in enumerate(SAYFALAR):
             d = QToolButton()
-            d.setText(baslik)
-            d.setToolTip(baslik)
-            d.setIcon(menu_ikonu(ad, MENU_RENK[ad]))
-            d.setIconSize(QSize(18, 18))
-            d.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+            d.setIcon(self.serit_ikonu(ad))
+            d.setIconSize(QSize(20, 20))
+            d.setFixedSize(44, 40)
             d.setCheckable(True)
             d.setCursor(Qt.PointingHandCursor)
-            d.setFixedHeight(38)
-            d.setStyleSheet("QToolButton{background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;"
-                            "padding:0 8px;font-weight:600;color:#a7adc4}QToolButton:hover{color:#eef0fb}"
-                            f"QToolButton:checked{{color:#eef0fb;border-bottom-color:{MENU_RENK[ad]};background:#232a47}}")
+            d.setToolTip(f"{baslik}  (Ctrl+{(n + 1) % 10})")
+            d.setAccessibleName(baslik)
             d.clicked.connect(lambda _=False, a=ad: self.git(a))
             grup.addButton(d)
-            h.addWidget(d)
+            v.addWidget(d, 0, Qt.AlignHCenter)
             self.navlar[ad] = d
-        h.addStretch(1)
+        v.addStretch(1)
+        return u
+
+    def serit_ikonu(self, ad):
+        """Secili degilken soluk cizgi, seciliyken vurgu renginde dolu ikon."""
+        i = QIcon(ikon_resmi(ad, T["muted"], 80))
+        i.addPixmap(ikon_resmi(ad, T["accent"], 80, True), QIcon.Normal, QIcon.On)
+        return i
+
+    def ust_cubuk(self):
+        """Tek satir: menu, sayfa basligi ve aciklamasi, komut arama, geri/yinele, Rehber, gostergeler, ana eylem."""
+        u = QFrame()
+        u.setObjectName("ust")
+        u.setFixedHeight(52)
+        h = QHBoxLayout(u)
+        h.setContentsMargins(10, 0, 12, 0)
+        h.setSpacing(8)
+        self.mbar = QMenu(self)  # Dosya, Duzen, Klip... tek dugmede; kisayollar pencereye eklenir
+        menu_tusu = QToolButton()
+        menu_tusu.setText("☰")
+        menu_tusu.setToolTip("Menü: Dosya, Düzen, Klip, Görünüm, Sekans, Pencere, Yardım")
+        menu_tusu.setAccessibleName("Menü")
+        menu_tusu.setFixedSize(32, 30)
+        menu_tusu.setPopupMode(QToolButton.InstantPopup)
+        menu_tusu.setMenu(self.mbar)
+        menu_tusu.setStyleSheet("QToolButton{border:1px solid #2a3048;border-radius:8px;font-size:15px}QToolButton::menu-indicator{image:none}")
+        self.u_baslik = etiket("", "sayfabasi", False)
+        self.u_proje = etiket("", "soluk", False)
+        self.u_proje.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        h.addWidget(menu_tusu)
+        h.addSpacing(6)
+        h.addWidget(self.u_baslik)
+        h.addWidget(self.u_proje, 1)
+        self.komut = QLineEdit()
+        self.komut.setObjectName("komut")
+        self.komut.setPlaceholderText("Ara veya komut yaz…   Ctrl+K")
+        self.komut.setClearButtonEnabled(True)
+        self.komut.setAccessibleName("Komut çubuğu")
+        self.komutlar = {**{f"{b} sayfası": (lambda a=a: self.git(a)) for a, b in SAYFALAR},
+                         "Yeni tarama": lambda: self.git("kaynak"), "Otomatik başlat": self.otomatik_edit,
+                         "Videoyu oluştur": self.kurgu_olustur, "Yeni sürüm olarak kaydet": self.kurgu_kaydet,
+                         "Son 3 editi Discord'a gönder": self.ucunu_gonder, "Editler klasörünü aç": lambda: klasor_ac(kb.VIDEOLAR),
+                         "Klipler klasörünü aç": lambda: klasor_ac(kb.KLIPLER), "Duraklat / devam et": self.duraklat,
+                         "İptal et": self.iptal, "Güncellemeleri denetle": self.guncelleme_denetle, "Günlük dosyasını aç": self.gunluk_ac}
+        tamam = QCompleter(list(self.komutlar), self.komut)
+        tamam.setCaseSensitivity(Qt.CaseInsensitive)
+        tamam.setFilterMode(Qt.MatchContains)
+        tamam.activated.connect(self.komut_calistir)
+        self.komut.setCompleter(tamam)
+        self.komut.returnPressed.connect(lambda: self.komut_calistir(self.komut.text()))
+        QShortcut(QKeySequence("Ctrl+K"), self, activated=lambda: (self.komut.setFocus(), self.komut.selectAll()))
+        h.addWidget(self.komut)
+        for yazi, is_, ipucu in (("↶", lambda: (self.git("kurgu"), self.geri_al()), "Kurguda geri al (Ctrl+Z)"),
+                                 ("↷", lambda: (self.git("kurgu"), self.ileri_al()), "Kurguda yinele (Ctrl+Y)")):
+            d = dugme(yazi, is_, ipucu=ipucu)
+            d.setFixedSize(32, 30)
+            d.setStyleSheet("padding:0;font-size:14px")
+            h.addWidget(d)
+        self.rehber_tusu = dugme("Rehber", self.rehber, ipucu="Bu sayfa nasıl kullanılır?")
+        h.addWidget(self.rehber_tusu)
         self.gostergeler = [Gosterge("GPU", MOR), Gosterge("CPU", MAVI), Gosterge("RAM", MINT)]
         for w in self.gostergeler:
             h.addWidget(w)
         h.addWidget(dugme("Videoyu oluştur", self.kurgu_olustur, "ana", ipucu="Kurgudaki editten videoyu üretir"))
-        v.addLayout(h)
         self.sayac, self.gpu = None, None
         threading.Thread(target=self.gpu_izle, daemon=True).start()
         return u
 
+    def komut_calistir(self, yazi):
+        f = self.komutlar.get(yazi) or next((f for ad, f in self.komutlar.items() if yazi and yazi.casefold() in ad.casefold()), None)
+        if f:
+            self.komut.clear()
+            self.komut.clearFocus()
+            QTimer.singleShot(0, f)  # tamamlayici kapandiktan sonra
+
     def durum_seridi(self):
+        """Alttaki islem hatti: ince ilerleme cizgisi, durum, sekiz adim, ayrinti, duraklat/iptal."""
         u = QFrame()
-        u.setObjectName("ust")
+        u.setObjectName("hat")
+        v = QVBoxLayout(u)
+        v.setContentsMargins(0, 0, 0, 0)
+        v.setSpacing(0)
+        self.ilerleme = QProgressBar()
+        self.ilerleme.setFixedHeight(2)
+        self.ilerleme.setStyleSheet("QProgressBar{border-radius:0;background:transparent;min-height:2px;max-height:2px}QProgressBar::chunk{border-radius:0}")
+        v.addWidget(self.ilerleme)
+        h = QHBoxLayout()
+        h.setContentsMargins(12, 5, 12, 6)
+        h.setSpacing(6)
         self.asama = etiket("", "", False)
+        h.addWidget(self.asama)
+        h.addSpacing(6)
+        self.adimlar = []
+        for ad in ADIM_KISA:
+            e = etiket(f"●  {ad}", "adim", False)
+            e.setToolTip(ad)
+            self.adimlar.append(e)
+            h.addWidget(e)
         self.detay = etiket("", "soluk", False)
         self.detay.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        self.ilerleme = QProgressBar()
-        self.ilerleme.setFixedWidth(160)
-        self.dur_tusu = dugme("Duraklat", self.duraklat, "ana")
-        self.iptal_tusu = dugme("İptal et", self.iptal, "tehlike")
-        h = QHBoxLayout(u)
-        h.setContentsMargins(10, 3, 10, 3)
-        h.setSpacing(10)
-        h.addWidget(self.asama)
+        self.detay.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         h.addWidget(self.detay, 1)
-        for w in (self.ilerleme, self.dur_tusu, self.iptal_tusu):
+        self.dur_tusu = dugme("Duraklat", self.duraklat)
+        self.iptal_tusu = dugme("İptal et", self.iptal, "tehlike")
+        for w in (self.dur_tusu, self.iptal_tusu):
+            w.setStyleSheet("padding:3px 10px;font-size:11px")
             h.addWidget(w)
+        v.addLayout(h)
         return u
+
+    def hat_boya(self, adim, aktif):
+        for n, e in enumerate(self.adimlar):
+            durum = ("bitti" if n < adim else "simdi" if n == adim else "") if aktif else "bitti"
+            if e.property("durum") != durum:
+                e.setProperty("durum", durum)
+                e.style().unpolish(e)
+                e.style().polish(e)
+                degisti = True
+        if locals().get("degisti"):
+            self.menu_olcekle()
 
     def tema_sec(self, ad):
         eski = kb.ayarlar().get("tema") or "Grafit"
@@ -564,8 +631,6 @@ class Pencere(QMainWindow):
             self.ayar_yaz(tema=ad)
             self.yeniden = True  # renkler acilista uygulanir
             self.close()
-        for a, d in self.tema_tuslari.items():
-            d.setChecked(a == (kb.ayarlar().get("tema") or "Grafit"))
 
     def gpu_izle(self):
         """nvidia-smi yavas olabilir: ayri is parcaciginda okunur. Kart yoksa gosterge gizli kalir."""
@@ -595,6 +660,7 @@ class Pencere(QMainWindow):
                 a.triggered.connect(lambda _=False, f=o[1]: f())
                 if len(o) > 2:
                     a.setShortcut(o[2])
+                    self.addAction(a)  # menu kapaliyken de kisayol calissin
                 menu.addAction(a)
         m("Dosya", ("Yeni tarama", lambda: self.git("kaynak"), "Ctrl+N"), ("Editler klasörünü aç", lambda: klasor_ac(kb.VIDEOLAR)),
           ("Klipler klasörünü aç", lambda: klasor_ac(kb.KLIPLER)), None, ("Çıkış", self.close, "Ctrl+Q"))
@@ -674,18 +740,24 @@ class Pencere(QMainWindow):
         kutu = QLabel()
         kutu.setPixmap(ikon(simge, renk, 64).pixmap(28, 28))
         sayi, alt = etiket("0", "", False), etiket("", "soluk", False)
-        sayi.setStyleSheet(f"font-size:30px;font-weight:800;color:{renk}")
-        k = kart("", satir(kutu, etiket(ad, "soluk", False), None), sayi, alt)
+        kutu.setPixmap(ikon(simge, renk, 64).pixmap(18, 18))
+        sayi.setStyleSheet("font-size:26px;font-weight:700")
+        k = kart("", satir(kutu, etiket(ad, "soluk", False), None, bosluk=8), sayi, alt)
+        k.icerik.setSpacing(4)
+        k.icerik.setContentsMargins(14, 12, 14, 12)
         k.sayi, k.alt = sayi, alt
-        k.setStyleSheet(f"#kart{{border:1px solid {renk};border-top:4px solid {renk}}}")
         return k
 
     def s_panel(self):
         s, v = sayfa("Panel", "")
+        self.p_sonuc = etiket("", "bilgi")
+        ekle(v, kart("Hızlı başlat", satir(dugme("Otomatik başlat", self.otomatik_edit, "ana"),
+                                           dugme("Klip ve yayın seçerek başlat", lambda: self.git("kaynak")), None, self.klasor_dugmeleri()),
+                     self.p_sonuc))
         self.p_kartlar = [self.sayac_karti(*x) for x in (("İşlenen klip", MOR, "editler"), ("Hazır edit", MINT, "kurulum"),
                                                         ("Seçilen an", MAVI, "kurgu"), ("Ortalama süre", SARI, "gecmis"))]
-        ekle(v, satir(*self.p_kartlar, bosluk=14))
-        self.p_gece = dugme("", self.gece_modu, "mint")
+        ekle(v, satir(*self.p_kartlar, bosluk=10))
+        self.p_gece = dugme("", self.gece_modu, "ana")
         self.p_gece_yazi = etiket("", "soluk")
         metin = QVBoxLayout()
         baslik = etiket("Gece modu", "altbaslik")
@@ -694,12 +766,11 @@ class Pencere(QMainWindow):
         gece.addLayout(metin, 1)
         gece.addWidget(self.p_gece)
         gk = kart("", gece)
-        gk.setStyleSheet("#kart{background:#10281f;border:1px solid #3ddc97}")
-        baslik.setStyleSheet("color:#3ddc97")
+        baslik.setStyleSheet("color:@accent")
         ekle(v, gk)
         akis = satir(bosluk=8)
         self.p_akis = []
-        ADIM_RENK = (MAVI, "#b9a8ff", "#ff8a5c", SARI, "#ff6b9d", "#7c5cff", MINT, MAVI)
+        ADIM_RENK = (T["accent"],) * len(ADIM_KISA)
         for ad in ADIM_KISA:
             cubuk, yazi = QFrame(), etiket(ad, "soluk", False)
             cubuk.setFixedHeight(5)
@@ -709,10 +780,6 @@ class Pencere(QMainWindow):
             akis.addLayout(sutun, 1)
             self.p_akis.append((cubuk, yazi, ADIM_RENK[len(self.p_akis)]))
         ekle(v, kart("İş akışı", akis))
-        self.p_sonuc = etiket("", "bilgi")
-        ekle(v, kart("Hızlı başlat", satir(dugme("Otomatik başlat", self.otomatik_edit, "ana"),
-                                           dugme("Klip ve yayın seçerek başlat", lambda: self.git("kaynak")), None),
-                     self.p_sonuc, self.klasor_dugmeleri()))
         self.p_son = QListWidget()
         self.p_son.setMinimumHeight(140)
         self.p_son.itemDoubleClicked.connect(lambda o: (self.git("editler"), self.edit_sec(o.text())))
@@ -755,7 +822,9 @@ class Pencere(QMainWindow):
             k.alt.setText(alt)
         acik = kb.ayarlar()["otomatik"]
         self.p_gece.setText("Gece modu açık · durdur" if acik else "Gece modunu başlat")
-        self.p_gece.setObjectName("tehlike" if acik else "mint")
+        self.p_gece.setObjectName("tehlike" if acik else "ana")
+        self.p_gece.style().unpolish(self.p_gece)
+        self.p_gece.style().polish(self.p_gece)
         self.p_gece.style().unpolish(self.p_gece)
         self.p_gece.style().polish(self.p_gece)
         self.p_gece_yazi.setText("Açık: KlipBot yayını izliyor. Yayın bitince editleri kendisi hazırlar. Program açık kalmalı."
@@ -1207,7 +1276,7 @@ class Pencere(QMainWindow):
             sag.addTab(k, ad)
             return d
 
-        d = sekme_sayfasi("Parça")
+        d = sekme_sayfasi("Dönüştür")
         self.g_parca_adi = etiket("", "soluk", False)
         f = QFormLayout()
         for x in (("bas", "Başlangıç (sn)", "sayi"), ("son", "Bitiş (sn)", "sayi"), ("hiz", "Hız", "sec"), ("gses", "Geçiş sesi", "sec"),
@@ -1251,7 +1320,7 @@ class Pencere(QMainWindow):
         ekle(d, self.g_parca_adi, f, *surguler, dugme("Sürgüleri sıfırla", self.surgu_sifirla), etiket("Uygulanan efektler", "altbaslik"), self.g_uygulanan,
              dugme("Efekti kaldır", lambda: (self.parca_yaz("vurus", "sade"), self.parca_sec(self.secili))), None)
 
-        d = sekme_sayfasi("Yazılar")
+        d = sekme_sayfasi("Yazı")
         self.g_yazi = QLineEdit()
         self.g_yazi.setMaxLength(60)
         self.g_yazi.setPlaceholderText("Seçili parçanın ekran yazısı")
@@ -1273,7 +1342,7 @@ class Pencere(QMainWindow):
              satir(dugme("−0,1 sn", lambda: self.yazilari_kaydir(-0.1)), dugme("+0,1 sn", lambda: self.yazilari_kaydir(0.1))),
              self.g_yazilar, None)
 
-        d = sekme_sayfasi("Mikser")
+        d = sekme_sayfasi("Ses")
         kanallar = QHBoxLayout()
         self.g_mikser = {}
         for ad, baslik, ust in (("ses", "Oyun sesi\n(seçili parça)", 150), ("muzik_ses", "Müzik\n(tüm video)", 100)):
@@ -1290,7 +1359,7 @@ class Pencere(QMainWindow):
             self.g_mikser[ad] = (w, deger)
         ekle(d, kanallar, None)
 
-        d = sekme_sayfasi("YZ isteği")
+        d = sekme_sayfasi("YZ")
         self.g_kural = QPlainTextEdit(kb.ayarlar()["kurallar"])
         self.g_kural.setPlaceholderText('Kendi cümlenle yaz: "sonunda gülme anı olsun"')
         self.g_kural.setMinimumHeight(140)
@@ -1304,8 +1373,8 @@ class Pencere(QMainWindow):
              dugme("Kaydet", self.kural_kaydet), dugme("Bu isteğe göre edit yap", self.istekle_edit, "ana"))
         sag_kart = bolme(300, sag)
         for d in (*sol.dugmeler, *sag.dugmeler):  # alti sekme 290 piksele sigsin
-            d.setStyleSheet("QPushButton{background:transparent;border:0;border-bottom:2px solid transparent;border-radius:0;padding:6px 2px;color:#a7adc4}"
-                            "QPushButton:checked{border-bottom-color:@accent;color:@text}")
+            d.setStyleSheet("QPushButton{background:transparent;border:0;border-bottom:2px solid transparent;border-radius:0;padding:6px 3px;color:#a7adc4;font-weight:500}"
+                            "QPushButton:checked{border-bottom-color:@accent;color:@text;font-weight:700}")
 
         self.g_paneller = (sol_kart, kaynak_kart, program_kart, sag_kart)  # yukseklik pencereye gore verilir
         self.g_form = QWidget()
@@ -1959,6 +2028,7 @@ class Pencere(QMainWindow):
         adlar = [x["ad"] for x in editler() if x["proje"]]
         self.g_edit.clear()
         self.g_edit.addItems(adlar)
+        self.g_bos.setText("Henüz düzenlenecek edit yok. Kaynak sayfasından bir edit hazırla; parçaları aşağıdaki zaman çizgisinde sıralanır.")
         self.g_bos.setVisible(not adlar)
         self.g_form.setEnabled(bool(adlar and self.parcalar))
         var = kb.ayarlar()["muzik"] and any(f.is_file() for f in (kb.KOK / "muzik").rglob("*"))
@@ -1976,6 +2046,12 @@ class Pencere(QMainWindow):
             self.g_edit.setCurrentIndex(-1)
             self.g_edit.setPlaceholderText("Yeni edit hazırlanıyor…")
             self.g_form.setEnabled(False)
+            self.g_bos.setText(f"Yeni edit hazırlanıyor · {kb.ADIMLAR[kb.DURUM['adim']][0]} · %{kb.DURUM['yuzde']}. "
+                               "İlk edit kurguya geçince burada kendiliğinden açılır.")
+            self.g_bos.show()
+            self.kurgu_alt = "Yeni edit hazırlanıyor"
+            if SAYFALAR[self.yigin.currentIndex()][0] == "kurgu":
+                self.u_proje.setText(self.kurgu_alt)
         elif self.kurgu_adi in adlar:
             self.g_edit.setCurrentText(self.kurgu_adi)
         elif taslak:
@@ -2010,7 +2086,9 @@ class Pencere(QMainWindow):
         self.yazi_listeleri()
         self.surum_tuslari()
         self.bitmis_yukle()
-        self.u_proje.setText(f"{ad} · 1080×1920 · 60 fps" if kb.ayarlar()["bicim"] == "dikey" else f"{ad} · 1920×1080 · 60 fps")
+        self.kurgu_alt = f"{ad} · 1080×1920 · 60 fps" if kb.ayarlar()["bicim"] == "dikey" else f"{ad} · 1920×1080 · 60 fps"
+        if SAYFALAR[self.yigin.currentIndex()][0] == "kurgu":
+            self.u_proje.setText(self.kurgu_alt)
         en = self.g_kaydirma.viewport().width() - Zaman.SOL - 30  # proje cizgiye sigsin
         self.g_olcek.setValue(int(en / max(1.0, self.g_zaman.toplam())))
         self.konuma_git(0.0, cal=False)
@@ -2300,13 +2378,55 @@ class Pencere(QMainWindow):
         self.e_bilgi = etiket("", "soluk", False)
         ekle(v, satir(self.e_bilgi, None, etiket("Sırala", "soluk", False), self.e_sirala, self.klasor_dugmeleri(),
                       dugme("Son 3'ü Discord'a gönder", self.ucunu_gonder, "ana")))
+        # toplu islem cubugu: en az bir kart isaretliyken gorunur
+        t = self.e_toplu = QFrame()
+        t.setStyleSheet("QFrame{background:#343b63;border:1px solid @accent;border-radius:10px}QLabel{border:0;background:transparent}")
+        self.e_toplu_yazi = etiket("", "", False)
+        self.e_toplu_yazi.setStyleSheet("color:@accent;font-weight:700;border:0;background:transparent")
+        h = QHBoxLayout(t)
+        h.setContentsMargins(12, 6, 8, 6)
+        h.addWidget(self.e_toplu_yazi)
+        h.addStretch(1)
+        h.addWidget(dugme("Discord'a gönder", lambda: self.gonder(*self.e_secilenler()), "ana"))
+        h.addWidget(dugme("Sil", self.secilenleri_sil, "tehlike"))
+        h.addWidget(dugme("Seçimi kaldır", lambda: [k.secim.setChecked(False) for k in self.edit_kartlari]))
+        t.hide()
         self.e_bos = etiket("Henüz hazır video yok. Kaynak sayfasından klip seçip edit hazırla.", "bilgi")
         izgara = QWidget()
         self.e_izgara = QGridLayout(izgara)
         self.e_izgara.setContentsMargins(0, 0, 0, 0)
-        self.e_izgara.setSpacing(14)
-        self.edit_kartlari = []
-        ekle(v, self.e_bos, izgara, None)
+        self.e_izgara.setSpacing(10)
+        self.e_izgara.setAlignment(Qt.AlignTop | Qt.AlignLeft)
+        self.edit_kartlari, self.e_secili = [], None
+        sol = QVBoxLayout()
+        ekle(sol, self.e_bos, izgara, None)
+        # sag: secili editin ayrintisi
+        self.e_detay = kart("")
+        self.e_detay.setFixedWidth(300)
+        dv = self.e_detay.icerik
+        self.e_d_resim = Resim(300, oynat=True)
+        self.e_d_resim.setFixedWidth(170)
+        self.e_d_resim.tiklandi.connect(lambda: self.e_secili and self.oynat_penceresi(self.e_secili))
+        self.e_d_ad = etiket("", "altbaslik")
+        self.e_d_puan = etiket("", "", False)
+        self.e_d_puan.setStyleSheet("font-size:26px;font-weight:700;color:@accent")
+        self.e_d_bilgi = etiket("", "soluk")
+        self.e_d_duzenle = dugme("Düzenle", lambda: self.e_secili and self.kurguda_ac(self.e_secili))
+        izg = QGridLayout()
+        izg.setSpacing(6)
+        izg.addWidget(self.e_d_duzenle, 0, 0)
+        izg.addWidget(dugme("Discord'a gönder", lambda: self.e_secili and self.gonder(self.e_secili), "ana"), 0, 1)
+        izg.addWidget(dugme("Dışa aktar", lambda: self.e_secili and self.disa_aktar(self.e_secili)), 1, 0)
+        izg.addWidget(dugme("Klasörde göster", lambda: klasor_ac(kb.VIDEOLAR)), 1, 1)
+        ekle(dv, self.e_d_resim, self.e_d_ad, self.e_d_puan, izg, self.e_d_bilgi, None,
+             dugme("Editi sil", lambda: self.e_secili and self.edit_sil(self.e_secili), "tehlike"))
+        dv.setAlignment(self.e_d_resim, Qt.AlignHCenter)
+        govde = QHBoxLayout()
+        govde.setSpacing(14)
+        govde.addLayout(sol, 1)
+        govde.addWidget(self.e_detay, 0, Qt.AlignTop)
+        ekle(v, t, govde, esneme=0)
+        v.addStretch(1)
         return s
 
     def y_editler(self):
@@ -2319,31 +2439,87 @@ class Pencere(QMainWindow):
             yol = x["video"]
             k = QFrame()
             k.setObjectName("kart")
-            k.setFixedWidth(260)  # kart ekrani doldurmasin: sabit genislik, sol hizali
+            k.setFixedWidth(176)
             v = QVBoxLayout(k)
-            v.setContentsMargins(10, 10, 10, 12)
-            v.setSpacing(8)
-            k.yol = yol
-            k.resim = Resim(200, n, sag=f"{int(sure) // 60:02d}:{int(sure) % 60:02d}" if sure else "", oynat=True)
+            v.setContentsMargins(6, 6, 6, 8)
+            v.setSpacing(6)
+            k.yol, k.bilgi = yol, (x, puan, sure, adet)
+            k.resim = Resim(272, n, sag=f"{int(sure) // 60:02d}:{int(sure) % 60:02d}" if sure else "", oynat=True)
             k.resim.koy(kapak(yol))
             k.resim.tiklandi.connect(lambda p=yol: self.oynat_penceresi(p))
-            ad = etiket(x["ad"], "altbaslik", False)
+            k.secim = QCheckBox()
+            k.secim.setToolTip("Toplu işlem için seç")
+            k.secim.setAccessibleName(f"{x['ad']} seç")
+            k.secim.toggled.connect(lambda _: self.e_toplu_boya())
+            ad = etiket(x["ad"], "", False)
+            ad.setStyleSheet("font-weight:600")
             ad.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
             ad.setToolTip(x["ad"])
             p_yazi = etiket(f"{puan:.1f}".replace(".", ",") if puan is not None else "", "", False)
-            p_yazi.setStyleSheet("color:#3ddc97;font-weight:800")
-            bas = satir()
+            p_yazi.setStyleSheet("color:@accent;font-weight:800")
+            bas = satir(k.secim, bosluk=4)
             bas.addWidget(ad, 1)
             bas.addWidget(p_yazi)
             diger = dugme("⋯", ipucu="Dışa aktar, klasör, sil")
             diger.clicked.connect(lambda _=False, p=yol, d=diger: self.edit_menusu(p, d))
             duzenle = dugme("Düzenle", lambda p=yol: self.kurguda_ac(p))
             duzenle.setEnabled(x["proje"] is not None)
+            gonder = dugme("↗", lambda p=yol: self.gonder(p), ipucu="Discord'a gönder")
+            for d in (diger, gonder):
+                d.setFixedWidth(32)
+                d.setStyleSheet("padding:4px 0")
             ekle(v, k.resim, bas, etiket(f"{adet} parça" if adet else "Proje dosyası yok", "soluk"),
-                 satir(duzenle, dugme("Discord'a gönder", lambda p=yol: self.gonder(p), "ana"), diger, bosluk=8))
+                 satir(duzenle, gonder, diger, bosluk=4))
+            k.mousePressEvent = lambda _o, p=yol: self.e_goster(p)
             self.edit_kartlari.append(k)
-            self.e_izgara.addWidget(k, n // 4, n % 4)
+        self.e_dizilim()
         self.e_bos.setVisible(not liste)
+        self.e_detay.setVisible(bool(liste))
+        yollar = [k.yol for k in self.edit_kartlari]
+        self.e_goster(self.e_secili if self.e_secili in yollar else (yollar[0] if yollar else None))
+        self.e_toplu_boya()
+
+    def e_dizilim(self):
+        """Kartlar pencere genisligine gore sutunlara dizilir; yeniden olusturulmaz."""
+        if not getattr(self, "edit_kartlari", None):
+            return
+        sutun = max(2, (self.width() - 60 - 300 - 80) // 186)
+        for n, k in enumerate(self.edit_kartlari):
+            self.e_izgara.addWidget(k, n // sutun, n % sutun)
+
+    def e_goster(self, yol):
+        self.e_secili = yol
+        for k in self.edit_kartlari:
+            k.setStyleSheet("#kart{border:1px solid @accent}" if k.yol == yol else "")
+        k = next((k for k in self.edit_kartlari if k.yol == yol), None)
+        if not k:
+            return
+        x, puan, sure, adet = k.bilgi
+        self.e_d_resim.sag = f"{int(sure) // 60:02d}:{int(sure) % 60:02d}" if sure else ""
+        self.e_d_resim.koy(kapak(yol))
+        self.e_d_ad.setText(x["ad"])
+        self.e_d_puan.setText(f"{puan:.1f}".replace(".", ",") if puan is not None else "")
+        try:
+            boyut, zaman = yol.stat().st_size / 1e6, time.strftime("%d.%m.%Y %H:%M", time.localtime(yol.stat().st_mtime))
+        except OSError:
+            boyut, zaman = 0, ""
+        self.e_d_bilgi.setText(f"Süre  {int(sure) // 60:02d}:{int(sure) % 60:02d}\nParça  {adet}\nBoyut  {boyut:.1f} MB\nOluşturma  {zaman}")
+        self.e_d_duzenle.setEnabled(x["proje"] is not None)
+
+    def e_secilenler(self):
+        return [k.yol for k in self.edit_kartlari if k.secim.isChecked()]
+
+    def e_toplu_boya(self):
+        n = len(self.e_secilenler())
+        self.e_toplu.setVisible(n > 0)
+        self.e_toplu_yazi.setText(f"{n} edit seçili")
+
+    def secilenleri_sil(self):
+        yollar = self.e_secilenler()
+        if yollar and self.sor(f"{len(yollar)} edit kalıcı olarak silinsin mi?"):
+            for p in yollar:
+                self.edit_sil(p, sor=False)
+            self.y_editler()
 
     def edit_sec(self, ad):
         for k in self.edit_kartlari:
@@ -2392,8 +2568,8 @@ class Pencere(QMainWindow):
         self.git("kurgu")
         self.kurgu_ac(p.stem)
 
-    def edit_sil(self, p):
-        if self.sor(f"'{p.stem}' kalıcı olarak silinsin mi?"):
+    def edit_sil(self, p, sor=True):
+        if not sor or self.sor(f"'{p.stem}' kalıcı olarak silinsin mi?"):
             self.birak()
             self.g_bitmis_yer = None
             self.g_bitmis.birak()
@@ -2980,9 +3156,10 @@ class Pencere(QMainWindow):
             durum, renk = "●  Duraklatıldı", "#ff8a5c"
         else:
             durum, renk = f"●  Çalışıyor: {kb.ADIMLAR[d['adim']][0]}", "#ffcf4d"
+        self.hat_boya(d["adim"], aktif)
         if durum != self.asama.text():
             self.asama.setText(durum)
-            self.asama.setStyleSheet(f"color:{renk};font-weight:800")
+            self.asama.setStyleSheet(f"color:{renk};font-weight:700")
             self.asama.setToolTip("Programın şu an ne yaptığını gösterir; tıklanacak bir düğme değildir.")
         self.detay.setText(d["detay"] if aktif else d.get("sonuc") or d.get("model", ""))
         self.ilerleme.setValue(d["yuzde"])
@@ -3016,6 +3193,7 @@ class Pencere(QMainWindow):
     def resizeEvent(self, olay):
         super().resizeEvent(olay)
         self.menu_olcekle()
+        self.e_dizilim()
         kisa = self.height() < 900
         if hasattr(self, "g_zaman"):
             self.g_zaman.boyla(kisa)
@@ -3024,12 +3202,12 @@ class Pencere(QMainWindow):
             w.setFixedHeight(max(250, self.height() - (330 if kisa else 420)))
 
     def menu_olcekle(self):
-        dar, orta = self.width() < 1400, self.width() < 1500
-        for d in getattr(self, "navlar", {}).values():
-            d.setToolButtonStyle(Qt.ToolButtonIconOnly if dar else Qt.ToolButtonTextBesideIcon)
-        self.tema_yazisi.setVisible(not orta)
-        for d in self.tema_tuslari.values():
-            d.setVisible(not dar)
+        dar = self.width() < 1400
+        for w in getattr(self, "gostergeler", ()):
+            w.gizli = dar
+            w.koy(w.deger)
+        for e in getattr(self, "adimlar", ()):  # dar pencerede yalniz su anki adim yazisi kalsin
+            e.setText(f"●  {e.toolTip()}" if not dar or e.property("durum") == "simdi" else "●")
 
     def closeEvent(self, olay):
         if kb.DURUM["aktif"] and not self.sor("Bir iş sürüyor. Yine de kapatılsın mı?"):

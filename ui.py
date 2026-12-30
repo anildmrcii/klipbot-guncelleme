@@ -19,7 +19,7 @@ import klipbot as kb
 MOR, MINT, SARI, MAVI, KIRMIZI, SOLUK = "#7c5cff", "#3ddc97", "#ffcf4d", "#53c7ff", "#ff5a6e", "#c3c9e6"
 
 STIL = """
-* { font-family: "Segoe UI", "Inter", sans-serif; font-size: 12px; color: #f4f5fc; outline: 0; }
+* { font-family: "Inter", "Segoe UI", sans-serif; font-size: 12px; color: #f4f5fc; outline: 0; }
 QMainWindow, QDialog, QScrollArea, #sayfa { background: #10121c; border: 0; }
 QMenuBar { background: #171a2a; border-bottom: 1px solid #2a3048; padding: 2px; }
 QMenuBar::item { padding: 5px 11px; border-radius: 6px; background: transparent; }
@@ -27,18 +27,24 @@ QMenuBar::item:selected, QMenu::item:selected { background: #3a4166; }
 QMenu { background: #1e2336; border: 1px solid #3a4166; padding: 6px; }
 QMenu::item { padding: 7px 28px 7px 14px; border-radius: 6px; }
 #yan { background: #171a2a; border-right: 1px solid #2a3048; }
-#yan QPushButton { background: transparent; border: 0; border-radius: 12px; padding: 7px 2px; font-size: 11px; color: #c3c9e6; }
-#yan QPushButton:hover { background: #242a40; }
-#yan QPushButton:checked { background: #343b63; color: #eef0f8; }
-#ust { background: #171a2a; border-bottom: 1px solid #2a3048; }
-#kart { background: #1e2336; border: 1px solid #2a3048; border-radius: 4px; }
+#yan QToolButton { background: transparent; border: 0; border-left: 3px solid transparent; border-radius: 10px; padding: 0; }
+#yan QToolButton:hover { background: #242a40; }
+#yan QToolButton:checked { background: #343b63; }
+#hat { background: #171a2a; border-top: 1px solid #2a3048; }
+#adim { border-radius: 10px; padding: 2px 9px; font-size: 11px; color: #8b91ad; border: 1px solid transparent; }
+#adim[durum="bitti"] { color: #c3c9db; }
+#adim[durum="simdi"] { color: @accent; border-color: @accent; background: #343b63; font-weight: 600; }
+#sayfabasi { font-size: 17px; font-weight: 700; }
+#komut { background: #1e2336; border: 1px solid #2a3048; border-radius: 9px; padding: 5px 10px; min-width: 220px; }
+#ust { background: #10121c; border-bottom: 1px solid #2a3048; }
+#kart { background: #1e2336; border: 1px solid #2a3048; border-radius: 12px; }
 #baslik { font-size: 24px; font-weight: 700; }
 #altbaslik { font-size: 13px; font-weight: 700; color: @text; }
 #soluk { color: #c3c9e6; }
-#bilgi { background: #151d30; border: 1px solid #24406b; border-radius: 10px; padding: 10px 12px; color: #c3c9db; }
+#bilgi { background: #1e2336; border: 1px solid #3a4166; border-radius: 10px; padding: 10px 12px; color: #c3c9db; }
 #rozet { background: #242a40; border-radius: 10px; padding: 4px 10px; font-weight: 600; }
-QPushButton { background: #242a40; border: 1px solid #3a4166; border-radius: 6px; padding: 5px 11px; font-weight: 600; min-height: 16px; }
-QPushButton:hover { border-color: #7c5cff; background: #2b3150; }
+QPushButton { background: #242a40; border: 1px solid #3a4166; border-radius: 8px; padding: 5px 12px; font-weight: 600; min-height: 16px; }
+QPushButton:hover { border-color: #4a5380; background: #2b3150; }
 QPushButton:pressed { padding: 6px 10px 4px 12px; }
 QPushButton#ana { background: @accent; border-color: @accent; color: @on; }
 QPushButton#ana:hover { border-color: @text; }
@@ -47,41 +53,50 @@ QPushButton#sari { background: #7a5a1c; border-color: #a9801f; color: #ffffff; }
 QPushButton#mavi { background: #2b5590; border-color: #3b78d8; color: #ffffff; }
 QPushButton#tehlike { background: #242a40; border-color: #7a3a4a; color: #ff9aa6; }
 QPushButton:disabled { color: #7a82a6; background: #141720; border-color: #222634; }
-QPushButton#cip { border-radius: 6px; padding: 4px 10px; }
-QPushButton#cip:checked { background: #343b63; border-color: #7c5cff; }
+QPushButton#cip { border-radius: 12px; padding: 4px 11px; background: transparent; }
+QPushButton#cip:checked { background: #343b63; border-color: #7c5cff; color: @accent; }
 QPushButton#sekme { background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: #c3c9e6; padding: 8px 12px; }
 QPushButton#sekme:checked { color: @text; border-bottom-color: #7c5cff; }
 QPushButton#yanliste { background: transparent; border: 0; text-align: left; padding: 10px 14px; }
 QPushButton#yanliste:checked { background: #343b63; }
 #satir { background: #1e2336; border: 1px solid #2a3048; border-radius: 12px; }
-QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QPlainTextEdit { background: #10121c; border: 1px solid #3a4166; border-radius: 4px; padding: 3px 8px; selection-background-color: #7c5cff; }
+QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QPlainTextEdit { background: #10121c; border: 1px solid #2a3048; border-radius: 8px; padding: 4px 8px; selection-background-color: #7c5cff; }
 QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QPlainTextEdit:focus { border-color: #7c5cff; }
 QComboBox QAbstractItemView { background: #1e2336; border: 1px solid #3a4166; selection-background-color: #343b63; }
-QCheckBox#cip { background: #171a2a; border: 2px solid #4a4580; border-radius: 12px; padding: 9px 12px; color: #9a97b8; }
+QCheckBox#cip { background: transparent; border: 1px solid #4a4580; border-radius: 14px; padding: 6px 12px; color: #9a97b8; }
 QCheckBox#cip:hover { border-color: #b9a8ff; }
 QCheckBox#cip:focus { border-color: #ffcf4d; }
-QCheckBox#cip:checked { background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 @accent,stop:1 @accent); border-color: @accent; color: @on; font-weight: 700; }
+QCheckBox#cip:checked { background: #343b63; border-color: @accent; color: @accent; font-weight: 700; }
 QCheckBox#cip::indicator { width: 0; height: 0; }
 QListWidget, QTableWidget, QTreeWidget { background: #171a2a; border: 1px solid #2a3048; border-radius: 10px; gridline-color: #242a40; alternate-background-color: #1e2336; }
 QListWidget::item, QTreeWidget::item { padding: 6px; }
 QListWidget::item:selected, QTableWidget::item:selected, QTreeWidget::item:selected { background: #343b63; }
 QHeaderView::section { background: #171a2a; color: #c3c9e6; border: 0; border-bottom: 1px solid #2a3048; padding: 7px; }
 QTabWidget::pane { border: 0; }
-QTabBar::tab { background: #1e2336; border-radius: 12px; padding: 9px 18px; margin-right: 8px; margin-bottom: 8px; color: #c3c9e6; font-weight: 700; }
-QTabBar::tab:selected { color: @on; background: @accent; }
+QTabBar::tab { background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 7px 12px; margin-right: 4px; color: #c3c9e6; font-weight: 600; }
+QTabBar::tab:selected { color: @text; border-bottom-color: @accent; }
 QProgressBar { background: #242a40; border: 0; border-radius: 5px; max-height: 10px; text-align: center; color: transparent; }
-QProgressBar::chunk { background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #53c7ff,stop:1 #d6336c); border-radius: 5px; }
+QProgressBar::chunk { background: @accent; border-radius: 5px; }
 QSlider::groove:horizontal { height: 4px; background: #3a4166; border-radius: 2px; }
-QSlider::handle:horizontal { width: 14px; margin: -5px 0; border-radius: 7px; background: #b9a8ff; }
-QScrollBar:vertical { background: transparent; width: 10px; }
+QSlider::sub-page:horizontal { background: @accent; border-radius: 2px; }
+QSlider::handle:horizontal { width: 14px; margin: -5px 0; border-radius: 7px; background: @text; }
+QSlider::groove:vertical { width: 4px; background: #3a4166; border-radius: 2px; }
+QSlider::add-page:vertical { background: @accent; border-radius: 2px; }
+QSlider::handle:vertical { height: 10px; margin: 0 -6px; border-radius: 3px; background: @text; }
+QScrollBar:vertical { background: transparent; width: 8px; }
+QScrollBar:horizontal { background: transparent; height: 8px; }
+QScrollBar::handle:horizontal { background: #3a4166; border-radius: 4px; min-width: 30px; }
 QScrollBar::handle:vertical { background: #3a4166; border-radius: 5px; min-height: 30px; }
 QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
 QToolTip { background: #1e2336; border: 1px solid #3a4166; }
+QCheckBox::indicator { width: 14px; height: 14px; border-radius: 4px; border: 1px solid #3a4166; background: #10121c; }
+QCheckBox::indicator:checked { background: @accent; border-color: @accent; image: none; }
+QCheckBox#cip::indicator, QCheckBox#cip::indicator:checked { width: 0; height: 0; border: 0; }
 """
 
 # ad: bg panel card line line2 btn sel hover text muted accent on (accent ustundeki yazi)
 TEMALAR = {
-    "Grafit": "#141414 #1f1f1f #262626 #2c2c2c #454545 #2d2d2d #23384f #383838 #e4e4e4 #ababab #5aa9ff #06182b",
+    "Grafit": "#0a0b0e #0d0f13 #111318 #20242d #2a2f39 #15181e #1c2029 #1a1d24 #e9ecf2 #a3aab8 #b6f24a #0a0b0e",
     "Kehribar": "#100f0d #1c1a17 #24211d #2b2723 #494239 #292521 #3b2e14 #3a352e #efe9df #b3a999 #ffb224 #221600",
     "Neon Mor": "#0e0b14 #1a1624 #221d2f #29233a #463d5c #272137 #33264f #383049 #eeeaf7 #b0a6c8 #b18cff #170a33",
     "Turkuaz": "#0b1112 #172123 #1e2a2d #253336 #3d5256 #223033 #173b39 #304144 #e6f0f0 #9fb5b7 #2ed3c0 #03201d",
@@ -214,15 +229,15 @@ class RehberResmi(QWidget):
 
 class Anahtar(QCheckBox):
     """Ac/kapa dugmesi: topuz saga/sola gecer, ustunde ACIK / KAPALI yazar."""
-    EN, BOY = 104, 34
+    EN, BOY = 36, 20
 
     def __init__(self, yazi=""):
         super().__init__(yazi)
         self.setCursor(Qt.PointingHandCursor)
 
     def sizeHint(self):
-        en = self.EN + (self.fontMetrics().horizontalAdvance(self.text()) + 16 if self.text() else 0)
-        return QSize(en, self.BOY + 4)
+        en = self.EN + (self.fontMetrics().horizontalAdvance(self.text()) + 12 if self.text() else 0)
+        return QSize(en, self.BOY + 8)
 
     minimumSizeHint = sizeHint
 
@@ -235,21 +250,15 @@ class Anahtar(QCheckBox):
         p.setRenderHint(QPainter.Antialiasing)
         y = (self.height() - self.BOY) / 2
         govde = QRectF(1, y + 1, self.EN - 2, self.BOY - 2)
-        p.setPen(QPen(QColor(r("#ffcf4d" if self.hasFocus() else "#3ddc97" if acik else "#6b6890")), 2))
-        p.setBrush(QColor(r("#0f7a55" if acik else "#2a2744")))
+        p.setPen(QPen(QColor(r("#ffcf4d")), 2) if self.hasFocus() else Qt.NoPen)
+        p.setBrush(QColor(T["accent"] if acik else T["line2"]))
         p.drawRoundedRect(govde, govde.height() / 2, govde.height() / 2)
-        t = self.BOY - 10
+        t = self.BOY - 6
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(r("#ffffff" if acik else "#9a97b8")))
-        p.drawEllipse(QRectF(self.EN - t - 5 if acik else 5, y + 5, t, t))
-        f = QFont(self.font())
-        f.setBold(True)
-        p.setFont(f)
-        p.setPen(QColor(r("#ffffff")))
-        p.drawText(QRectF(8 if acik else t + 6, y, self.EN - t - 14, self.BOY), Qt.AlignCenter, "AÇIK" if acik else "KAPALI")
-        p.setFont(self.font())
+        p.setBrush(QColor(T["on"] if acik else T["muted"]))
+        p.drawEllipse(QRectF(self.EN - t - 3 if acik else 3, y + 3, t, t))
         p.setPen(QColor(T["text"]))
-        p.drawText(QRectF(self.EN + 14, 0, self.width() - self.EN - 14, self.height()), Qt.AlignVCenter | Qt.AlignLeft, self.text())
+        p.drawText(QRectF(self.EN + 10, 0, self.width() - self.EN - 10, self.height()), Qt.AlignVCenter | Qt.AlignLeft, self.text())
 
 
 def logo(boy):
@@ -402,7 +411,6 @@ class Resim(QWidget):
             p_.drawPolygon([QPointF(m.x() - 7, m.y() - 10), QPointF(m.x() - 7, m.y() + 10), QPointF(m.x() + 11, m.y())])
 
 
-SEKME_RENK = ("#53c7ff", "#ffcf4d", "#b9a8ff", "#ff6b9d", "#3ddc97", "#ff8a5c", "#7fd8d0")
 
 
 class Sekmeler(QWidget):
@@ -436,13 +444,12 @@ class Sekmeler(QWidget):
     def addTab(self, w, ad):
         d = dugme(ad, ad="yanliste" if self.yan else "sekme")
         d.setCheckable(True)
-        renk = r(SEKME_RENK[len(self.dugmeler) % len(SEKME_RENK)])
-        if self.yan:
-            d.setStyleSheet(f"QPushButton{{text-align:left;border:0;border-left:5px solid {renk};border-radius:8px;background:transparent;padding:11px 12px}}"
-                            f"QPushButton:hover{{background:#232a47}}QPushButton:checked{{background:{renk};color:#090a11}}")
+        if self.yan:  # tek vurgu rengi: secili sekme koyu zeminde, vurgu yazili
+            d.setStyleSheet("QPushButton{text-align:left;border:0;border-radius:8px;background:transparent;padding:9px 12px;color:#c3c9e6;font-weight:500}"
+                            "QPushButton:hover{background:#232a47}QPushButton:checked{background:#343b63;color:@text;font-weight:700}")
         else:
-            d.setStyleSheet(f"QPushButton{{background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;color:{renk};padding:8px 14px}}"
-                            f"QPushButton:checked{{border-bottom-color:{renk};background:#232a47}}")
+            d.setStyleSheet("QPushButton{background:transparent;border:0;border-bottom:2px solid transparent;border-radius:0;color:#c3c9e6;padding:7px 12px;font-weight:500}"
+                            "QPushButton:checked{border-bottom-color:@accent;color:@text;font-weight:700}")
         i = len(self.dugmeler)
         d.clicked.connect(lambda _=False: self.setCurrentIndex(i))
         self.grup.addButton(d)
@@ -495,7 +502,7 @@ class Gosterge(QWidget):
 
     def koy(self, deger):
         self.deger = deger
-        self.setVisible(deger is not None)
+        self.setVisible(deger is not None and not getattr(self, "gizli", False))  # dar pencerede gizli
         self.update()
 
     def paintEvent(self, olay):

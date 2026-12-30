@@ -42,6 +42,11 @@ test_cizgi ekran görüntüsünü /tmp/build/ekran/ içine yazar; klasör yoksa 
   efektler "Videoyu oluştur" sonrası görünür. Tek video katmanı var.
 - AMD ekran kartında konuşma analizi (whisper.cpp Vulkan) gerçek AMD donanımında henüz denenmedi.
 - Yeni arayüz, zaman çizgisi ve önizlemeler gerçek Windows'ta kullanıcı tarafından henüz onaylanmadı.
+- Arayüz v2 (31.12.2026, tasarım: claude.ai tuvali "KlipBot Studio arayüz v2"): Grafit teması yeni palet (zemin #0a0b0e, vurgu limon #b6f24a).
+  Solda ikon şeridi (navlar), tek satır üst çubuk (☰ menü, sayfa başlığı, Ctrl+K komut çubuğu, geri/yinele, Rehber), altta 8 adımlı işlem hattı (hat_boya).
+  Menüler ☰ düğmesinde (self.mbar bir QMenu); kısayollar pencereye eklenir. Tema seçimi yalnız Ayarlar > Genel'de.
+  Editler: dikey kapaklı ızgara (e_dizilim pencere genişliğine göre), çoklu seçim + toplu Discord/Sil, sağda detay paneli.
+  Kurgu denetçi sekmeleri: Dönüştür, Yazı, Ses, YZ. İş sürüp edit kurguya gelmediyse "Yeni edit hazırlanıyor" yazar.
 
 ## Kurulum dosyası
 klipbot.nsi (kurulum) ve baslat.nsi (KlipBot.exe) NSIS betikleri. Gömülü Python ve kütüphaneleri içeren
