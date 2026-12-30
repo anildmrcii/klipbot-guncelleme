@@ -46,7 +46,14 @@ test_cizgi ekran görüntüsünü /tmp/build/ekran/ içine yazar; klasör yoksa 
   Solda ikon şeridi (navlar), tek satır üst çubuk (☰ menü, sayfa başlığı, Ctrl+K komut çubuğu, geri/yinele, Rehber), altta 8 adımlı işlem hattı (hat_boya).
   Menüler ☰ düğmesinde (self.mbar bir QMenu); kısayollar pencereye eklenir. Tema seçimi yalnız Ayarlar > Genel'de.
   Editler: dikey kapaklı ızgara (e_dizilim pencere genişliğine göre), çoklu seçim + toplu Discord/Sil, sağda detay paneli.
-  Kurgu denetçi sekmeleri: Dönüştür, Yazı, Ses, YZ. İş sürüp edit kurguya gelmediyse "Yeni edit hazırlanıyor" yazar.
+  Kurgu: denetçi sağda tam boy, 7 sekme (Dönüştür, Renk, Hız, Efekt, Yazı, Ses, YZ) + altta kurala dayalı öneri kutusu (oneri_listesi;
+  model gerekmez). İş sürüp edit kurguya gelmediyse "Yeni edit hazırlanıyor" yazar.
+- "Videoyu oluştur" önce Dışa aktar penceresini açar (format, MB sınırı, kapak parçası/yazısı, normalize, bip, Discord/masaüstü,
+  bekleyen taslakları sırayla). kb.olustur(ad, secenek); secenek yoksa eski otomatik teslim. Kapak: proje "kapak_parca", "kapak_yazi".
+- Hız rampası: çizgideki anı böler, ortadaki parçaya 0,5x (HIZLAR sabit değerler; sürekli eğri yok). Kare dondurma: parça alanı
+  "dondur" (≤3 sn), render sonrası tpad ile son kare uzar; zaman çizgisi önizlemesinde görünmez.
+- Küfür bipleme (ayar bip): whisper cümle zamanı verdiği için kelimenin yeri harf sırasından tahmin edilir, birkaç yüz ms kayabilir.
+  Kelime zamanı eklenirse kufur_anlari kesinleşir. Normalize (ayar normalize): birlestir sonunda loudnorm -14 LUFS.
 
 ## Kurulum dosyası
 klipbot.nsi (kurulum) ve baslat.nsi (KlipBot.exe) NSIS betikleri. Gömülü Python ve kütüphaneleri içeren

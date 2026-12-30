@@ -85,7 +85,8 @@ w.parca_cogalt(); QTest.keyClick(z, Qt.Key_Z, Qt.ControlModifier); q.processEven
 assert len(w.parcalar) == n, "Ctrl+Z calismadi"
 # proje acilinca cizgiye sigar; kaynak klip oynaticiya yuklenir
 w.kurgu_ac("e"); q.processEvents()
-assert z.minimumWidth() <= w.g_kaydirma.viewport().width() and z.toplam() * z.px > 700
+bos_yer = w.g_kaydirma.viewport().width() - app.Zaman.SOL - 44  # denetci sagda tam boy: cizgi alani daha dar
+assert z.minimumWidth() <= w.g_kaydirma.viewport().width() and z.toplam() * z.px > 0.8 * bos_yer > 500, (z.toplam() * z.px, bos_yer)
 assert w.g_oynat.oynat.source().toLocalFile().endswith("a.mp4")
 w.parcalar[1]["yazi_sure"] = 2.0; w.parcalar[1]["an"] = 3.0
 w.parcalar[0].update(olcek=130, kx=10, don=8, opak=90, doygunluk=40, sicaklik=20)

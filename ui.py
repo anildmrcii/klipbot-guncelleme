@@ -90,7 +90,7 @@ QScrollBar::handle:vertical { background: #3a4166; border-radius: 5px; min-heigh
 QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
 QToolTip { background: #1e2336; border: 1px solid #3a4166; }
 QCheckBox::indicator { width: 14px; height: 14px; border-radius: 4px; border: 1px solid #3a4166; background: #10121c; }
-QCheckBox::indicator:checked { background: @accent; border-color: @accent; image: none; }
+QCheckBox::indicator:checked { background: @accent; border-color: @accent; image: url(@tik); }
 QCheckBox#cip::indicator, QCheckBox#cip::indicator:checked { width: 0; height: 0; border: 0; }
 """
 
@@ -125,7 +125,20 @@ def cevir(stil):
     return re.sub(r"@(accent|on|text)\b", lambda m: T[m[1]], stil)
 
 
-STIL = cevir(STIL)
+def _tik_dosyasi():
+    """Secim kutusunun tik isareti: Qt stil dosyasi resmi dosyadan okur; gecici klasore bir kez yazilir."""
+    import tempfile
+    yol = Path(tempfile.gettempdir()) / f"klipbot_tik_{T['on'].lstrip('#')}.svg"
+    try:
+        if not yol.exists():
+            yol.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14"><path d="M3 7.2l2.6 2.6L11 4.4" fill="none" '
+                           f'stroke="{T["on"]}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>', encoding="utf-8")
+        return yol.as_posix()
+    except OSError:
+        return ""
+
+
+STIL = cevir(STIL).replace("url(@tik)", f"url({_tik_dosyasi()})" if _tik_dosyasi() else "none")
 MOR = r(MOR)
 SOLUK = r(SOLUK)
 _eski_stil = QWidget.setStyleSheet
@@ -534,8 +547,8 @@ class Zaman(QWidget):
     kaydir = Signal(int)      # el araci
     arac = "V"
     # (tur, ad, renk, kisa ad)
-    KATMAN = (("yazi", "Yazı", "#e58fc0", "V3"), ("yuz", "Yüz", "#b39ddb", "V2"), ("video", "Oyun", "#7fb8f0", "V1"),
-              ("ses", "Oyun sesi", "#7fd1a8", "A1"), ("muzik", "Müzik", "#e8c46a", "A2"), ("fx", "Efekt sesi", "#f0987f", "A3"))
+    KATMAN = (("yazi", "Yazı", "#a99bff", "V3"), ("yuz", "Yüz", "#8a7fd6", "V2"), ("video", "Oyun", "#a5d65a", "V1"),
+              ("ses", "Oyun sesi", "#5fd3a5", "A1"), ("muzik", "Müzik", "#8b93a3", "A2"), ("fx", "Efekt sesi", "#ff9a7a", "A3"))
     SOL, CETVEL = 164, 24
     KATMAN_TUSU = {"yazi": "G", "yuz": "G", "ses": "M", "muzik": "M", "fx": "M"}  # G gizle, M sustur; oyun katmani gizlenmez
     katman_degisti = Signal(str, str)  # katman, "kapali" | "kilitli"

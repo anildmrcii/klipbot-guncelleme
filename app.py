@@ -1118,7 +1118,7 @@ class Pencere(QMainWindow):
         v.setContentsMargins(3, 3, 3, 3)
         v.setSpacing(3)
         self.g_edit = QComboBox()
-        self.g_edit.setMinimumWidth(220)
+        self.g_edit.setMinimumWidth(150)
         self.g_edit.activated.connect(lambda _: self.kurgu_ac(self.g_edit.currentText()))
         self.g_bos = etiket("Henüz düzenlenecek edit yok. Kaynak sayfasından bir edit hazırla; parçaları aşağıdaki zaman çizgisinde sıralanır.", "bilgi")
         ekle(v, self.g_bos)
@@ -1276,15 +1276,12 @@ class Pencere(QMainWindow):
             sag.addTab(k, ad)
             return d
 
-        d = sekme_sayfasi("Dönüştür")
-        self.g_parca_adi = etiket("", "soluk", False)
-        f = QFormLayout()
-        for x in (("bas", "Başlangıç (sn)", "sayi"), ("son", "Bitiş (sn)", "sayi"), ("hiz", "Hız", "sec"), ("gses", "Geçiş sesi", "sec"),
-                  ("ses", "Ses düzeyi %", "sayi"), ("tepki", "Yüz tepkisi", "kutu")):
-            alan(f, *x)
-        self.g_uygulanan = etiket("", "soluk")
-        self.g_surgu, self.g_anahtar, surguler = {}, {}, []
-        for baslik, grup_ in (("Dönüştür", kb.DONUSUM), ("Renk (videoda görünür)", kb.RENK_AYARI)):
+        def form():
+            f = QFormLayout()
+            f.setVerticalSpacing(6)
+            return f
+
+        def surgu_izgarasi(grup_):
             g = QGridLayout()
             g.setHorizontalSpacing(6)
             g.setVerticalSpacing(2)
@@ -1309,16 +1306,62 @@ class Pencere(QMainWindow):
                     k_.clicked.connect(lambda _=False, a=ad: self.anahtar_degis(a))
                     g.addWidget(k_, n, 3)
                 self.g_surgu[ad] = (w, deger, v0)
-            surguler += [etiket(baslik, "altbaslik"), g]
+            return g
+
+        self.g_surgu, self.g_anahtar = {}, {}
+        # Donustur: zaman, yuz tepkisi, konum/olcek ve anahtar kare egrisi
+        d = sekme_sayfasi("Dönüştür")
+        self.g_parca_adi = etiket("", "soluk", False)
+        f = form()
+        for x in (("bas", "Başlangıç (sn)", "sayi"), ("son", "Bitiş (sn)", "sayi"), ("tepki", "Yüz tepkisi", "kutu")):
+            alan(f, *x)
         self.g_egri = QComboBox()
         for veri, yazi in kb.EGRILER.items():
             self.g_egri.addItem(yazi, veri)
         self.g_egri.setCurrentIndex(1)
         self.g_egri.activated.connect(lambda _: self.egri_sec(self.g_egri.currentData()))
         self.g_egri_resmi = EgriResmi()
-        surguler += [etiket("Anahtar kare yumuşatma eğrisi", "altbaslik"), self.g_egri, self.g_egri_resmi]
-        ekle(d, self.g_parca_adi, f, *surguler, dugme("Sürgüleri sıfırla", self.surgu_sifirla), etiket("Uygulanan efektler", "altbaslik"), self.g_uygulanan,
-             dugme("Efekti kaldır", lambda: (self.parca_yaz("vurus", "sade"), self.parca_sec(self.secili))), None)
+        ekle(d, self.g_parca_adi, f, etiket("Dönüştür", "altbaslik"), surgu_izgarasi(kb.DONUSUM),
+             etiket("Anahtar kare yumuşatma eğrisi", "altbaslik"), self.g_egri, self.g_egri_resmi,
+             dugme("Sürgüleri sıfırla", self.surgu_sifirla), None)
+
+        # Renk: videoda gorunen ayarlar
+        d = sekme_sayfasi("Renk")
+        ekle(d, etiket("Renk (videoda görünür)", "altbaslik"), surgu_izgarasi(kb.RENK_AYARI),
+             satir(dugme("Rengi sıfırla", self.renk_sifirla), dugme("Tüm parçalara uygula", self.renk_hepsine), bosluk=6),
+             etiket("Hazır renk filtreleri soldaki Filtre sekmesinde.", "soluk"),
+             dugme("Filtrelere git", lambda: self.g_sekme.setCurrentIndex(4)), None)
+
+        # Hiz: sabit hiz, hazir rampalar, kare dondurma
+        d = sekme_sayfasi("Hız")
+        f = form()
+        alan(f, "hiz", "Hız", "sec")
+        dondur = self.g_alan["dondur"] = QDoubleSpinBox()
+        dondur.setRange(0, 3)
+        dondur.setDecimals(1)
+        dondur.setSingleStep(0.1)
+        dondur.setSuffix(" sn")
+        dondur.setSpecialValueText("yok")
+        dondur.valueChanged.connect(lambda x: self.parca_yaz("dondur", round(x, 1)))
+        f.addRow("Sonda kare dondur", dondur)
+        ekle(d, f, etiket("Hazır rampalar (turuncu çizginin olduğu anda)", "altbaslik"),
+             dugme("Bu anı yavaşlat (0,5x)", lambda: self.hiz_rampasi("yavas")),
+             dugme("Yavaşlat, sonra hızlan", lambda: self.hiz_rampasi("yavas_hizli")),
+             dugme("Bu anda kare dondur (0,4 sn)", lambda: self.hiz_rampasi("dondur")),
+             dugme("Bu parçayı 2x hızlandır", lambda: self.parca_yaz("hiz", 2.0) or self.parca_sec(self.secili)),
+             etiket("Kare dondurma oluşturulan videoda görünür; zaman çizgisi önizlemesinde görünmez.", "soluk"), None)
+
+        # Efekt: uygulanan efekt, gecis ve gecis sesi
+        d = sekme_sayfasi("Efekt")
+        self.g_uygulanan = etiket("", "soluk")
+        f = form()
+        alan(f, "gses", "Geçiş sesi", "sec")
+        ekle(d, etiket("Uygulanan efektler", "altbaslik"), self.g_uygulanan,
+             satir(dugme("Efekti kaldır", lambda: (self.parca_yaz("vurus", "sade"), self.parca_sec(self.secili))),
+                   dugme("Efekt listesi", lambda: self.g_sekme.setCurrentIndex(1)), bosluk=6),
+             etiket("Bu parçaya giriş", "altbaslik"), f,
+             satir(dugme("Düz kes", lambda: (self.parca_yaz("gecis", "kes"), self.parca_sec(self.secili))),
+                   dugme("Geçiş listesi", lambda: self.g_sekme.setCurrentIndex(2)), bosluk=6), None)
 
         d = sekme_sayfasi("Yazı")
         self.g_yazi = QLineEdit()
@@ -1343,6 +1386,9 @@ class Pencere(QMainWindow):
              self.g_yazilar, None)
 
         d = sekme_sayfasi("Ses")
+        f = form()
+        alan(f, "ses", "Ses düzeyi %", "sayi")
+        ekle(d, f)
         kanallar = QHBoxLayout()
         self.g_mikser = {}
         for ad, baslik, ust in (("ses", "Oyun sesi\n(seçili parça)", 150), ("muzik_ses", "Müzik\n(tüm video)", 100)):
@@ -1357,7 +1403,14 @@ class Pencere(QMainWindow):
             k.addWidget(etiket(baslik, "soluk", False), 0, Qt.AlignHCenter)
             kanallar.addLayout(k)
             self.g_mikser[ad] = (w, deger)
-        ekle(d, kanallar, None)
+        self.g_normalize = Anahtar("Sesi normalize et (−14 LUFS)")
+        self.g_normalize.setChecked(kb.ayarlar()["normalize"])
+        self.g_normalize.toggled.connect(lambda x: self.ayar_yaz(normalize=x))
+        self.g_bip = Anahtar("Küfürleri biple")
+        self.g_bip.setChecked(kb.ayarlar()["bip"])
+        self.g_bip.toggled.connect(lambda x: self.ayar_yaz(bip=x))
+        ekle(d, kanallar, etiket("Tüm video", "altbaslik"), self.g_normalize, self.g_bip,
+             etiket("Bipleme konuşma metnindeki küfürlerin yerini cümle içinden tahmin eder; birkaç yüz milisaniye kayabilir.", "soluk"), None)
 
         d = sekme_sayfasi("YZ")
         self.g_kural = QPlainTextEdit(kb.ayarlar()["kurallar"])
@@ -1371,19 +1424,39 @@ class Pencere(QMainWindow):
             cipler.addWidget(c, n // 2, n % 2)
         ekle(d, dugme("Hazır talimatı yükle", lambda: self.g_kural.setPlainText(KURAL_SABLONU)), cipler, self.g_kural,
              dugme("Kaydet", self.kural_kaydet), dugme("Bu isteğe göre edit yap", self.istekle_edit, "ana"))
-        sag_kart = bolme(300, sag)
+        self.g_oneri = etiket("", "", True)
+        self.g_oneri_sira = 0
+        oneri = QFrame()
+        oneri.setStyleSheet("QFrame{background:#10121c;border:1px solid #2a3048;border-radius:10px}QLabel{border:0;background:transparent}")
+        ov = QVBoxLayout(oneri)
+        ov.setContentsMargins(10, 8, 10, 8)
+        ov.setSpacing(6)
+        baslik_ = etiket("✦ Öneri", "", False)
+        baslik_.setStyleSheet("color:@accent;font-weight:700")
+        self.g_oneri_uygula = dugme("Uygula", self.oneri_uygula, "ana")
+        self.g_oneri_baska = dugme("Başka öner", self.oneri_sonraki)
+        ekle(ov, baslik_, self.g_oneri, satir(self.g_oneri_uygula, self.g_oneri_baska, bosluk=6))
+        sag_kart = bolme(320, sag, oneri)
         for d in (*sol.dugmeler, *sag.dugmeler):  # alti sekme 290 piksele sigsin
             d.setStyleSheet("QPushButton{background:transparent;border:0;border-bottom:2px solid transparent;border-radius:0;padding:6px 3px;color:#a7adc4;font-weight:500}"
                             "QPushButton:checked{border-bottom-color:@accent;color:@text;font-weight:700}")
 
-        self.g_paneller = (sol_kart, kaynak_kart, program_kart, sag_kart)  # yukseklik pencereye gore verilir
+        self.g_paneller = (sol_kart, kaynak_kart, program_kart)  # yukseklik pencereye gore verilir
+        self.g_sag = sag_kart  # denetci sagda tam boy: ekranlar + zaman cizgisi kadar
         self.g_form = QWidget()
         ust = QHBoxLayout(self.g_form)
         ust.setContentsMargins(0, 0, 0, 0)
         ust.setSpacing(3)
-        for w, esneme in ((sol_kart, 0), (kaynak_kart, 1), (program_kart, 0), (sag_kart, 0)):
+        for w, esneme in ((sol_kart, 0), (kaynak_kart, 1), (program_kart, 0)):
             ust.addWidget(w, esneme)
-        v.addWidget(self.g_form)
+        masa = QHBoxLayout()
+        masa.setSpacing(3)
+        self.g_sol_sutun = QVBoxLayout()
+        self.g_sol_sutun.setSpacing(3)
+        self.g_sol_sutun.addWidget(self.g_form)
+        masa.addLayout(self.g_sol_sutun, 1)
+        masa.addWidget(sag_kart)
+        v.addLayout(masa)
         self.g_zaman = Zaman()
         self.g_zaman.secildi.connect(self.parca_sec)
         self.g_zaman.degisecek.connect(self.gecmise_yaz)
@@ -1415,7 +1488,7 @@ class Pencere(QMainWindow):
         self.g_olcek = QSlider(Qt.Horizontal)
         self.g_olcek.setRange(6, 200)
         self.g_olcek.setValue(int(self.g_zaman.px))
-        self.g_olcek.setFixedWidth(130)
+        self.g_olcek.setFixedWidth(90)
         self.g_olcek.setToolTip("Yakınlaştır  (Ctrl + fare tekeri)")
         self.g_olcek.valueChanged.connect(self.g_zaman.yakinlastir)
         for tus, is_ in (("Left", lambda: self.g_zaman.git(self.g_zaman.konum - 0.1)), ("Right", lambda: self.g_zaman.git(self.g_zaman.konum + 0.1)),
@@ -1443,10 +1516,10 @@ class Pencere(QMainWindow):
             surumler.addWidget(d)
             self.g_surumler.append(d)
         cubuk = satir(self.g_edit, surumler, arac("✂ Böl", self.parca_bol, "Oynatma çizgisinden böl", "S"), arac("Çoğalt", self.parca_cogalt, "Seçili parçayı çoğalt", "Ctrl+D"),
-                      arac("Dalgalı sil", self.parca_sil, "Seçili parçayı sil; boşluk kendiliğinden kapanır", "Delete"), arac("◀", lambda: self.parca_tasi(-1), "Parçayı öne al"),
-                      arac("▶", lambda: self.parca_tasi(1), "Parçayı geriye al"), arac("♪ Ses ekle", self.ses_ekle, "Kendi ses efektini ekle"),
-                      arac("Yeni sürüm kaydet", self.kurgu_kaydet, "Düzenlemeyi yeni edit olarak saklar"),
-                      None, self.g_oynat_tusu, self.g_saat, None, self.g_yapisma, etiket("Yakınlık", "soluk", False), self.g_olcek, bosluk=6)
+                      arac("Sil", self.parca_sil, "Dalgalı sil: seçili parçayı sil; boşluk kendiliğinden kapanır", "Delete"), arac("◀", lambda: self.parca_tasi(-1), "Parçayı öne al"),
+                      arac("▶", lambda: self.parca_tasi(1), "Parçayı geriye al"), arac("♪ Ses", self.ses_ekle, "Kendi ses efektini ekle"),
+                      arac("Kaydet", self.kurgu_kaydet, "Yeni sürüm olarak kaydet: düzenlemeyi yeni edit olarak saklar"),
+                      None, self.g_oynat_tusu, self.g_saat, None, self.g_yapisma, self.g_olcek, bosluk=6)
         self.g_zaman.bol_istegi.connect(self.parca_bol)
         cubugu = self.g_kaydirma.horizontalScrollBar()
         self.g_zaman.kaydir.connect(lambda dx: cubugu.setValue(cubugu.value() + dx))
@@ -1460,7 +1533,7 @@ class Pencere(QMainWindow):
             d.setAccessibleName(ipucu)
             d.setStyleSheet("QPushButton{padding:0}QPushButton:checked{background:@accent;color:@on;border-color:@accent}")
             if kod_ == "T":
-                d.clicked.connect(lambda _=False: (self.g_inceleme.setCurrentIndex(1), self.g_yazi.setFocus()))
+                d.clicked.connect(lambda _=False: (self.g_inceleme.setCurrentIndex(4), self.g_yazi.setFocus()))
             else:
                 d.setCheckable(True)
                 d.setChecked(kod_ == "V")
@@ -1485,7 +1558,8 @@ class Pencere(QMainWindow):
         alt = kart("", cubuk, cizgi)
         alt.icerik.setContentsMargins(6, 4, 6, 4)
         alt.icerik.setSpacing(4)
-        ekle(v, alt, None)
+        self.g_sol_sutun.addWidget(alt)
+        v.addStretch(1)
         self.g_oynat.cubuk.hide()  # konum zaman cizgisinden
         self.g_oynat.zaman.hide()
         self.g_oynat.tus.clicked.disconnect()
@@ -2030,7 +2104,7 @@ class Pencere(QMainWindow):
         self.g_edit.addItems(adlar)
         self.g_bos.setText("Henüz düzenlenecek edit yok. Kaynak sayfasından bir edit hazırla; parçaları aşağıdaki zaman çizgisinde sıralanır.")
         self.g_bos.setVisible(not adlar)
-        self.g_form.setEnabled(bool(adlar and self.parcalar))
+        self.form_ac(bool(adlar and self.parcalar))
         var = kb.ayarlar()["muzik"] and any(f.is_file() for f in (kb.KOK / "muzik").rglob("*"))
         self.g_zaman.muzik = "kendi müziğin" if var else ""
         self.g_zaman.adlar = {**{k: e[1] for k, e in kb.EFEKTLER.items()}, **TEMEL_EFEKTLER}
@@ -2045,7 +2119,7 @@ class Pencere(QMainWindow):
             self.g_zaman.doldur([], 0)
             self.g_edit.setCurrentIndex(-1)
             self.g_edit.setPlaceholderText("Yeni edit hazırlanıyor…")
-            self.g_form.setEnabled(False)
+            self.form_ac(False)
             self.g_bos.setText(f"Yeni edit hazırlanıyor · {kb.ADIMLAR[kb.DURUM['adim']][0]} · %{kb.DURUM['yuzde']}. "
                                "İlk edit kurguya geçince burada kendiliğinden açılır.")
             self.g_bos.show()
@@ -2089,9 +2163,15 @@ class Pencere(QMainWindow):
         self.kurgu_alt = f"{ad} · 1080×1920 · 60 fps" if kb.ayarlar()["bicim"] == "dikey" else f"{ad} · 1920×1080 · 60 fps"
         if SAYFALAR[self.yigin.currentIndex()][0] == "kurgu":
             self.u_proje.setText(self.kurgu_alt)
-        en = self.g_kaydirma.viewport().width() - Zaman.SOL - 30  # proje cizgiye sigsin
-        self.g_olcek.setValue(int(en / max(1.0, self.g_zaman.toplam())))
+        self.cizgi_sigdir()
+        QTimer.singleShot(0, self.cizgi_sigdir)  # yerlesim oturunca genislik degisebilir (denetci sagda)
         self.konuma_git(0.0, cal=False)
+
+    def cizgi_sigdir(self):
+        en = self.g_kaydirma.viewport().width() - Zaman.SOL - 44  # Zaman.setMinimumWidth: SOL + toplam*px + 40
+        px = int(en / max(1.0, self.g_zaman.toplam()))
+        self.g_olcek.setValue(px)
+        self.g_zaman.yakinlastir(px)  # surgu zaten bu degerdeyse sinyal gelmez; tekerle degisen olcek de sifirlansin
 
     def secenekler(self, ad):
         hazir_ses = [(v[0], k) for k, v in kb.GECIS_SESLERI.items()]
@@ -2110,10 +2190,10 @@ class Pencere(QMainWindow):
 
     def parca_sec(self, i):
         self.secili = i
-        self.g_form.setEnabled(bool(self.parcalar))
+        self.form_ac(bool(self.parcalar))
         if self.parcalar:
             p = self.parcalar[i]
-            varsayilan = {"hiz": 1.0, "filtre": "", "gecis": "oto", "gses": "oto", "vses": "oto", "yazi": "", "tepki": False, "ses": 100, "yazi_bas": 0.0, "yazi_sure": 0.0}
+            varsayilan = {"hiz": 1.0, "filtre": "", "gecis": "oto", "gses": "oto", "vses": "oto", "yazi": "", "tepki": False, "ses": 100, "yazi_bas": 0.0, "yazi_sure": 0.0, "dondur": 0.0}
             for ad, w in self.g_alan.items():
                 deger = p.get(ad)
                 deger = varsayilan.get(ad) if deger is None else deger
@@ -2136,6 +2216,108 @@ class Pencere(QMainWindow):
         self.saati_yaz()
         self.doseme_doldur()
         self.inceleme_doldur()
+        self.oneri_yenile()
+
+    def form_ac(self, acik):
+        self.g_form.setEnabled(acik)
+        self.g_sag.setEnabled(acik)
+
+    # ---------- denetci yardimcilari ----------
+    def renk_sifirla(self):
+        if self.parcalar:
+            self.gecmise_yaz()
+            for ad in kb.RENK_AYARI:
+                self.parcalar[self.secili].pop(ad, None)
+            self.parca_sec(self.secili)
+
+    def renk_hepsine(self):
+        if self.parcalar:
+            self.gecmise_yaz()
+            p = self.parcalar[self.secili]
+            for q in self.parcalar:
+                for ad, (_, _, _, v0) in kb.RENK_AYARI.items():
+                    if p.get(ad, v0) == v0:
+                        q.pop(ad, None)
+                    else:
+                        q[ad] = p[ad]
+            self.parca_sec(self.secili)
+
+    def hiz_rampasi(self, tur):
+        """Turuncu cizginin oldugu ani yavaslatir ya da orada kareyi dondurur: parca bolunur, ortadaki parcaya hiz verilir."""
+        if not self.parcalar or "video" in self.g_zaman.kilitli:
+            return self.uyar("Önce bir edit aç (oyun katmanı kilitli olmamalı).")
+        t = self.g_zaman.konum
+        i, ic = self.g_zaman.parca_at(t)
+        p = self.parcalar[i]
+        uzun = (p["son"] - p["bas"]) / p.get("hiz", 1.0)
+        bas_ = t - ic
+        if tur == "dondur":
+            if not 0.5 <= ic <= uzun - 0.5:
+                return self.uyar("Turuncu çizgiyi parçanın ortasına getir (uçlardan en az yarım saniye içeri).")
+            self.parca_bol()
+            self.secili = i
+            self.parca_yaz("dondur", 0.4)
+            return self.parca_sec(i)
+        a0, a1 = max(0.6, ic - 0.5), min(uzun - 0.6, ic + 0.75)
+        if a1 - a0 < 0.6:
+            return self.uyar("Parça yavaşlatmak için çok kısa ya da çizgi uca çok yakın.")
+        self.g_zaman.konum = bas_ + a1
+        self.parca_bol()
+        self.g_zaman.konum = bas_ + a0
+        self.parca_bol()
+        self.secili = i + 1
+        self.parca_yaz("hiz", 0.5)
+        if tur == "yavas_hizli" and i + 2 < len(self.parcalar):
+            self.parcalar[i + 2]["hiz"] = 1.25
+        self.g_zaman.konum = bas_ + a0
+        self.parca_sec(i + 1)
+
+    def oneri_listesi(self):
+        """Secili parca icin uygulanabilir oneriler: (metin, is). Kurala dayali; yapay zeka modeli gerekmez."""
+        if not self.parcalar:
+            return []
+        p = self.parcalar[self.secili]
+        meta = self.g_zaman.kaynak.get(p.get("klip"), {}) or {}
+        hiz = p.get("hiz", 1.0)
+        liste = []
+        metin = str(meta.get("kanca") or meta.get("baslik") or "")[:40].replace("i", "İ").upper()
+        if self.secili == 0 and not p.get("yazi") and metin:
+            liste.append((f'Kancaya yazı ekle: "{metin}"', lambda: self.parca_yaz("yazi", metin)))
+        if p.get("vurus", "sade") == "sade" and (p.get("puan") or meta.get("puan") or 0) >= 8:
+            liste.append(("Güçlü an: kademeli zum ekle", lambda: self.parca_yaz("vurus", "kademe")))
+        if p.get("ses", 100) < 70:
+            liste.append(("Oyun sesi kısık: %100'e çıkar", lambda: self.parca_yaz("ses", 100)))
+        if (p["son"] - p["bas"]) / hiz > 15:
+            liste.append(("Parça uzun: 12 saniyeye kısalt", lambda: self.parca_yaz("son", round(p["bas"] + 12 * hiz, 2))))
+        if p.get("vses", "oto") in ("oto", "yok") and meta.get("tur") == "komik":
+            ses = next(iter(kb.GECIS_SESLERI), None)
+            if ses:
+                liste.append(("Komik an: ses efekti ekle", lambda: self.parca_yaz("vses", ses)))
+        if not p.get("dondur") and meta.get("tur") in ("fail", "aksiyon"):
+            liste.append(("Parça sonunda 0,4 sn kare dondur", lambda: self.parca_yaz("dondur", 0.4)))
+        if p.get("gecis", "oto") == "oto" and self.secili and p.get("tur") == "kanca":
+            liste.append(("Kancaya düz kesimle gir", lambda: self.parca_yaz("gecis", "kes")))
+        return liste
+
+    def oneri_yenile(self):
+        liste = self.oneri_listesi()
+        if liste:
+            self.g_oneri_sira %= len(liste)
+            self.g_oneri.setText(liste[self.g_oneri_sira][0])
+        else:
+            self.g_oneri.setText("Bu parça için öneri yok.")
+        self.g_oneri_uygula.setEnabled(bool(liste))
+        self.g_oneri_baska.setEnabled(len(liste) > 1)
+
+    def oneri_sonraki(self):
+        self.g_oneri_sira += 1
+        self.oneri_yenile()
+
+    def oneri_uygula(self):
+        liste = self.oneri_listesi()
+        if liste:
+            liste[self.g_oneri_sira % len(liste)][1]()
+            self.parca_sec(self.secili)
 
     def parca_yaz(self, ad, deger):
         if self.parcalar:
@@ -2324,13 +2506,13 @@ class Pencere(QMainWindow):
         x = int(z.x(z.konum))
         self.g_kaydirma.ensureVisible(x, 0, 60, 0)
 
-    def kurgu_kaydet(self, sessiz=False):
+    def kurgu_kaydet(self, sessiz=False, ek=None):
         if not self.kurgu_adi:
             self.uyar("Düzenlenecek edit yok. Önce bir edit hazırla.")
             return None
         try:
             z = self.g_zaman
-            ad = kb.yeni_surum(self.kurgu_adi, self.parcalar, {"kapali": sorted(z.kapali), "isaretler": [round(t, 2) for t in z.isaretler]})
+            ad = kb.yeni_surum(self.kurgu_adi, self.parcalar, {"kapali": sorted(z.kapali), "isaretler": [round(t, 2) for t in z.isaretler], **(ek or {})})
         except (ValueError, OSError) as h:
             self.uyar(str(h))
             return None
@@ -2344,12 +2526,89 @@ class Pencere(QMainWindow):
     def kurgu_olustur(self):
         if kb.DURUM["aktif"]:
             return self.uyar("Şu an başka bir iş sürüyor.")
-        ad = self.kurgu_kaydet(sessiz=True)
+        if not self.kurgu_adi:
+            return self.uyar("Düzenlenecek edit yok. Önce bir edit hazırla.")
+        secim = self.disa_aktar_penceresi()
+        if secim is None:
+            return
+        ek, secenek = secim
+        ad = self.kurgu_kaydet(sessiz=True, ek=ek)
         if ad:
             self.g_oynat.birak()
             self.g_bitmis_yer = None
             self.g_bitmis.birak()  # Windows acik dosyanin ustune yazdirmaz
-            self.baslat(ad, is_=kb.olustur)
+            self.baslat(ad, secenek, is_=kb.olustur)
+
+    def disa_aktar_penceresi(self):
+        """Videoyu olusturmadan once: format, boyut, kapak, ses ve nereye gidecegi. Vazgecilirse None."""
+        a = kb.ayarlar()
+        d = QDialog(self)
+        d.setWindowTitle("Dışa aktar")
+        d.setMinimumWidth(620)
+        sure = sum((p["son"] - p["bas"]) / p.get("hiz", 1.0) + p.get("dondur", 0) for p in self.parcalar)
+        bicim = QComboBox()
+        bicim.addItem("Dikey 9:16 · 1080×1920", "dikey")
+        bicim.addItem("Yatay 16:9 · 1920×1080", "yatay")
+        bicim.setCurrentIndex(bicim.findData(a["bicim"]))
+        sinir = QSpinBox()
+        sinir.setRange(8, 500)
+        sinir.setSuffix(" MB")
+        sinir.setValue(int(a["boyut_mb"]))
+        tahmin = etiket("", "soluk", False)
+
+        def tahmin_yaz():
+            kbps = min(12000, sinir.value() * 8 * 1000 * 0.9 / max(sure, 1) - 192)  # birlestir() ile ayni hesap
+            mb = (kbps + 192) * sure / 8 / 1000
+            tahmin.setText(f"Süre ~{int(sure) // 60:02d}:{int(sure) % 60:02d} · tahmini boyut ~{mb:.0f} MB · görüntü {kbps / 1000:.1f} Mbit/sn")
+        sinir.valueChanged.connect(lambda _: tahmin_yaz())
+        tahmin_yaz()
+        kapak = QComboBox()
+        kapak.addItem("Otomatik (kanca anı)", None)
+        for n, p in enumerate(self.parcalar):
+            m = self.g_zaman.kaynak.get(p.get("klip"), {}) or {}
+            kapak.addItem(f"{n + 1}. parça · {str(m.get('baslik') or p.get('klip'))[:40]}", n)
+        kapak_yazi = QLineEdit()
+        kapak_yazi.setMaxLength(32)
+        ilk = self.g_zaman.kaynak.get(self.parcalar[0].get("klip"), {}) or {} if self.parcalar else {}
+        kapak_yazi.setPlaceholderText(str(ilk.get("kanca") or ilk.get("baslik") or "Kapak yazısı")[:32])
+        discord_var = bool(a["discord_token"] and a["hedef_kanal"].isdigit())
+        discord = QCheckBox("Discord'a gönder" + ("" if discord_var else " (Ayarlar > Discord'da bağlı değil)"))
+        discord.setEnabled(discord_var)
+        discord.setChecked(discord_var and a["oto_gonder"])
+        masaustu = QCheckBox("Masaüstündeki KlipBot klasörüne kopyala")
+        masaustu.setChecked(not discord.isChecked())
+        normalize = QCheckBox("Sesi normalize et (−14 LUFS)")
+        normalize.setChecked(a["normalize"])
+        bip = QCheckBox("Küfürleri biple")
+        bip.setChecked(a["bip"])
+        diger = [x["ad"] for x in editler() if x["proje"] and not x["video"] and x["ad"] != self.kurgu_adi]
+        sira = QCheckBox(f"Bekleyen {len(diger)} taslağı da sırayla oluştur")
+        sira.setVisible(bool(diger))
+        sira.setToolTip("\n".join(diger))
+        f = QFormLayout()
+        f.setVerticalSpacing(8)
+        f.addRow("Edit", etiket(self.kurgu_adi, "", False))
+        f.addRow("Format", bicim)
+        f.addRow("Dosya sınırı", sinir)
+        f.addRow("", tahmin)
+        f.addRow("Kapak karesi", kapak)
+        f.addRow("Kapak yazısı", kapak_yazi)
+        v = QVBoxLayout(d)
+        ekle(v, etiket("Dışa aktar", "sayfabasi"), f, etiket("Ses", "altbaslik"), normalize, bip,
+             etiket("Bittiğinde", "altbaslik"), etiket("Video her zaman Editler klasörüne kaydedilir.", "soluk"), discord, masaustu, sira,
+             satir(None, dugme("İptal", d.reject), dugme("Videoyu oluştur", d.accept, "ana")))
+        if not d.exec():
+            return None
+        self.ayar_yaz(normalize=normalize.isChecked(), bip=bip.isChecked())
+        for w, x in ((self.g_normalize, normalize.isChecked()), (self.g_bip, bip.isChecked())):
+            w.blockSignals(True)
+            w.setChecked(x)
+            w.blockSignals(False)
+        ek = {"kapak_parca": kapak.currentData(), "kapak_yazi": kapak_yazi.text().strip()}
+        secenek = {"ayar": {"bicim": bicim.currentData(), "boyut_mb": sinir.value()},
+                   "discord": discord.isChecked(), "masaustu": masaustu.isChecked(),
+                   "sira": diger if sira.isChecked() else []}
+        return ek, secenek
 
     def ses_ekle(self):
         if not self.parcalar:

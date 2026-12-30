@@ -28,7 +28,7 @@ VARSAYILAN = {
     "otomatik": False, "seviye": "otomatik",
     "rozet_yeri": "sag-alt", "hareketli_banner": True, "sohbet_goster": True, "fragman": True, "efekt": True, "oto_gonder": True, "kurallar": "",
     "tema": "Grafit", "paket_kapali": "", "ses_klasoru": "", "bicim": "dikey", "yazi_tipi": "", "muzik": True, "muzik_ses": 30, "gecis": True, "gecis_sesi": True, "vurus_sesi": True,
-    "kamera_zoom": True, "yuz_tepkisi": True,
+    "kamera_zoom": True, "yuz_tepkisi": True, "normalize": False, "bip": False,
     "fx_tekrar": True, "fx_kademe": True, "fx_parazit": True, "fx_sarsinti": True,
     "fx_buyutec": True, "fx_donenyuz": True, "fx_renkbar": True, "fx_negatif": True, "fx_ayna": True,
     "fx_yavaszum": True, "fx_donme": True, "fx_bulanik": True, "fx_piksel": True, "fx_siyahbeyaz": True, "fx_kirmizi": True, "fx_vinyet": True, "fx_cizgi": True, "fx_flas": True,
@@ -2331,6 +2331,9 @@ def birlestir(parcalar, cikti, a, kodek, gecis=0.3, turler_=(), secimler=(), ses
             no += 1
         f += [f"[{s}]" + "".join(adlar_) + f"amix=inputs={len(adlar_) + 1}:duration=first:normalize=0,alimiter=limit=0.95[sg]"]
         s = "sg"
+    if a.get("normalize"):  # yayin platformlarinin hedefi: -14 LUFS, tepe -1 dB
+        f += [f"[{s}]loudnorm=I=-14:TP=-1.0:LRA=11,aresample=48000[ln]"]
+        s = "ln"
     kbps = int(min(12000, a["boyut_mb"] * 8 * 1000 * 0.9 / toplam - 192))
     harita = lambda x: f"[{x}]" if f"[{x}]" in ";".join(f) else x
     calistir(["ffmpeg", "-v", "error", "-y", *girdi,
@@ -2508,6 +2511,12 @@ def parcalari_dogrula(parcalar, havuz):
                       "yorum": yorum_numaralari(p.get("yorum"), len(k.get("sohbet", []))),
                       "stil": p.get("stil") if p.get("stil") in range(len(YAZI_STILLERI)) else 0,
                       "tepki": p.get("tepki") is True, "ses": max(0.0, min(ses, 150.0))})
+        try:
+            dondur = round(float(p.get("dondur") or 0), 1)
+        except (TypeError, ValueError):
+            dondur = 0
+        if 0 < dondur <= 3:
+            sonuc[-1]["dondur"] = dondur
         anahtar = {}
         for ad, liste in (p.get("anahtar") if isinstance(p.get("anahtar"), dict) else {}).items():
             if ad not in ANAHTARLI or not isinstance(liste, list):
@@ -2558,6 +2567,49 @@ def klip_havuzu(klipler):
     return havuz
 
 
+KUFUR = re.compile(r"\b(amk|aq|amq|mk|sik\w*|s[iı]kt\w*|orospu\w*|oç|o\.ç|piç\w*|yarra\w*|am[iı]na\w*|ananı\w*|göt(?:ün|üne|ünü|ü|lek|veren)?|pezevenk\w*|kahpe\w*|ibne\w*|şerefsiz\w*)\b")  # IGNORECASE yok: Python'da i ile ı eşleşir, "sıkıntı" küfür sanılırdı
+
+
+def kufur_anlari(cumleler):
+    """Konusma metnindeki kufurlerin yaklasik zamanlari: [(bas, son)].
+
+    shortcut: whisper cumle zamani veriyor, kelime zamani yok; kelimenin yeri cumle icindeki harf sirasindan tahmin edilir.
+    Kelime zamani (whisper -ml 1 / word_timestamps) eklenirse buradan kesin hale gelir."""
+    anlar = []
+    for bas, son, metin in cumleler or ():
+        metin = str(metin).replace("I", "ı").replace("İ", "i").lower()  # Türkçe küçük harf
+        for m in KUFUR.finditer(metin):
+            uz = max(1, len(metin))
+            t0, t1 = bas + (son - bas) * m.start() / uz, bas + (son - bas) * m.end() / uz
+            orta, yari = (t0 + t1) / 2, max(0.25, (t1 - t0) / 2 + 0.1)
+            anlar.append((round(max(0.0, orta - yari), 2), round(orta + yari, 2)))
+    return anlar
+
+
+def bip_kopya(yol, cumleler, hedef):
+    """Kufur olan yerlerde oyun sesini kisip ustune bip koyar; video kopyalanir. Kufur yoksa ayni dosya."""
+    anlar = kufur_anlari(cumleler)
+    if not anlar:
+        return yol
+    kosul = "+".join(f"between(t,{a:.2f},{b:.2f})" for a, b in anlar)
+    sure = bilgi(yol)[0]
+    calistir(["ffmpeg", "-v", "error", "-y", "-i", yol, "-filter_complex",
+              f"[0:a]volume=enable='{kosul}':volume=0[kisik];"
+              f"sine=frequency=1000:sample_rate=48000:duration={sure:.2f},volume='0.25*gt({kosul},0)':eval=frame[bip];"
+              "[kisik][bip]amix=inputs=2:duration=first:normalize=0[a]",
+              "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", hedef])
+    log(f"{len(anlar)} küfür biplendi:", Path(yol).name)
+    return hedef
+
+
+def kare_dondur(yol, sn, kodek):
+    """Parcanin son karesini sn saniye dondurur (ses susar); dosyanin yerine yazar."""
+    gecici = yol.with_name(yol.stem + "_dondur.mp4")
+    calistir(["ffmpeg", "-v", "error", "-y", "-i", yol, "-vf", f"tpad=stop_mode=clone:stop_duration={sn:.2f}",
+              "-af", f"apad=pad_dur={sn:.2f}", *kodek, "-b:v", "16M", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", gecici])
+    gecici.replace(yol)
+
+
 def render(ad, a, is_klasoru):
     """Kayitli kurguyu videoya cevirir: editler/<ad>.json -> editler/<ad>.mp4"""
     shutil.copy(yazi_tipi(a), is_klasoru / "font.ttf")
@@ -2589,6 +2641,9 @@ def render(ad, a, is_klasoru):
     for i, p in enumerate(proje["parcalar"]):
         meta = proje["havuz"][p["klip"]]
         k = {**meta, "yol": KOK / "editler" / "klipler" / p["klip"], "ses": p["ses"]}
+        if a.get("bip"):
+            hedef_ = is_klasoru / f"bip_{Path(p['klip']).stem}.mp4"  # ayni klipten birden cok parca: bir kez
+            k["yol"] = hedef_ if hedef_.exists() else bip_kopya(k["yol"], meta.get("cumleler", ()), hedef_)
         bas, son = p["bas"], p["son"]
         hedef = is_klasoru / f"parca{i}.mp4"
         ilerle(5, i, len(proje["parcalar"]), f"{i + 1}/{len(proje['parcalar'])}: {k['baslik']}")
@@ -2601,6 +2656,8 @@ def render(ad, a, is_klasoru):
             parca_kur(k, a, hedef, kodek, bas, son, p["tur"], p["vurus"], p["tepki"],
                       p.get("hiz", 1.0), p.get("filtre", ""), p.get("yazi", ""), p.get("vses", "oto"),
                       [meta["sohbet"][n][1:] for n in p.get("yorum", [])], p.get("stil", 0), p, p.get("anim", "pop"))
+            if p.get("dondur"):
+                kare_dondur(hedef, p["dondur"], kodek)
             ciktilar.append(hedef)
             yapilan.append(i)
             secimler.append(p.get("gecis", "oto"))
@@ -2639,10 +2696,12 @@ def kapak_resmi(ad, a):
     """Edit kapagi: en guclu anin karesi, ustune kisa baslik. Videonun yaninda <ad>.jpg olur."""
     import tempfile
     proje = proje_oku(ad)
-    secim = next((p for p in proje["parcalar"] if p["tur"] == "kanca"), proje["parcalar"][0])
+    n = proje.get("kapak_parca")
+    secim = proje["parcalar"][n] if isinstance(n, int) and 0 <= n < len(proje["parcalar"]) else \
+        next((p for p in proje["parcalar"] if p["tur"] == "kanca"), proje["parcalar"][0])
     k = proje["havuz"][secim["klip"]]
     an = min(max(k.get("patlama", k["tepe"]), secim["bas"]), secim["son"] - 0.2)
-    metin = (k.get("kanca") or k.get("baslik") or ad)[:32].replace("i", "İ").upper()  # Türkçe büyük harf
+    metin = (proje.get("kapak_yazi") or k.get("kanca") or k.get("baslik") or ad)[:32].replace("i", "İ").upper()  # Türkçe büyük harf
     w, h = boyut(a)
     (KOK / "calisma").mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=KOK / "calisma") as tmp:
@@ -2688,15 +2747,35 @@ def edit_yap(klipler, a, cikti, is_klasoru, havuz=None, oyun=""):
     return render(cikti.stem, a, is_klasoru)
 
 
-def olustur(ad):
-    """Panelden: kayitli (elle duzenlenmis) surumu videoya cevirir."""
-    is_klasoru = KOK / "calisma" / time.strftime("%Y-%m-%d_%H%M%S")
-    is_klasoru.mkdir(parents=True, exist_ok=True)
+def olustur(ad, secenek=None):
+    """Panelden: kayitli (elle duzenlenmis) surumu videoya cevirir.
+
+    secenek (Disa aktar penceresi): {"ayar": {bicim, boyut_mb}, "discord": bool, "masaustu": bool, "sira": [diger editler]}.
+    Verilmezse eski davranis: ayarlardaki otomatik teslim."""
     DURUM.update(aktif=True, sonuc="", bulunan=[], su_an=None, parca=None)
-    sure = render(ad, ayarlar(), is_klasoru)
-    nereye = teslim(ayarlar(), VIDEOLAR / f"{ad}.mp4", "Edit hazır")
+    sonuclar = []
+    for ad_ in [ad, *((secenek or {}).get("sira") or [])]:
+        is_klasoru = KOK / "calisma" / time.strftime("%Y-%m-%d_%H%M%S")
+        is_klasoru.mkdir(parents=True, exist_ok=True)
+        a = {**ayarlar(), **((secenek or {}).get("ayar") or {})}
+        sure = render(ad_, a, is_klasoru)
+        video = VIDEOLAR / f"{ad_}.mp4"
+        if secenek is None:
+            nereye = teslim(a, video, "Edit hazır")
+        else:
+            nereye = ""
+            if secenek.get("discord") and discorda_gonder(a, video, "Edit hazır"):
+                nereye = "discord"
+            if secenek.get("masaustu"):
+                try:
+                    (masaustu() / "KlipBot").mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(video, masaustu() / "KlipBot" / video.name)
+                    nereye = nereye or "masaustu"
+                except OSError as h:
+                    log("Masaustune kopyalanamadi:", str(h)[:200])
+        sonuclar.append(f"{ad_} ({sure:.0f} sn)" + {"discord": "; Discord'a gönderildi", "masaustu": "; masaüstündeki KlipBot klasöründe"}.get(nereye, ""))
     DURUM["yuzde"] = 100
-    bitir(f"Video hazır: {ad} ({sure:.0f} sn)" + {"discord": "; Discord'a gönderildi", "masaustu": "; masaüstündeki KlipBot klasöründe"}.get(nereye, ""))
+    bitir("Video hazır: " + " · ".join(sonuclar))
 
 
 def discorda_gonder(a, yol, mesaj):
