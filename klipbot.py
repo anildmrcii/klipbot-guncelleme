@@ -3034,12 +3034,12 @@ def yayindan_kes(yayin, klasor):
         for t in klipli:
             if bas <= t < bas + len(db):
                 ek[max(0, int(t - bas) - 5):int(t - bas) + 6] = ek[max(0, int(t - bas) - 5):int(t - bas) + 6].clip(min=3)
-        # her araliga suresiyle orantili aday
-        anlar += [(bas + t, bas, son) for t in anlari_sec(db, max(2, round(12 * (son - bas) / toplam)), ek=ek)]
+        # ust sinir yok: en fazla 90 sn arayla, yalniz kayda deger anlar (esik anlari_sec'te)
+        anlar += [(bas + t, bas, son) for t in anlari_sec(db, max(2, (son - bas) // 90 + 1), ek=ek)]
         okunan += son - bas
     klipler = []
-    for sira, (t, bas, son) in enumerate(sorted(anlar)[:16]):
-        ilerle(1, sira, min(len(anlar), 16), f"an {sira + 1}/{min(len(anlar), 16)} kesiliyor")
+    for sira, (t, bas, son) in enumerate(sorted(anlar)):
+        ilerle(1, sira, len(anlar), f"an {sira + 1}/{len(anlar)} kesiliyor")
         b, s = max(bas, t - 35), min(son, t + 30)
         saat = f"{int(t // 3600)}:{int(t % 3600 // 60):02d}:{int(t % 60):02d}"
         yol = klasor / f"yayin_{yayin['kimlik']}_{int(t)}.mp4"
