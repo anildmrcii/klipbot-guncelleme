@@ -610,6 +610,7 @@ def patlama_indir(bildir, klasor="paket_patlama", paketler=None):
         yz.indir(f"https://opengameart.org/sites/default/files/{dosya}", arsiv, bildir)
         try:
             if hashlib.sha256(arsiv.read_bytes()).hexdigest() != ozet:
+                (hedef / "paket.zip.part").unlink(missing_ok=True)  # bozuk devam ettirilmis indirme: bir sonraki açılışta baştan
                 raise RuntimeError(f"{dosya} beklenen dosya degil")
             with zipfile.ZipFile(arsiv) as z:
                 for ad, yol in efektler.items():
@@ -671,14 +672,23 @@ def paket_indir():
             if not hedef.exists():
                 hedef.parent.mkdir(parents=True, exist_ok=True)
                 yz.indir(adres, hedef, bildir)  # yarim kalan .yarim olarak durur, tamamlaninca adi gelir
+        hatalar = []  # bir paketin hatasi digerlerini durdurmaz; sonda hepsi soylenir
+
+        def dene(f, *a):
+            try:
+                f(*a)
+            except Exception as h:
+                hatalar.append(str(h)[:200])
         if "efektler/paket_patlama" not in istenmeyen:
-            patlama_indir(bildir)
+            dene(patlama_indir, bildir)
         if "efektler/paket_animasyon" not in istenmeyen:
-            patlama_indir(bildir, "paket_animasyon", ANIMASYON)
+            dene(patlama_indir, bildir, "paket_animasyon", ANIMASYON)
         if "efektler/genis" not in istenmeyen:  # en buyugu en sonda: yarida kalirsa digerleri inmis olur
-            genis_indir(bildir)
+            dene(genis_indir, bildir)
         if "efektler/sonniss" not in istenmeyen:
-            sonniss_indir(bildir)
+            dene(sonniss_indir, bildir)
+        if hatalar:
+            raise RuntimeError("; ".join(hatalar))
     finally:
         DURUM.update(model="")
 

@@ -14,6 +14,7 @@ def indir(url, hedef, bildir):
                    "x/sfx/ui/click-tap-medium.mp3", "x/docs/clips/01_A/leak.mp4", "x/index.html"):
             z.writestr(ad, b"1")
 sys.modules["yz"] = types.SimpleNamespace(indir=indir)
+gercek_patlama = kb.patlama_indir
 kb.patlama_indir = lambda *a: None  # gercek arsiv ister; ag testi ayri
 kb.genis_indir = lambda bildir: None
 gercek_sonniss, kb.sonniss_indir = kb.sonniss_indir, lambda bildir: None
@@ -47,4 +48,15 @@ gercek_sonniss(None, inenler)  # indirilmis parcalar kullanilir, silinmez
 kb._genis.cache_clear()
 assert len([x for x in kb.ses_listesi("vurus") if x.startswith("efektler/sonniss/")]) == 5, kb.ses_listesi("vurus")
 assert not list(kb.KOK.rglob("kacak.wav")) and not list(kb.KOK.rglob("*.exe")) and len(list(inenler.glob("*.zip"))) == 5
+# bozuk indirme: dosya ve yarim parca silinir, hata soylenir
+def bozuk(url, hedef, bildir):
+    hedef.write_bytes(b"bozuk")
+    hedef.with_name(hedef.name + ".part").write_bytes(b"x")
+sys.modules["yz"] = types.SimpleNamespace(indir=bozuk)
+try:
+    gercek_patlama(None, "test_patlama", (("x.zip", "0" * 64, {"a": "b.png"}),))
+    raise AssertionError("hata beklenirdi")
+except RuntimeError as h:
+    assert "beklenen dosya degil" in str(h), h
+assert not list((kb.KOK / "efektler/test_patlama").iterdir()), list((kb.KOK / "efektler/test_patlama").iterdir())
 print("PAKET TAMAM")
