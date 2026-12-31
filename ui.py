@@ -102,6 +102,11 @@ TEMALAR = {
     "Turkuaz": "#0b1112 #172123 #1e2a2d #253336 #3d5256 #223033 #173b39 #304144 #e6f0f0 #9fb5b7 #2ed3c0 #03201d",
     "Açık": "#ececf0 #f5f5f7 #ffffff #d5d5db #b5b5be #ffffff #d6e5fb #e1e1e7 #1b1b20 #4c4c56 #0f56c4 #ffffff",
 }
+if not kb.ayarlar().get("arayuz_v2"):  # yeni arayuzun renkleri Grafit'te: guncellemeden sonra bir kez Grafit'e gecilir
+    try:
+        kb.kaydet({**kb.ayarlar(), "tema": "Grafit", "arayuz_v2": True})
+    except OSError:
+        pass
 TEMA = kb.ayarlar().get("tema") if kb.ayarlar().get("tema") in TEMALAR else "Grafit"
 T = dict(zip("bg panel card line line2 btn sel hover text muted accent on".split(), TEMALAR[TEMA].split()))
 _ESKI = {  # koda gomulu eski renk -> tema rengi
