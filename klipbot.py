@@ -1,6 +1,6 @@
 """KlipBot: gunun kliplerini toplar, en iyi anlari secer, dikey edit yapar."""
 from concurrent.futures import ThreadPoolExecutor
-import array, datetime, functools, hashlib, json, math, os, random, re, shutil, subprocess, sys, textwrap, threading, time
+import array, datetime, functools, hashlib, json, math, os, random, re, shutil, subprocess, sys, textwrap, threading, time, traceback
 from pathlib import Path
 
 KOK = Path(__file__).resolve().parent
@@ -28,7 +28,7 @@ VARSAYILAN = {
     "otomatik": False, "seviye": "otomatik",
     "rozet_yeri": "sag-alt", "hareketli_banner": True, "sohbet_goster": True, "fragman": True, "efekt": True, "oto_gonder": True, "kurallar": "",
     "tema": "Grafit", "paket_kapali": "", "ses_klasoru": "", "bicim": "dikey", "yazi_tipi": "", "muzik": True, "muzik_ses": 30, "gecis": True, "gecis_sesi": True, "vurus_sesi": True,
-    "kamera_zoom": True, "yuz_tepkisi": True, "normalize": False, "bip": False,
+    "kamera_zoom": True, "yuz_tepkisi": True, "normalize": False, "bip": False, "yukleme_metni": True,
     "fx_tekrar": True, "fx_kademe": True, "fx_parazit": True, "fx_sarsinti": True,
     "fx_buyutec": True, "fx_donenyuz": True, "fx_renkbar": True, "fx_negatif": True, "fx_ayna": True,
     "fx_yavaszum": True, "fx_donme": True, "fx_bulanik": True, "fx_piksel": True, "fx_siyahbeyaz": True, "fx_kirmizi": True, "fx_vinyet": True, "fx_cizgi": True, "fx_flas": True,
@@ -2755,16 +2755,38 @@ def edit_yap(klipler, a, cikti, is_klasoru, havuz=None, oyun=""):
 def olustur(ad, secenek=None):
     """Panelden: kayitli (elle duzenlenmis) surumu videoya cevirir.
 
-    secenek (Disa aktar penceresi): {"ayar": {bicim, boyut_mb}, "discord": bool, "masaustu": bool, "sira": [diger editler]}.
-    Verilmezse eski davranis: ayarlardaki otomatik teslim."""
-    DURUM.update(aktif=True, sonuc="", bulunan=[], su_an=None, parca=None)
-    sonuclar = []
-    for ad_ in [ad, *((secenek or {}).get("sira") or [])]:
-        is_klasoru = KOK / "calisma" / time.strftime("%Y-%m-%d_%H%M%S")
-        is_klasoru.mkdir(parents=True, exist_ok=True)
-        a = {**ayarlar(), **((secenek or {}).get("ayar") or {})}
-        sure = render(ad_, a, is_klasoru)
+    secenek (Disa aktar penceresi): {"ayar": {bicim, boyut_mb}, "discord": bool, "masaustu": bool, "metin": bool, "sira": [diger editler]}.
+    Verilmezse eski davranis: ayarlardaki otomatik teslim. Siradaki biri hata verirse digerleri yine olusturulur;
+    DURUM["kuyruk"] her editin durumunu tutar (arayuz bekleyeni "cikarildi" yapabilir)."""
+    DURUM.update(aktif=True, sonuc="", bulunan=[], su_an=None, parca=None, kuyruk_secenek=secenek)
+    DURUM["kuyruk"] = [{"ad": x, "durum": "bekliyor", "hata": ""} for x in [ad, *((secenek or {}).get("sira") or [])]]
+    sonuclar, hatalar = [], []
+    for oge in DURUM["kuyruk"]:
+        if oge["durum"] == "cikarildi":
+            continue
+        if DURUM.get("iptal"):
+            raise Iptal()
+        ad_ = oge["ad"]
+        oge["durum"] = "isleniyor"
+        try:
+            is_klasoru = KOK / "calisma" / time.strftime("%Y-%m-%d_%H%M%S")
+            is_klasoru.mkdir(parents=True, exist_ok=True)
+            a = {**ayarlar(), **((secenek or {}).get("ayar") or {})}
+            sure = render(ad_, a, is_klasoru)
+        except Iptal:
+            oge["durum"] = "bekliyor"
+            raise
+        except Exception as h:  # biri bozuksa sira durmasin
+            log(f"Olusturulamadi ({ad_}):", traceback.format_exc()[-1200:])
+            oge.update(durum="hata", hata=f"{type(h).__name__}: {str(h)[-200:]}")
+            hatalar.append(ad_)
+            continue
         video = VIDEOLAR / f"{ad_}.mp4"
+        if (secenek or {}).get("metin"):
+            try:
+                video.with_suffix(".txt").write_text(yukleme_metni(ad_, a), encoding="utf-8")
+            except (OSError, ValueError) as h:
+                log("Yukleme metni yazilamadi:", h)
         if secenek is None:
             nereye = teslim(a, video, "Edit hazır")
         else:
@@ -2778,9 +2800,47 @@ def olustur(ad, secenek=None):
                     nereye = nereye or "masaustu"
                 except OSError as h:
                     log("Masaustune kopyalanamadi:", str(h)[:200])
+        oge["durum"] = "hazir"
         sonuclar.append(f"{ad_} ({sure:.0f} sn)" + {"discord": "; Discord'a gönderildi", "masaustu": "; masaüstündeki KlipBot klasöründe"}.get(nereye, ""))
     DURUM["yuzde"] = 100
-    bitir("Video hazır: " + " · ".join(sonuclar))
+    if hatalar and not sonuclar:
+        raise RuntimeError(f"{len(hatalar)} edit oluşturulamadı: {', '.join(hatalar)}")
+    bitir("Video hazır: " + " · ".join(sonuclar) + (f" · HATA: {', '.join(hatalar)} oluşturulamadı" if hatalar else ""))
+
+
+def yukleme_metni(ad, a=None):
+    """YouTube/TikTok/Instagram'a elle yuklerken yapistirilacak baslik, aciklama ve etiketler."""
+    a = a or ayarlar()
+    proje = proje_oku(ad)
+    havuz = proje.get("havuz", {})
+    klipler = [havuz.get(p.get("klip"), {}) for p in proje.get("parcalar", [])]
+    ilk = next((k for k in klipler if k.get("kanca") or k.get("baslik")), {})
+    baslik = str(ilk.get("kanca") or ilk.get("baslik") or ad)[:90]
+    oyun = str(proje.get("oyun") or "").strip()
+    basliklar = list(dict.fromkeys(str(k["baslik"]) for k in klipler if k.get("baslik")))[:6]
+    kanal = a.get("kanal_adi") or a.get("twitch") or ""
+    etiketler = ["#shorts", "#twitch", "#kick"]
+    for kelime in (kanal, oyun):
+        k = re.sub(r"[^\w]", "", kelime.replace(" ", ""), flags=re.U)
+        if k:
+            etiketler.insert(0, f"#{k.lower()}")
+    aciklama = [f"{kanal} yayınından en iyi anlar." if kanal else "Yayından en iyi anlar."]
+    if oyun:
+        aciklama.append(f"Oyun: {oyun}")
+    if basliklar:
+        aciklama.append("Bu videoda: " + " · ".join(basliklar))
+    for ad_, kullanici in (("Twitch", a.get("twitch")), ("Kick", a.get("kick"))):
+        if kullanici:
+            aciklama.append(f"{ad_}: https://{ad_.lower()}.{'tv' if ad_ == 'Twitch' else 'com'}/{kullanici}")
+    return f"BAŞLIK\n{baslik}\n\nAÇIKLAMA\n" + "\n".join(aciklama) + "\n\nETİKETLER\n" + " ".join(dict.fromkeys(etiketler)) + "\n"
+
+
+def gonderilenler():
+    """Discord'a gonderilen videolar: {ad: zaman}. Dosyada tutulur, program kapaninca da bilinir."""
+    try:
+        return json.loads((KOK / "gonderilenler.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
 
 
 def discorda_gonder(a, yol, mesaj):
@@ -2800,6 +2860,10 @@ def discorda_gonder(a, yol, mesaj):
         return False
     log("Discord'a gonderildi:", Path(yol).name)
     DURUM.setdefault("gonderilenler", []).append(Path(yol).name)  # panel ayni videoyu yeniden sormasin
+    try:
+        (KOK / "gonderilenler.json").write_text(json.dumps({**gonderilenler(), Path(yol).stem: time.time()}), encoding="utf-8")
+    except OSError:
+        pass
     return True
 
 

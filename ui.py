@@ -245,6 +245,83 @@ class RehberResmi(QWidget):
             kutu(20 + (W - 58) * (1 - git), 14, 18, H - 28, SARI)
 
 
+class Bildirim(QFrame):
+    """Sag altta kendiliginden kaybolan bildirim; istenirse tek eylem dugmesi."""
+    RENK = {"tamam": "#3ddc97", "hata": "#ff6b5a", "uyari": "#ffb86b", "bilgi": "@accent"}
+
+    def __init__(self, ust, metin, tur="bilgi", eylem=None, eylem_adi="", sure=6000):
+        super().__init__(ust)
+        self.setObjectName("bildirim")
+        renk = cevir(self.RENK.get(tur, "@accent"))
+        self.setStyleSheet(cevir(f"#bildirim{{background:#1e2336;border:1px solid #3a4166;border-left:3px solid {renk};border-radius:10px}}"
+                                 "#bildirim QLabel{background:transparent;border:0}"))
+        h = QHBoxLayout(self)
+        h.setContentsMargins(12, 10, 8, 10)
+        h.setSpacing(10)
+        yazi = QLabel(metin)
+        yazi.setWordWrap(True)
+        yazi.setMaximumWidth(330)
+        h.addWidget(yazi, 1)
+        if eylem:
+            d = QPushButton(eylem_adi)
+            d.setCursor(Qt.PointingHandCursor)
+            d.clicked.connect(lambda: (eylem(), self.kapat()))
+            h.addWidget(d)
+        kapa = QPushButton("×")
+        kapa.setAccessibleName("Bildirimi kapat")
+        kapa.setFixedSize(24, 24)
+        kapa.setStyleSheet("padding:0;border:0;background:transparent;font-size:15px")
+        kapa.clicked.connect(self.kapat)
+        h.addWidget(kapa)
+        self.adjustSize()
+        QTimer.singleShot(sure, self.kapat)
+
+    def kapat(self):
+        try:
+            ust = self.parent()
+            self.hide()
+            self.deleteLater()
+            if ust is not None and hasattr(ust, "bildirim_diz"):
+                QTimer.singleShot(0, ust.bildirim_diz)
+        except RuntimeError:  # zaten silindi
+            pass
+
+
+class BosDurum(QFrame):
+    """Bos sayfa: ne olacagini anlatan kisa yazi ve tek bir baslat dugmesi."""
+
+    def __init__(self, baslik, metin, dugme_yazi="", is_=None, simge="kaynak"):
+        super().__init__()
+        self.setObjectName("bos")
+        self.setStyleSheet("#bos{background:#1e2336;border:1px dashed #3a4166;border-radius:14px}#bos QLabel{background:transparent;border:0}")
+        v = QVBoxLayout(self)
+        v.setContentsMargins(24, 28, 24, 28)
+        v.setSpacing(10)
+        i = QLabel()
+        i.setPixmap(ikon(simge, T["accent"], 96).pixmap(34, 34))
+        i.setAlignment(Qt.AlignCenter)
+        b = QLabel(baslik)
+        b.setAlignment(Qt.AlignCenter)
+        b.setStyleSheet("font-size:17px;font-weight:700")
+        self.yazi = QLabel(metin)
+        self.yazi.setWordWrap(True)
+        self.yazi.setAlignment(Qt.AlignCenter)
+        self.yazi.setStyleSheet("color:#a7adc4")
+        for w in (i, b):
+            v.addWidget(w, 0, Qt.AlignHCenter)
+        v.addWidget(self.yazi)  # hizasiz: uzun yazi satir kaydirinca boyu dogru hesaplansin
+        if is_:
+            self.dugme = QPushButton(dugme_yazi)
+            self.dugme.setObjectName("ana")
+            self.dugme.setCursor(Qt.PointingHandCursor)
+            self.dugme.clicked.connect(is_)
+            v.addWidget(self.dugme, 0, Qt.AlignHCenter)
+        v.addStretch(1)
+
+    def setText(self, metin):  # eski etiket gibi kullanilabilsin
+        self.yazi.setText(metin)
+
+
 class Anahtar(QCheckBox):
     """Ac/kapa dugmesi: topuz saga/sola gecer, ustunde ACIK / KAPALI yazar."""
     EN, BOY = 36, 20

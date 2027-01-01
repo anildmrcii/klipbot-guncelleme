@@ -19,7 +19,7 @@ Depo herkese açık: ayarlar.json, token, webhook, anahtar asla commit edilmez.
 
 ## Test
 `QT_QPA_PLATFORM=offscreen python3 test_X.py` (ffmpeg, PySide6, Pillow gerekir). Çıkış koduna bak.
-Hepsini koş: test_secim test_cizgi amd yayin tema app olcek gorsel yeniden guncelle ekran kalip (kalip birkaç dakika).
+Hepsini koş: test_secim test_cizgi amd yayin tema app olcek gorsel yeniden guncelle ekran kurgu_ek tema_gecis eksikler kalip (kalip birkaç dakika).
 test_cizgi ekran görüntüsünü /tmp/build/ekran/ içine yazar; klasör yoksa oluştur.
 
 ## Kurallar
@@ -54,6 +54,18 @@ test_cizgi ekran görüntüsünü /tmp/build/ekran/ içine yazar; klasör yoksa 
   "dondur" (≤3 sn), render sonrası tpad ile son kare uzar; zaman çizgisi önizlemesinde görünmez.
 - Küfür bipleme (ayar bip): whisper cümle zamanı verdiği için kelimenin yeri harf sırasından tahmin edilir, birkaç yüz ms kayabilir.
   Kelime zamanı eklenirse kufur_anlari kesinleşir. Normalize (ayar normalize): birlestir sonunda loudnorm -14 LUFS.
+- Eksikler turu (01.01.2027, test_eksikler.py):
+  Bildirim (ui.Bildirim, Pencere.bildir): DURUM["sonuc"] değişince, Discord gönderiminde, sessiz güncelleme inince. Açılıştaki eski sonuç bildirilmez.
+  Boş ekranlar ui.BosDurum (Kaynak, Analiz, Editler, Geçmiş). Panel'deki "İş akışı" kartı ve Analiz'in üst adım satırı kaldırıldı (alttaki hatla aynıydı).
+  Kısayol listesi F1 (self.kisayollar, menü ve arac() kayıt eder). Sorunlar: klipbot.log'dan süzülür, alt hatta "⚠ n sorun".
+  Ayarlar kendiliğinden kaydedilir (ay_zaman 700 ms, ayar_formu_kaydet(oto=True); bot anahtarı kutudan çıkınca). Kaydet düğmesi yok.
+  Kanal şablonları: ayar "sablonlar" {ad: ayarlar}; anahtar, tema, oto_guncelle şablona girmez. Sihirbaza model seviyesi ve Discord alanları eklendi.
+  Kurgu: dakikada bir editler/.otokayit/<ad>.json (yalnız geri al geçmişi doluysa), kapanışta ve başka edite geçerken de; kaydedince silinir.
+  Tam ekran önizleme (F, Esc, ⛶), panel gizle Ctrl+[ / Ctrl+]. Pencere 1400'den darsa sol panel ve süre yazısı gizlenir (1080p %150 = 1280×720).
+  Oluşturma sırası: kb.olustur her edit için try; DURUM["kuyruk"] durumları; arayüz bekleyeni "cikarildi" yapar, hatalıları kuyruk_secenek ile yeniden başlatır.
+  Discord gönderimleri gonderilenler.json. Yükleme metni kb.yukleme_metni → video yanında .txt (Dışa aktar'da seçenek, ayar yukleme_metni).
+  Güncelleme: uygula() yazmadan önce eski dosyaları yedek/<zaman> altına alır (son 3), geri_don() en yenisini yazar ve oto_guncelle kapanır.
+  Yenilikler: GitHub commits API (studio, 30 not). Panel, Zeka, Geçmiş, Kütüphane tuval tasarımına göre yeniden dizildi.
 
 ## Kurulum dosyası
 klipbot.nsi (kurulum) ve baslat.nsi (KlipBot.exe) NSIS betikleri. Gömülü Python ve kütüphaneleri içeren
