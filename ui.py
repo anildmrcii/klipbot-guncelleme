@@ -433,6 +433,13 @@ def _egri(a, ms, bitis=QEasingCurve.OutCubic):
 def canlandir(w, ms, fn, bas=0.0, son=1.0, bitti=None):
     """0..1 arasi bir degeri ms boyunca fn'e verir; animasyon kapaliysa hemen sona atlar."""
     eski = getattr(w, "_anim", None)
+    if not ANIM:  # kapaliyken beklemeden son hale
+        if eski is not None:
+            eski.stop()
+        fn(float(son))
+        if bitti:
+            bitti()
+        return None
     if eski is not None:
         bas = eski.currentValue() if eski.state() == QVariantAnimation.Running else bas
         eski.stop()
