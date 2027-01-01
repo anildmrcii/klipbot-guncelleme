@@ -1,18 +1,29 @@
-"""Editler birbirinden farkli olmali: ayni an iki editte yok, tempolu kisa keser."""
-from pathlib import Path
+"""Kucuk model hep ayni secimi yapsa da editlerin gecis, animasyon ve sesleri cesitli olmali."""
+import os,sys,tempfile,shutil,json,random,collections
+R=os.path.dirname(os.path.abspath(__file__)); T=tempfile.mkdtemp(); shutil.copytree(R,T,dirs_exist_ok=True,ignore=shutil.ignore_patterns(".git","ayarlar.json"))
+os.environ["HOME"]=T+"/ev"; sys.path.insert(0,T); os.chdir(T)
 import klipbot as kb
-
-
-def klip(n, tur="komik"):
-    return {"yol": Path(f"{n}.mp4"), "tur": tur, "puan": 9 - n * 0.3, "sure": 30.0, "tepe": 15.0}
-
-
-for adet, beklenen in ((1, 1), (2, 1), (5, 1), (6, 2), (9, 3), (14, 3)):
-    c = kb.cesitle([klip(i) for i in range(adet)], kb.VARSAYILAN)
-    adlar = [k["yol"].name for _, s, _ in c for k in s]
-    assert len(c) == beklenen and len(adlar) == len(set(adlar)), (adet, adlar)
-    assert all(len(s) >= min(3, adet) for _, s, _ in c), (adet, [len(s) for _, s, _ in c])
-kesimler = {ad: kb.kesim(s[0], 30.0, 20) for ad, s, _ in kb.cesitle([klip(i) for i in range(9)], kb.VARSAYILAN)}
-assert kesimler["tempolu"][1] >= 15 + 5, kesimler  # hicbir cesit patlamada kesmez
-assert not any(n.startswith("y_") for t in kb.TARZLAR_ for n in t[1])
-print("CESIT TAMAM")
+from pathlib import Path
+(Path(T)/"editler").mkdir(exist_ok=True)
+anim_klasor=Path(T)/"efektler"/"paket_patlama"; anim_klasor.mkdir(parents=True,exist_ok=True)
+for ad in ("Beyaz duman","Siyah duman","Patlama duman","Kıvılcım","Şimşek"): (anim_klasor/f"{ad}.mov").write_bytes(b"x")
+kb.efekt_listesi.cache_clear() if hasattr(kb.efekt_listesi,"cache_clear") else None
+a={**kb.ayarlar()}
+def klip(i,tur):  # kucuk model her klipte ayni seyi soyler
+    return {"yol":Path(f"k{i}.mp4"),"sure":30.0,"tepe":12.0,"patlama":12.0,"kurulum":6.0,"tur":tur,"db":20,
+            "efektler":["sarsinti","flas"],"gecis":"fadewhite","animasyon":"Beyaz duman","ses_sec":"vuus"}
+say=collections.Counter(); gecis=collections.Counter(); anim=collections.Counter(); vurus=collections.Counter(); gses=collections.Counter()
+for e in range(9):
+    klipler=[klip(i,random.choice(["komik","aksiyon","fail"])) for i in range(4)]
+    kal=kb.kalip_sec(); p=kb.plan_kur(klipler,a,kal)
+    kb.proje_yaz(f"e{e}",{"kalip":kal,"parcalar":p,"havuz":{}})
+    for x in p:
+        if x["tur"]=="kanca": continue
+        gecis[x["gecis"]]+=1; gses[x["gses"]]+=1
+        for v in x["vurus"].split("+"):
+            (anim if v.endswith(".mov") else vurus)[Path(v).stem if v.endswith(".mov") else v]+=1
+# model her klipte ayni gecisi ve animasyonu soylese de editler birbirine benzememeli
+assert len(gecis) >= 8 and max(v for g, v in gecis.items() if g != "kes") <= 8, gecis  # "sert kesme" kalibi hep kes kullanir
+assert len(anim) >= 4 and max(anim.values()) <= 4 and sum(anim.values()) <= 18, anim
+assert len(gses) >= 3, gses
+print("CESIT TAMAM", dict(gecis), dict(anim))

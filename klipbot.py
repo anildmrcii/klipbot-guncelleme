@@ -575,8 +575,19 @@ def animasyon_adlari():
             and not Path(x).stem.startswith(("Parçacık", "Sahne"))}  # adindan ne oldugu anlasilmayanlar
 
 
-def ses_sec(secim):
-    """Modelin sectigi meme adi ya da ses turu -> dosya; yoksa None."""
+def anim_sec(istenen, kullanilan, sayi, sinir=2):
+    """Modelin istedigi animasyon; son editlerde ya da bu editte kullanildiysa baska biri. Editte en fazla 2."""
+    adlar = animasyon_adlari()
+    if not istenen or istenen not in adlar or sayi >= sinir:
+        return None
+    if adlar[istenen] not in kullanilan:
+        return adlar[istenen]
+    taze = [y for y in adlar.values() if y not in kullanilan]
+    return random.choice(taze) if taze else None
+
+
+def ses_sec(secim, kullanilan=()):
+    """Modelin sectigi meme adi ya da ses turu -> dosya; yoksa None. kullanilan: bu editte calanlar tekrar gelmez."""
     meme = meme_adlari()
     if secim in meme:
         return meme[secim]
@@ -587,7 +598,8 @@ def ses_sec(secim):
     aday = [x for x in ses_listesi("vurus") if re.search(SES_TURLERI[secim], ic(x), re.I)
             and not re.search("BB_|drum(?!roll)|loop|music|(^|/)pads/", ic(x), re.I)]  # muzik ornekleri efekt degil
     secili = [x for x in aday if x.startswith(("efektler/paket/", "efektler/sonniss/")) or Path(x).is_absolute()]  # ayiklanmis paket ve senin klasorun once
-    return random.choice(secili or aday) if aday else None
+    havuz = secili or aday
+    return random.choice([x for x in havuz if x not in kullanilan] or havuz) if havuz else None
 
 
 def paket_sorusu(a):
@@ -2317,7 +2329,10 @@ def birlestir(parcalar, cikti, a, kodek, gecis=0.3, turler_=(), secimler=(), ses
         ozel = rastgele("efektler/gecis", ".mp3", ".wav", ".ogg", ".m4a")
         gruplar = {}
         for an, ses, tip in anlar:
-            ses = ses if ses in GECIS_SESLERI or ses in ses_listesi("gecis") else "ozel" if ozel else GECIS_SESI_ONERI.get(tip, "vuus")
+            if ses not in GECIS_SESLERI and ses not in ses_listesi("gecis") and ozel:  # kendi klasorun: her geciste baska dosya
+                ozel = rastgele("efektler/gecis", ".mp3", ".wav", ".ogg", ".m4a")
+                ses = ozel.relative_to(KOK).as_posix()
+            ses = ses if ses in GECIS_SESLERI or ses in ses_listesi("gecis") or (KOK / ses).is_file() else GECIS_SESI_ONERI.get(tip, "vuus")
             gruplar.setdefault(ses, []).append(an)
         no, adlar_ = len(parcalar) + bool(muzik), []
         for ses, liste in gruplar.items():
@@ -2448,7 +2463,11 @@ def plan_kur(klipler, a, kalip=None):
     tepkili = random.choice([i for i, k in enumerate(klipler) if k.get("tur") == "komik"] or range(len(klipler)) or [0])
     kendi_sesi = [x for x in ses_listesi("vurus") + ses_listesi("gecis")
                   if not x.startswith(("efektler/paket/", "efektler/genis/", "efektler/sonniss/", "efektler/turkce_meme/")) and not Path(x).is_absolute()]  # kendi yukledigin sesler calar
-    gecis = lambda: random.choice(gecisler) if a["gecis"] else "oto"
+    def gecis():  # ayni gecis ust uste gelmesin
+        if not a["gecis"]:
+            return "oto"
+        return random.choice([g for g in gecisler if g != son_gecis] or gecisler)
+    son_gecis, anim_sayisi, sesler = None, 0, set()
     ortak = {"filtre": filtre, "stil": stil, "gses": "oto" if kendi_sesi or not a["gecis_sesi"] else gses}
     if a["fragman"] and fragman:
         k = klipler[-1]
@@ -2461,13 +2480,19 @@ def plan_kur(klipler, a, kalip=None):
         vurus = kalip_efekti(k, tur, havuz, adet, a, onceki, kullanilan) if a["efekt"] else "sade"
         onceki = vurus
         kullanilan.update(vurus.split("+"))
-        anim = animasyon_adlari().get(k.get("animasyon")) if a["efekt"] else None
+        anim = anim_sec(k.get("animasyon"), kullanilan, anim_sayisi) if a["efekt"] else None
         if anim:
+            anim_sayisi += 1
+            kullanilan.add(anim)
             vurus = "+".join([*(v for v in vurus.split("+") if v != "sade"), anim])
         secim, ses = k.get("ses_sec"), None
         if a["vurus_sesi"] and (secim in meme_adlari() or not kendi_sesi):  # ice aktardigin sesler tur seciminden once gelir
-            ses = ses_sec(secim)
-        parcalar.append({"klip": k["yol"].name, "bas": bas, "son": son, "tur": tur, "vurus": vurus, "gecis": k.get("gecis") if a["gecis"] and k.get("gecis") else gecis(),
+            ses = ses_sec(secim, sesler)
+            sesler.add(ses)
+        # kucuk model hep ayni gecisi soyler: kalibin gecisleri esas, modelinki ancak kaliba uyuyorsa
+        g = k.get("gecis") if a["gecis"] and k.get("gecis") in gecisler and k.get("gecis") != son_gecis else gecis()
+        son_gecis = g
+        parcalar.append({"klip": k["yol"].name, "bas": bas, "son": son, "tur": tur, "vurus": vurus, "gecis": g,
                          "vses": ses or ("oto" if kendi_sesi or not a["vurus_sesi"] or vurus == "sade" else vses),
                          "yorum": k.get("yorum", []) if a["sohbet_goster"] else [],
                          "tepki": tepkili_mi and a["efekt"] and a["yuz_tepkisi"] and i == tepkili, "ses": 100, **ortak})
