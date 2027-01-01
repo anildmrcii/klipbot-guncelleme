@@ -183,5 +183,18 @@ for sayfa in ("panel", "kurgu", "editler", "kurulum"):
     assert k.widget().width() <= k.viewport().width() + 1, (sayfa, k.widget().width(), k.viewport().width())
 assert w.g_sol_kart.isHidden()
 w.resize(1440, 900); adim(10); assert not w.g_sol_kart.isHidden()
+# animasyonlar: kapaliyken aninda biter; kart golgesi fare gidince kalkar; sayac sonda dogru sayi
+ui.ANIM = False
+e = app.QLabel(); ui.sayi_yaz(e, 42); assert e.text() == "42"
+ui.sayi_yaz(e, "5 sn"); assert e.text() == "5 sn"
+from PySide6.QtCore import QEvent, QPointF
+from PySide6.QtGui import QEnterEvent
+kart_ = ui.canli(app.QFrame()); kart_.show()
+q.sendEvent(kart_, QEnterEvent(QPointF(1, 1), QPointF(1, 1), QPointF(1, 1))); adim()
+assert kart_.graphicsEffect() is not None and kart_.property("uzerinde")
+q.sendEvent(kart_, QEvent(QEvent.Leave)); adim()
+assert kart_.graphicsEffect() is None and not kart_.property("uzerinde")
+w.git("editler"); w.git("panel"); adim()
+assert w.yigin.currentWidget().graphicsEffect() is None and w.nav_isaret.isVisible()
 print("EKSIKLER TAMAM")
 os._exit(0)

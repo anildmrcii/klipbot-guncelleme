@@ -400,6 +400,7 @@ class Pencere(QMainWindow):
         sag.addWidget(self.durum_seridi())
         d.addLayout(sag, 1)
         self.setCentralWidget(orta)
+        self.fisilti = Fisilti(self)
         self.menuler()
 
         self.yigin.currentChanged.connect(self.hepsini_durdur)
@@ -423,7 +424,13 @@ class Pencere(QMainWindow):
 
     def git(self, ad):
         self.navlar[ad].setChecked(True)
-        self.yigin.setCurrentIndex([a for a, _ in SAYFALAR].index(ad))
+        self.nav_isaret.git(self.navlar[ad])
+        self.fisilti.gizle()
+        i = [a for a, _ in SAYFALAR].index(ad)
+        degisti = self.yigin.currentIndex() != i
+        self.yigin.setCurrentIndex(i)
+        if degisti:
+            belir(self.yigin.currentWidget())
         self.u_baslik.setText(dict(SAYFALAR)[ad])
         self.u_proje.setText(getattr(self, "kurgu_alt", "") if ad == "kurgu" else SAYFA_ALT[ad])
         yenile = getattr(self, "y_" + ad, None)
@@ -499,14 +506,34 @@ class Pencere(QMainWindow):
             d.setFixedSize(44, 40)
             d.setCheckable(True)
             d.setCursor(Qt.PointingHandCursor)
-            d.setToolTip(f"{baslik}  (Ctrl+{(n + 1) % 10})")
             d.setAccessibleName(baslik)
+            d.setAccessibleDescription(f"Ctrl+{(n + 1) % 10}")
+            d.fisilti = f"{baslik}   Ctrl+{(n + 1) % 10}"
+            d.installEventFilter(self)
             d.clicked.connect(lambda _=False, a=ad: self.git(a))
+            d.pressed.connect(lambda d=d: self.ikon_zipla(d))
             grup.addButton(d)
             v.addWidget(d, 0, Qt.AlignHCenter)
             self.navlar[ad] = d
         v.addStretch(1)
+        self.nav_isaret = Isaretci(u, True)
         return u
+
+    def eventFilter(self, w, olay):
+        """Yan serit: ikonun uzerine gelince sayfa adi yanina kayarak cikar."""
+        if hasattr(w, "fisilti"):
+            if olay.type() == QEvent.Enter:
+                self.fisilti.goster(w, w.fisilti)
+            elif olay.type() in (QEvent.Leave, QEvent.MouseButtonPress):
+                self.fisilti.gizle()
+        return super().eventFilter(w, olay)
+
+    def showEvent(self, olay):
+        super().showEvent(olay)
+        QTimer.singleShot(0, lambda: self.nav_isaret.git(next((d for d in self.navlar.values() if d.isChecked()), None)))
+
+    def ikon_zipla(self, d):
+        canlandir(d, 320, lambda x: d.setIconSize(QSize(20, 20) * (1 + 0.25 * math.sin(math.pi * x))))
 
     def serit_ikonu(self, ad):
         """Secili degilken soluk cizgi, seciliyken vurgu renginde dolu ikon."""
@@ -691,8 +718,15 @@ class Pencere(QMainWindow):
 
     def bildir(self, metin, tur="bilgi", eylem=None, eylem_adi=""):
         """Sag altta kisa bildirim; pencereyi kapatmadan kaybolur."""
-        Bildirim(self, metin, tur, eylem, eylem_adi).show()
+        b = Bildirim(self, metin, tur, eylem, eylem_adi)
+        b.show()
         self.bildirim_diz()
+        if sys.modules["ui"].ANIM:  # sagdan kayarak belirir
+            e = QGraphicsOpacityEffect(b)
+            b.setGraphicsEffect(e)
+            hedef = b.pos()
+            canlandir(b, 320, lambda x: (e.setOpacity(x), b.move(hedef.x() + round(60 * (1 - x)), b.y())),
+                      bitti=lambda: b.setGraphicsEffect(None))
 
     def bildirim_diz(self):
         y = self.height() - 56  # alt islem hattinin ustu
@@ -835,7 +869,7 @@ class Pencere(QMainWindow):
         k.icerik.setSpacing(4)
         k.icerik.setContentsMargins(14, 12, 14, 12)
         k.sayi, k.alt = sayi, alt
-        return k
+        return canli(k)
 
     def s_panel(self):
         s, v = sayfa("Panel", "")
@@ -967,7 +1001,7 @@ class Pencere(QMainWindow):
                    (sum(1 for k in rapor if k.get("secildi")), "edite giren klip"),
                    (f"{ort:.0f} sn" if ort else "–", "edit başına"))
         for k, (sayi, alt) in zip(self.p_kartlar, veriler):
-            k.sayi.setText(str(sayi))
+            sayi_yaz(k.sayi, sayi)
             k.alt.setText(alt)
         acik = kb.ayarlar()["otomatik"]
         self.p_gece.setText("Durdur" if acik else "Başlat")
@@ -1094,6 +1128,7 @@ class Pencere(QMainWindow):
             v.setSpacing(4)
             w.resim = Resim(130, n)
             w.klip = k
+            canli(w)
             baslik, alt = etiket(k["baslik"], "", False), etiket(" · ".join(x for x in (
                 k["kim"], k["oyun"] or "Bilinmeyen oyun", f"{k['izlenme']} izlenme" if k["izlenme"] else "") if x), "soluk", False)
             for e in (baslik, alt):
@@ -3068,7 +3103,7 @@ class Pencere(QMainWindow):
             gitti.setToolTip(time.strftime("Gönderildi: %d.%m %H:%M", time.localtime(gonderilen[x["ad"]])) if x["ad"] in gonderilen else "")
             ekle(v, k.resim, bas, satir(durum, None, gitti, bosluk=4), satir(duzenle, gonder, diger, bosluk=4))
             k.mousePressEvent = lambda _o, p=yol: self.e_goster(p)
-            self.edit_kartlari.append(k)
+            self.edit_kartlari.append(canli(k))
         self.e_dizilim()
         self.e_bos.setVisible(not liste)
         self.e_detay.setVisible(bool(liste))
@@ -3397,7 +3432,8 @@ class Pencere(QMainWindow):
     # ---------- ayarlar ----------
     AYARLAR = (
         ("Genel", (("tema", "Tema (program yeniden açılınca görünür)"), ("saat", "Kaç saat geriye taransın"), ("en_uzun", "En uzun video (sn)"), ("klip_parca", "Bir klipten en çok (sn)"),
-                   ("otomatik", "Yayın bitince kendiliğinden edit"), ("kurallar", "Yapay zekaya kurallar"))),
+                   ("otomatik", "Yayın bitince kendiliğinden edit"), ("animasyon", "Arayüz animasyonları (yavaş bilgisayarda kapat)"),
+                   ("kurallar", "Yapay zekaya kurallar"))),
         ("Kanal ve marka", (("kanal_adi", "Kanal adı"), ("twitch", "Twitch kullanıcı adı"), ("kick", "Kick kullanıcı adı"),
                             ("kamera", "Kamera kutusu (x,y,en,boy)"), ("rozet_yeri", "Logo yeri"), ("hareketli_banner", "Video sonunda hareketli banner"))),
         ("Discord", (("discord_token", "Bot anahtarı (kendin yapıştır, kimseyle paylaşma)"), ("kaynak_kanal", "Klip kanalı ID"),
@@ -3690,6 +3726,8 @@ class Pencere(QMainWindow):
             kb.kaydet({**kb.ayarlar(), **k})
         except OSError as h:
             self.uyar(f"Ayar kaydedilemedi: {h}")
+        if "animasyon" in k:
+            sys.modules["ui"].ANIM = bool(k["animasyon"])
         if "kurallar" in k:  # istegin gorundugu iki kutu da guncel kalsin, biri digerini ezmesin
             for kutu_ in (getattr(self, "g_kural", None), getattr(self, "ay", {}).get("kurallar"), getattr(self, "z_kural", None)):
                 if kutu_ is not None and kutu_.toPlainText().strip() != k["kurallar"]:
@@ -4141,6 +4179,8 @@ def main():
     uygulama = QApplication(sys.argv)
     uygulama.setStyle("Fusion")
     uygulama.setStyleSheet(STIL)
+    for efekt in (Qt.UI_AnimateMenu, Qt.UI_FadeMenu, Qt.UI_AnimateCombo, Qt.UI_AnimateTooltip, Qt.UI_FadeTooltip):
+        uygulama.setEffectEnabled(efekt, sys.modules["ui"].ANIM)  # menuler ve acilir listeler kayarak acilir
     kilit = None
     if os.name == "nt":
         import ctypes

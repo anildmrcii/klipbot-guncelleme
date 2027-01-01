@@ -28,7 +28,7 @@ VARSAYILAN = {
     "otomatik": False, "seviye": "otomatik",
     "rozet_yeri": "sag-alt", "hareketli_banner": True, "sohbet_goster": True, "fragman": True, "efekt": True, "oto_gonder": True, "kurallar": "",
     "tema": "Grafit", "paket_kapali": "", "ses_klasoru": "", "bicim": "dikey", "yazi_tipi": "", "muzik": True, "muzik_ses": 30, "gecis": True, "gecis_sesi": True, "vurus_sesi": True,
-    "kamera_zoom": True, "yuz_tepkisi": True, "normalize": False, "bip": False, "yukleme_metni": True,
+    "kamera_zoom": True, "yuz_tepkisi": True, "normalize": False, "bip": False, "yukleme_metni": True, "animasyon": True,
     "fx_tekrar": True, "fx_kademe": True, "fx_parazit": True, "fx_sarsinti": True,
     "fx_buyutec": True, "fx_donenyuz": True, "fx_renkbar": True, "fx_negatif": True, "fx_ayna": True,
     "fx_yavaszum": True, "fx_donme": True, "fx_bulanik": True, "fx_piksel": True, "fx_siyahbeyaz": True, "fx_kirmizi": True, "fx_vinyet": True, "fx_cizgi": True, "fx_flas": True,

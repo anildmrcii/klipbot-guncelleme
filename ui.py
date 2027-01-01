@@ -6,10 +6,11 @@ import threading
 import time
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QByteArray, QUrl, QSize, QRectF, QPointF, Signal, QObject, QTimer
+from PySide6.QtCore import (Qt, QByteArray, QUrl, QSize, QRectF, QPointF, QPoint, QRect, Signal, QObject, QTimer, QEvent,
+                            QVariantAnimation, QPropertyAnimation, QEasingCurve, QParallelAnimationGroup)
 from PySide6.QtGui import QImage, QIcon, QPixmap, QPainter, QPainterPath, QColor, QPen, QFont, QLinearGradient
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import (QFrame, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QWidget, QSlider, QScrollArea, QSizePolicy, QCheckBox,
+from PySide6.QtWidgets import (QGraphicsDropShadowEffect, QGraphicsOpacityEffect, QFrame, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QWidget, QSlider, QScrollArea, QSizePolicy, QCheckBox,
                                QStackedWidget, QButtonGroup, QAbstractButton)
 from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput, QVideoSink
 from PySide6.QtMultimediaWidgets import QVideoWidget
@@ -24,12 +25,15 @@ QMainWindow, QDialog, QScrollArea, #sayfa { background: #10121c; border: 0; }
 QMenuBar { background: #171a2a; border-bottom: 1px solid #2a3048; padding: 2px; }
 QMenuBar::item { padding: 5px 11px; border-radius: 6px; background: transparent; }
 QMenuBar::item:selected, QMenu::item:selected { background: #3a4166; }
-QMenu { background: #1e2336; border: 1px solid #3a4166; padding: 6px; }
-QMenu::item { padding: 7px 28px 7px 14px; border-radius: 6px; }
+QMenu { background: #1e2336; border: 1px solid #3a4166; border-radius: 12px; padding: 6px; }
+QMenu::item { padding: 8px 30px 8px 14px; border-radius: 8px; margin: 1px 0; }
+QMenu::item:selected { background: #343b63; color: @accent; }
+QMenu::separator { height: 1px; background: #2a3048; margin: 5px 8px; }
 #yan { background: #171a2a; border-right: 1px solid #2a3048; }
 #yan QToolButton { background: transparent; border: 0; border-left: 3px solid transparent; border-radius: 10px; padding: 0; }
 #yan QToolButton:hover { background: #242a40; }
 #yan QToolButton:checked { background: #343b63; }
+#kart[uzerinde="true"] { border-color: @accent; }
 #hat { background: #171a2a; border-top: 1px solid #2a3048; }
 #adim { border-radius: 10px; padding: 2px 9px; font-size: 11px; color: #8b91ad; border: 1px solid transparent; }
 #adim[durum="bitti"] { color: #c3c9db; }
@@ -261,6 +265,7 @@ class Bildirim(QFrame):
         yazi = QLabel(metin)
         yazi.setWordWrap(True)
         yazi.setMaximumWidth(330)
+        yazi.setMinimumWidth(min(330, yazi.fontMetrics().horizontalAdvance(metin) + 4))
         h.addWidget(yazi, 1)
         if eylem:
             d = QPushButton(eylem_adi)
@@ -416,6 +421,151 @@ def ekle(yer, *w, esneme=0):
             yer.addLayout(x, esneme)
 
 
+ANIM = bool(kb.ayarlar().get("animasyon", True))  # yavas sanal makinede Ayarlar'dan kapatilir
+
+
+def _egri(a, ms, bitis=QEasingCurve.OutCubic):
+    a.setDuration(ms if ANIM else 0)
+    a.setEasingCurve(bitis)
+    return a
+
+
+def canlandir(w, ms, fn, bas=0.0, son=1.0, bitti=None):
+    """0..1 arasi bir degeri ms boyunca fn'e verir; animasyon kapaliysa hemen sona atlar."""
+    eski = getattr(w, "_anim", None)
+    if eski is not None:
+        bas = eski.currentValue() if eski.state() == QVariantAnimation.Running else bas
+        eski.stop()
+    a = w._anim = _egri(QVariantAnimation(w), ms)
+    a.setStartValue(float(bas))
+    a.setEndValue(float(son))
+    a.valueChanged.connect(fn)
+    if bitti:
+        a.finished.connect(bitti)
+    a.start()
+    return a
+
+
+class _Canli(QObject):
+    """Karta fare gelince golge buyur, kenar vurgu rengine doner; gidince geri iner."""
+
+    def eventFilter(self, w, olay):
+        t = olay.type()
+        if t in (QEvent.Enter, QEvent.Leave) and w.isEnabled():
+            gir = t == QEvent.Enter
+            if gir and not isinstance(w.graphicsEffect(), QGraphicsDropShadowEffect):
+                g = QGraphicsDropShadowEffect(w)
+                g.setOffset(0, 0)
+                g.setBlurRadius(0)
+                w.setGraphicsEffect(g)
+            g = w.graphicsEffect()
+            renk = QColor(T["accent"])
+
+            def boya(x, g=g):
+                try:
+                    renk.setAlphaF(0.35 * x)
+                    g.setColor(renk)
+                    g.setBlurRadius(28 * x)
+                    g.setOffset(0, 6 * x)
+                except RuntimeError:
+                    pass
+
+            def bitti():  # golge boyamayi yavaslatir: duruyorsa kaldir
+                if not w.underMouse():
+                    w.setGraphicsEffect(None)
+            w.setProperty("uzerinde", gir)
+            w.style().unpolish(w)
+            w.style().polish(w)
+            canlandir(w, 180 if gir else 240, boya, 0.0 if gir else 1.0, 1.0 if gir else 0.0, None if gir else bitti)
+        return False
+
+
+_CANLI = _Canli()
+
+
+def canli(w):
+    """Bir karta uzerine gelince kalkma efekti verir."""
+    w.installEventFilter(_CANLI)
+    w.setAttribute(Qt.WA_Hover)
+    return w
+
+
+def sayi_yaz(etiket_, deger, sonek=""):
+    """Sayac kartinda sayiyi 0'dan degerine sayarak yazar; sayi degilse dogrudan yazar."""
+    if not isinstance(deger, int) or etiket_.property("deger") == deger:
+        etiket_.setText(f"{deger}{sonek}" if isinstance(deger, int) else str(deger))
+        etiket_.setProperty("deger", deger if isinstance(deger, int) else None)
+        return
+    bas = etiket_.property("deger") or 0
+    etiket_.setProperty("deger", deger)
+    canlandir(etiket_, 600, lambda x: etiket_.setText(f"{round(bas + (deger - bas) * x)}{sonek}"))
+
+
+def belir(w, ms=220, kay=14):
+    """Sayfa ya da kutu: asagidan kayarak ve saydamliktan belirir."""
+    if not ANIM or not w.isVisible():
+        return
+    if not w.findChildren(QVideoWidget):  # video yuzeyi saydamlik efektiyle bozulur
+        e = QGraphicsOpacityEffect(w)
+        w.setGraphicsEffect(e)
+        canlandir(w, ms, e.setOpacity, bitti=lambda: w.setGraphicsEffect(None))
+    hedef = w.pos()
+    kayma = _egri(QPropertyAnimation(w, b"pos", w), ms + 60)
+    kayma.setStartValue(hedef + QPoint(0, kay))
+    kayma.setEndValue(hedef)
+    kayma.start(QPropertyAnimation.DeleteWhenStopped)
+
+
+class Isaretci(QFrame):
+    """Secili dugmenin yanina/altina kayan vurgu cizgisi (yan serit ve sekmeler)."""
+
+    def __init__(self, ust, dikey):
+        super().__init__(ust)
+        self.dikey = dikey
+        self.setStyleSheet(cevir("background:@accent;border-radius:2px"))
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.hide()
+
+    def git(self, d):
+        if d is None or not d.isVisible():
+            return self.hide()
+        r_ = QRect(d.mapTo(self.parentWidget(), QPoint(0, 0)), d.size())
+        hedef = QRect(r_.left() - 8, r_.top() + 10, 3, r_.height() - 20) if self.dikey else QRect(r_.left() + 8, r_.bottom() - 1, r_.width() - 16, 2)
+        if not self.isVisible():
+            self.setGeometry(hedef)
+            self.show()
+            self.raise_()
+            return
+        a = _egri(QPropertyAnimation(self, b"geometry", self), 260, QEasingCurve.OutBack if self.dikey else QEasingCurve.OutCubic)
+        a.setEndValue(hedef)
+        a.start(QPropertyAnimation.DeleteWhenStopped)
+        self.raise_()
+
+
+class Fisilti(QLabel):
+    """Yan seritte ikonun uzerine gelince yanina kayarak cikan sayfa adi."""
+
+    def __init__(self, ust):
+        super().__init__(ust)
+        self.setStyleSheet(cevir("background:#1e2336;border:1px solid #3a4166;border-radius:8px;padding:6px 11px;font-weight:600"))
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.etki = QGraphicsOpacityEffect(self)
+        self.setGraphicsEffect(self.etki)
+        self.hide()
+
+    def goster(self, d, yazi):
+        self.setText(yazi)
+        self.adjustSize()
+        p = d.mapTo(self.parentWidget(), QPoint(d.width() + 10, (d.height() - self.height()) // 2))
+        self.show()
+        self.raise_()
+        canlandir(self, 160, lambda x: (self.etki.setOpacity(x), self.move(p.x() - round(10 * (1 - x)), p.y())))
+
+    def gizle(self):
+        if self.isVisible():
+            canlandir(self, 120, self.etki.setOpacity, 1.0, 0.0, self.hide)
+
+
 def kart(baslik="", *w):
     k = QFrame()
     k.setObjectName("kart")
@@ -457,6 +607,17 @@ class Resim(QWidget):
         self.setCursor(Qt.PointingHandCursor)
         self.sira, self.sol, self.sag, self.oynat = sira, sol, sag, oynat
         self.resim = QPixmap()
+        self.h = 0.0  # fare uzerindeyken 1: hafif yakinlasir, oynat dugmesi buyur
+
+    def enterEvent(self, olay):
+        canlandir(self, 220, self._h, self.h, 1.0)
+
+    def leaveEvent(self, olay):
+        canlandir(self, 260, self._h, self.h, 0.0)
+
+    def _h(self, x):
+        self.h = x
+        self.update()
 
     def setIcon(self, _, simge):  # resim() liste satiri gibi doldurur
         self.koy(simge.pixmap(640, 640))
@@ -481,8 +642,14 @@ class Resim(QWidget):
         g.setColorAt(1, QColor(r2))
         p_.fillRect(alan, g)
         if not self.resim.isNull():
-            p = self.resim.scaled(self.size(), Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+            p = self.resim.scaled(self.size() * (1 + 0.06 * self.h), Qt.KeepAspectRatioByExpanding,
+                                  Qt.FastTransformation if 0 < self.h < 1 else Qt.SmoothTransformation)
             p_.drawPixmap((self.width() - p.width()) // 2, (self.height() - p.height()) // 2, p)
+        if self.h:
+            alt = QLinearGradient(0, self.height() * 0.4, 0, self.height())
+            alt.setColorAt(0, QColor(0, 0, 0, 0))
+            alt.setColorAt(1, QColor(0, 0, 0, round(150 * self.h)))
+            p_.fillRect(alan, alt)
         f = QFont(self.font())
         f.setBold(True)
         p_.setFont(f)
@@ -498,12 +665,17 @@ class Resim(QWidget):
                 p_.setPen(QColor(r("#05261a" if yazi == "Seçili" else "#ffffff")))
                 p_.drawText(k, Qt.AlignCenter, yazi)
         if self.oynat:
-            m = alan.center()
+            m, h = alan.center(), self.h
             p_.setPen(Qt.NoPen)
-            p_.setBrush(QColor(12, 13, 17, 210))
-            p_.drawEllipse(m, 24, 24)
-            p_.setBrush(QColor(r("#ffffff")))
-            p_.drawPolygon([QPointF(m.x() - 7, m.y() - 10), QPointF(m.x() - 7, m.y() + 10), QPointF(m.x() + 11, m.y())])
+            p_.setOpacity(0.55 + 0.45 * h)
+            zemin = QColor(T["accent"]) if h > 0.5 else QColor(12, 13, 17, 210)
+            p_.setBrush(zemin)
+            yari = 22 + 6 * h
+            p_.drawEllipse(m, yari, yari)
+            p_.setBrush(QColor(T["on"]) if h > 0.5 else QColor(r("#ffffff")))
+            b_ = 1 + 0.2 * h
+            p_.drawPolygon([QPointF(m.x() - 7 * b_, m.y() - 10 * b_), QPointF(m.x() - 7 * b_, m.y() + 10 * b_), QPointF(m.x() + 11 * b_, m.y())])
+            p_.setOpacity(1)
 
 
 
@@ -535,6 +707,15 @@ class Sekmeler(QWidget):
             self.sira.addStretch(1)
             kutu.addLayout(self.sira)
         kutu.addWidget(self.yigin, 1)
+        self.isaret = Isaretci(self, yan)
+
+    def resizeEvent(self, olay):
+        super().resizeEvent(olay)
+        QTimer.singleShot(0, lambda: self.isaret.git(self.grup.checkedButton()) if self.isaret.isVisible() or self.isVisible() else None)
+
+    def showEvent(self, olay):
+        super().showEvent(olay)
+        QTimer.singleShot(0, lambda: self.isaret.git(self.grup.checkedButton()))
 
     def addTab(self, w, ad):
         d = dugme(ad, ad="yanliste" if self.yan else "sekme")
@@ -544,7 +725,7 @@ class Sekmeler(QWidget):
                             "QPushButton:hover{background:#232a47}QPushButton:checked{background:#343b63;color:@text;font-weight:700}")
         else:
             d.setStyleSheet("QPushButton{background:transparent;border:0;border-bottom:2px solid transparent;border-radius:0;color:#c3c9e6;padding:7px 12px;font-weight:500}"
-                            "QPushButton:checked{border-bottom-color:@accent;color:@text;font-weight:700}")
+                            "QPushButton:hover{color:@text}QPushButton:checked{color:@text;font-weight:700}")
         i = len(self.dugmeler)
         d.clicked.connect(lambda _=False: self.setCurrentIndex(i))
         self.grup.addButton(d)
@@ -556,7 +737,11 @@ class Sekmeler(QWidget):
 
     def setCurrentIndex(self, i):
         self.dugmeler[i].setChecked(True)
+        degisti = self.yigin.currentIndex() != i
         self.yigin.setCurrentIndex(i)
+        self.isaret.git(self.dugmeler[i])
+        if degisti:
+            belir(self.yigin.currentWidget(), 180, 8)
 
     def count(self):
         return len(self.dugmeler)
