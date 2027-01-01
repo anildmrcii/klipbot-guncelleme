@@ -124,6 +124,22 @@ def kur(klasor, bildir, zorla=None):
         return _kur(klasor, bildir, zorla)
 
 
+EGITILMIS = True  # ayar "egitilmis_model": Ragnar verisiyle egitilmis model varsa o kullanilir
+
+
+def egitilmis(klasor):
+    """(kademe, model yolu) ya da None: egitim/egit.py'nin yazdigi yapay_zeka/egitilmis/ klasoru."""
+    bilgi, model = klasor / "egitilmis" / "bilgi.json", klasor / "egitilmis" / "model.gguf"
+    if not (EGITILMIS and bilgi.exists() and model.exists()):
+        return None
+    try:
+        depo = json.loads(bilgi.read_text(encoding="utf-8"))["taban"]
+    except (OSError, ValueError, KeyError):
+        return None
+    k = next((k for k in (HAFIF, VARSAYILAN) if k[0] == depo), None)  # goruntu parcasi tabaninkiyle ayni
+    return (k, model) if k else None
+
+
 def _kur(klasor, bildir, zorla=None):
     """Eksik olani bir kere indirir; (sunucu programi, model, goruntu parcasi, kademe) dondurur."""
     import requests
@@ -138,7 +154,12 @@ def _kur(klasor, bildir, zorla=None):
             z.extractall(klasor)
         paket.unlink()
         exe = next(klasor.rglob("llama-server.exe"))
-    k = zorla or SEVIYELER.get(SEVIYE) or sec(exe, klasor)
+    ozel = None if zorla else egitilmis(klasor)
+    k = ozel[0] if ozel else zorla or SEVIYELER.get(SEVIYE) or sec(exe, klasor)
+    if ozel:  # egitilmis model: yalniz tabanin goruntu parcasi gerekir
+        _, goz, adresler = dosyalar(klasor, k)
+        indir(adresler[1], goz, bildir)
+        return exe, ozel[1], goz, k
     try:
         model, goz, adresler = dosyalar(klasor, k)
         for url, hedef in zip(adresler, (model, goz)):

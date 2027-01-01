@@ -70,3 +70,11 @@ test_cizgi ekran görüntüsünü /tmp/build/ekran/ içine yazar; klasör yoksa 
 ## Kurulum dosyası
 klipbot.nsi (kurulum) ve baslat.nsi (KlipBot.exe) NSIS betikleri. Gömülü Python ve kütüphaneleri içeren
 `paket` klasörü depoda yok; yeniden kurulum dosyası üretmek için yeniden hazırlanmalı.
+- Ragnar tarzı (02.01.2027): WP Ragnar "Funny Momment" listesinin 11 videosu ölçüldü (yüz büyütme 17 sn'de bir, ort. 3,5 sn;
+  bulanık kaydırma geçişi 10-11 sn'de bir; renk/flaş/TV paraziti seyrek; boya/karakalem yok). Varsayılan ayar kurgu_tarzi="ragnar":
+  klipbot.RAGNAR ve ragnar_plani; tepkili her parçada yüz büyütme (p["tepki"] saniye, 2,5-4), editte en fazla 2 vurgu efekti.
+  "karisik" eski 100 kalıp. Modele sorulan soru degerlendirme_sorusu() (eğitim verisi de aynısını kullanır).
+- Eğitim: egitim/veri_hazirla.py (yüz büyütme anları = patlama, yüz büyütülmüş kareler verilmez), egitim/egit.py (LoRA, yalnız dil
+  katmanları; kayıp yalnız cevap üzerinden; birleştir; llama.cpp ile GGUF Q4_K_M), EGIT.bat. yz.egitilmis(): yapay_zeka/egitilmis/
+  model.gguf + bilgi.json {"taban"} varsa o model, tabanın mmproj'u ile açılır (ayar egitilmis_model). Zeka sayfasında yükle/kaldır.
+  egit.py küçük rastgele Qwen3.5 ile uçtan uca denendi (eğitim, birleştirme, GGUF); gerçek GPU'da çalıştırılmadı.

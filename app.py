@@ -3345,8 +3345,12 @@ class Pencere(QMainWindow):
         self.z_secim = etiket("", "soluk")
         self.z_durum = etiket("", "soluk")
         self.z_bar = QProgressBar()
+        self.z_egitim = etiket("", "soluk")
         model = kart("Model", self.z_secim, sira, self.z_durum, self.z_bar,
-                     satir(dugme("Eksik dosyaları indir", self.model_indir, "ana"), None))
+                     satir(dugme("Eksik dosyaları indir", self.model_indir, "ana"), None,
+                           dugme("Eğitilmiş modeli yükle", self.egitilmis_yukle, ipucu="egit.py'nin ürettiği model.gguf (bilgi.json yanında)"),
+                           dugme("Kaldır", self.egitilmis_kaldir, ipucu="Eğitilmiş modeli sil, hazır modele dön")),
+                     self.z_egitim)
         self.seviye_yaz()
         akis = QVBoxLayout()
         akis.setSpacing(8)
@@ -3393,9 +3397,44 @@ class Pencere(QMainWindow):
         v.addStretch(1)
         return s
 
+    def egitilmis_yukle(self):
+        yol, _ = QFileDialog.getOpenFileName(self, "Eğitilmiş model", str(Path.home()), "Model (model.gguf *.gguf)")
+        if not yol:
+            return
+        bilgi = Path(yol).with_name("bilgi.json")
+        if not bilgi.exists():
+            return self.uyar("Modelin yanında bilgi.json yok. egit.py'nin ürettiği egitilmis klasöründeki model.gguf'u seç.")
+        hedef = kb.KOK / "yapay_zeka" / "egitilmis"
+        try:
+            json.loads(bilgi.read_text(encoding="utf-8"))["taban"]
+            hedef.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(bilgi, hedef / "bilgi.json")
+            shutil.copy2(yol, hedef / "model.gguf.yeni")
+            (hedef / "model.gguf.yeni").replace(hedef / "model.gguf")
+        except (OSError, ValueError, KeyError) as h:
+            return self.uyar(f"Model yüklenemedi: {h}")
+        self.y_zeka()
+        self.bildir("Eğitilmiş model yüklendi; sonraki editte kullanılır.", "tamam")
+
+    def egitilmis_kaldir(self):
+        hedef = kb.KOK / "yapay_zeka" / "egitilmis"
+        if hedef.exists() and self.sor("Eğitilmiş model silinsin mi? Hazır modele dönülür."):
+            shutil.rmtree(hedef, ignore_errors=True)
+            self.y_zeka()
+
     def y_zeka(self):
         a = kb.ayarlar()
         self.seviye_yaz()
+        bilgi = kb.KOK / "yapay_zeka" / "egitilmis" / "bilgi.json"
+        try:
+            b = json.loads(bilgi.read_text(encoding="utf-8"))
+            sonra, once = b.get("sonra") or {}, b.get("once") or {}
+            self.z_egitim.setText(f"✓ Ragnar verisiyle eğitilmiş model ({b['taban'].split('-GGUF')[0]}, {b.get('ornek', '?')} örnek, {b.get('tarih', '')})"
+                                  + (f" · sınav: tepki {once.get('tepki_mi_dogru')} → {sonra.get('tepki_mi_dogru')}, "
+                                     f"patlama hatası {once.get('patlama_hatasi_sn')} → {sonra.get('patlama_hatasi_sn')} sn" if sonra else "")
+                                  + ("" if a.get("egitilmis_model", True) else " · Ayarlar'da kapalı"))
+        except (OSError, ValueError, KeyError):
+            self.z_egitim.setText("Eğitilmiş model yok: hazır model kullanılıyor.")
         self.z_oto.blockSignals(True)
         self.z_oto.setChecked(a["oto_gonder"])
         self.z_oto.blockSignals(False)
@@ -3432,13 +3471,13 @@ class Pencere(QMainWindow):
     # ---------- ayarlar ----------
     AYARLAR = (
         ("Genel", (("tema", "Tema (program yeniden açılınca görünür)"), ("saat", "Kaç saat geriye taransın"), ("en_uzun", "En uzun video (sn)"), ("klip_parca", "Bir klipten en çok (sn)"),
-                   ("otomatik", "Yayın bitince kendiliğinden edit"), ("animasyon", "Arayüz animasyonları (yavaş bilgisayarda kapat)"),
+                   ("otomatik", "Yayın bitince kendiliğinden edit"), ("egitilmis_model", "Ragnar verisiyle eğitilmiş modeli kullan (varsa)"), ("animasyon", "Arayüz animasyonları (yavaş bilgisayarda kapat)"),
                    ("kurallar", "Yapay zekaya kurallar"))),
         ("Kanal ve marka", (("kanal_adi", "Kanal adı"), ("twitch", "Twitch kullanıcı adı"), ("kick", "Kick kullanıcı adı"),
                             ("kamera", "Kamera kutusu (x,y,en,boy)"), ("rozet_yeri", "Logo yeri"), ("hareketli_banner", "Video sonunda hareketli banner"))),
         ("Discord", (("discord_token", "Bot anahtarı (kendin yapıştır, kimseyle paylaşma)"), ("kaynak_kanal", "Klip kanalı ID"),
                      ("hedef_kanal", "Editlerin gideceği kanal ID"), ("oto_gonder", "Editleri otomatik gönder"), ("boyut_mb", "Dosya sınırı (MB)"))),
-        ("Video çıktısı", (("bicim", "Biçim"), ("yazi_tipi", "Videodaki yazı tipi"), ("muzik", "Müzik"), ("muzik_ses", "Müzik düzeyi"), ("gecis", "Geçişler"),
+        ("Video çıktısı", (("kurgu_tarzi", "Otomatik kurgu tarzı (ragnar: Ragnar videolarından öğrenilen; karisik: eski 100 kalıp)"), ("bicim", "Biçim"), ("yazi_tipi", "Videodaki yazı tipi"), ("muzik", "Müzik"), ("muzik_ses", "Müzik düzeyi"), ("gecis", "Geçişler"),
                            ("gecis_sesi", "Geçiş sesi"), ("vurus_sesi", "Vuruş sesi"), ("fragman", "Başta kısa fragman"),
                            ("sohbet_goster", "Sohbet mesajlarını göster"))),
     )
@@ -3472,9 +3511,9 @@ class Pencere(QMainWindow):
                         g.model().item(g.count() - 1).setEnabled(False)
                         g.addItems(adlar)
                     g.setCurrentText(a[ad] or "Varsayılan")
-                elif ad in ("rozet_yeri", "bicim"):
+                elif ad in ("rozet_yeri", "bicim", "kurgu_tarzi"):
                     g = QComboBox()
-                    g.addItems(list(kb.ROZET_YERLERI) if ad == "rozet_yeri" else ["dikey", "yatay"])
+                    g.addItems(list(kb.ROZET_YERLERI) if ad == "rozet_yeri" else ["ragnar", "karisik"] if ad == "kurgu_tarzi" else ["dikey", "yatay"])
                     g.setCurrentText(a[ad])
                 elif isinstance(eski, bool):
                     g = Anahtar()

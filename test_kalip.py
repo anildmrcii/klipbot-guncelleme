@@ -42,7 +42,7 @@ for t in range(10):
     cikti = kb.VIDEOLAR / f"d{t}.mp4"; (Path(T) / f"is{t}").mkdir()
     kb.kalip_sec = lambda n=n: n
     kisa = [{**k, "kanca": "BU NASIL OLDU?!"} for k in klipler[:2]]
-    kb.edit_yap(kisa, {**a, "muzik": False}, cikti, Path(T) / f"is{t}")
+    kb.edit_yap(kisa, {**a, "muzik": False, "kurgu_tarzi": "karisik"}, cikti, Path(T) / f"is{t}")
     assert cikti.stat().st_size > 100000 and len(kb.proje_oku(f"d{t}")["parcalar"]) >= 2, kb.kalip_adi(n)
     gunluk = (Path(T) / "gunluk.txt")
     assert not gunluk.exists() or "bu klip atlandi" not in gunluk.read_text(errors="replace"), kb.kalip_adi(n)
