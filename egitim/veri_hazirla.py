@@ -80,11 +80,13 @@ def kare(video, an, yol):
                     "-vf", "scale=640:-2", "-q:v", "4", str(yol)], check=True)
 
 
-def ornek(video, baslik, bas, son, patlama, buyutme, cumleler, a, olumlu, cikti, no):
-    """Tek egitim konusmasi; patlama saniyesi klibin basina gore."""
+def ornek(video, baslik, bas, son, patlama, buyutme, cumleler, a, olumlu, cikti, no, puan=None):
+    """Tek egitim konusmasi; patlama saniyesi klibin basina gore (None: en yuksek ses)."""
     uz = son - bas
     db = kb.ses_db(video, bas, uz)
     tepe = (int(np.argmax(db)) * 0.25) if db else uz / 2
+    if patlama is None:
+        patlama = tepe
     konusma = [(c[0] - bas, c[1] - bas, c[2]) for c in cumleler if bas <= c[0] < son]
     yuksek = [x for x, _ in kb.yuksek_anlar(db, [(c[0], c[1]) for c in konusma])] if db else []
     gizli = [(b - bas, s - bas) for b, s in buyutme]  # cevabi ele veren kareler
@@ -104,7 +106,7 @@ def ornek(video, baslik, bas, son, patlama, buyutme, cumleler, a, olumlu, cikti,
     metin = "\n".join(f"[{c[0]:.0f}] {c[2]}" for c in konusma)[:5000]
     soru = kb.degerlendirme_sorusu(a, k, ", ".join(f"{x:.0f}" for x in yuksek), "", False, metin) + kb.paket_sorusu(a)
     if olumlu:
-        cevap = {"tur": "komik", "puan": 9 if buyutme and buyutme[0][1] - buyutme[0][0] >= 3 else 8,
+        cevap = {"tur": "komik", "puan": puan or (9 if buyutme and buyutme[0][1] - buyutme[0][0] >= 3 else 8),
                  "kurulum": round(max(0.0, patlama - 6), 1), "patlama": round(patlama, 1),
                  "neden": "Yayincinin tepkisi komik; Ragnar'in editinde yuzu buyutulen an.",
                  "efektler": [], "gecis": "hblur"}  # Ragnar acilista baslik yazisi kullanmiyor
