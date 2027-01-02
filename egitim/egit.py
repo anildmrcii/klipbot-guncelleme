@@ -172,12 +172,16 @@ def main():
         ayar = {"quantization_config": BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
                                                           bnb_4bit_compute_dtype=torch.bfloat16, bnb_4bit_use_double_quant=True),
                 "device_map": {"": 0}, "dtype": torch.bfloat16}
-    model = AutoModelForImageTextToText.from_pretrained(kaynak, **ayar)
+    # use_kernels=False: hub'in hazir cekirdekleri Windows'ta olmayan triton'u istiyor; PyTorch yolu yavas ama calisir
+    model = AutoModelForImageTextToText.from_pretrained(kaynak, use_kernels=False, **ayar)
     if gpu:
-        from peft import prepare_model_for_kbit_training
-        model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
+        # prepare_model_for_kbit_training kullanilmaz: 248 bin kelimelik gomme katmanini fp32'ye cevirip 8 GB karti tasiriyor
+        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+        model.enable_input_require_grads()
     once = sinav(model, islemci, sinav_seti, a.veri) if not a.deneme else {}
     print("egitimden once:", once, flush=True)
+    if gpu:
+        torch.cuda.empty_cache()
     lora = LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05, target_modules="all-linear",
                       exclude_modules=r".*(visual|vision|merger|lm_head).*", task_type="CAUSAL_LM")
     model = get_peft_model(model, lora)
@@ -196,6 +200,8 @@ def main():
             kayip = cevap_kaybi(model, x) / biriktir
             kayip.backward()
             toplam += kayip.item()
+            if tur == 0 and i < 3 and gpu:
+                print(f"ornek {i + 1}: {time.time() - basla:.0f} sn, ekran karti {torch.cuda.max_memory_allocated() / 2**30:.1f} GB", flush=True)
             if (i + 1) % biriktir == 0 or i == len(kodlu) - 1:
                 torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
                 opt.step(); plan.step(); opt.zero_grad()
@@ -211,7 +217,7 @@ def main():
     if gpu:
         torch.cuda.empty_cache()
     from peft import PeftModel
-    taban = AutoModelForImageTextToText.from_pretrained(kaynak, dtype=torch.bfloat16, device_map={"": "cpu"})
+    taban = AutoModelForImageTextToText.from_pretrained(kaynak, dtype=torch.bfloat16, device_map={"": "cpu"}, use_kernels=False)
     birlesik = PeftModel.from_pretrained(taban, cikti / "lora").merge_and_unload()
     birlesik.save_pretrained(cikti / "birlesik")
     islemci.save_pretrained(cikti / "birlesik")
