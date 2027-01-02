@@ -150,6 +150,7 @@ def main():
     ap.add_argument("--klipbot", type=Path, default=Path(__file__).resolve().parent.parent, help="KlipBot klasoru")
     ap.add_argument("--tur", type=int, default=3, help="veri kac kez dolasilsin (epoch)")
     ap.add_argument("--en_uzun", type=int, default=6144, help="bundan uzun ornek atlanir (bellek)")
+    ap.add_argument("--once_atla", action="store_true", help="egitim oncesi sinavi atla (sonucu zaten biliniyorsa)")
     ap.add_argument("--deneme", default="", help="yalniz kod denemesi: kucuk rastgele model klasoru")
     a = ap.parse_args()
 
@@ -178,7 +179,7 @@ def main():
         # prepare_model_for_kbit_training kullanilmaz: 248 bin kelimelik gomme katmanini fp32'ye cevirip 8 GB karti tasiriyor
         model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
         model.enable_input_require_grads()
-    once = sinav(model, islemci, sinav_seti, a.veri) if not a.deneme else {}
+    once = sinav(model, islemci, sinav_seti, a.veri) if not (a.deneme or a.once_atla) else {}
     print("egitimden once:", once, flush=True)
     if gpu:
         torch.cuda.empty_cache()
@@ -200,6 +201,9 @@ def main():
             kayip = cevap_kaybi(model, x) / biriktir
             kayip.backward()
             toplam += kayip.item()
+            del x, kayip
+            if gpu:
+                torch.cuda.empty_cache()  # 8 GB kartta parcalanan bellek Windows'ta RAM'e tasip egitimi 10 kat yavaslatiyor
             if tur == 0 and i < 3 and gpu:
                 print(f"ornek {i + 1}: {time.time() - basla:.0f} sn, ekran karti {torch.cuda.max_memory_allocated() / 2**30:.1f} GB", flush=True)
             if (i + 1) % biriktir == 0 or i == len(kodlu) - 1:

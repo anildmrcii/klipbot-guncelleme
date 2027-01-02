@@ -14,7 +14,7 @@ python -m pip install -q torch torchvision --index-url https://download.pytorch.
 python -m pip install -q transformers peft accelerate bitsandbytes pillow gguf sentencepiece >> egitim.log 2>&1
 set TABAN=%1
 if "%TABAN%"=="" set TABAN=4B
-python -u egit.py veri --taban %TABAN% --klipbot "%KB%" >> egitim.log 2>&1
+python -u egit.py veri --taban %TABAN% --klipbot "%KB%" %2 >> egitim.log 2>&1
 echo CIKIS %ERRORLEVEL% >> egitim.log
 echo Bitti. Sonuc egitim.log dosyasinda; model KlipBot'a yazildi (Zeka sayfasinda gorunur).
 pause
